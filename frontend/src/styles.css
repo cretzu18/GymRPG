@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body {
+    background-color: #090d16;
+    color: #f1f5f9;
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100dvh;
+    overscroll-behavior-y: contain;
+  }
+
+  /* Custom subtle dark scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0f1624;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #273449;
+    border-radius: 9999px;
+  }
+}
+
+/* Glowing SVG muscle effects for Dark Mode (CNF2) */
+.muscle-primary-glow {
+  fill: #ef4444;
+  filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.85));
+  transition: all 0.25s ease;
+}
+
+.muscle-secondary-glow {
+  fill: #facc15;
+  filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.7));
+  transition: all 0.25s ease;
+}
+
+.muscle-inactive {
+  fill: #1e293b;
+  stroke: #334155;
+  stroke-width: 1;
+  transition: all 0.25s ease;
+}
+
+@keyframes pulse-pr {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5);
+  }
+  50% {
+    transform: scale(1.03);
+    box-shadow: 0 0 14px 2px rgba(16, 185, 129, 0.4);
+  }
+}
+
+.animate-pr-badge {
+  animation: pulse-pr 1.6s ease-in-out infinite;
+}
