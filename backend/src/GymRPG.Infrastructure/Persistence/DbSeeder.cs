@@ -163,7 +163,7 @@ public class DbSeeder
             {
                 int xp = xpPerMuscle[mgId - 1];
                 totalXp += xp;
-                int level = (int)Math.Floor(Math.Pow(xp / 500.0, 2.0 / 3.0)) + 1;
+                int level = (int)Math.Floor(Math.Pow(xp / 500.0, 2.0 / 3.0) + 1e-9) + 1;
                 double radarScore = Math.Min(100.0, (level / 50.0) * 100.0);
                 list.Add(new UserMuscleProgress
                 {
@@ -179,8 +179,8 @@ public class DbSeeder
             await _db.UserMuscleProgresses.AddRangeAsync(list, ct);
         }
 
-        // Sportiv privat (S1 & S2): asimetrie clară (Piept/Brațe/Umeri sus, Spate & Picioare neglijate -> Sym ~66%)
-        await SeedMuscleProgressAsync(privateAthlete, new[] { 19500, 4200, 2800, 14000, 16500, 9500 });
+        // Sportiv privat (S1 & S2): asimetrie clară (Piept/Brațe/Umeri sus, Spate & Picioare neglijate -> Sym ~68%, la o sesiune de Level Up pe Picioare/Spate)
+        await SeedMuscleProgressAsync(privateAthlete, new[] { 19500, 5350, 3650, 14000, 16500, 9500 });
         // Sportiv public (S3): bine dezvoltat și echilibrat (~88% simetrie), gata de urcare în clasament
         await SeedMuscleProgressAsync(publicAthlete, new[] { 24500, 22000, 18500, 21000, 23000, 19500 });
         // Rivali clasament public

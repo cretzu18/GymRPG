@@ -1,0 +1,257 @@
+using GymRPG.Application.DTOs.Auth;
+using GymRPG.Application.DTOs.Profile;
+using GymRPG.Application.Interfaces;
+using GymRPG.Application.Services.Gamification;
+using GymRPG.Domain.Entities;
+using GymRPG.Domain.Enums;
+using GymRPG.Domain.Exceptions;
+
+namespace GymRPG.Application.Services;
+
+public interface IProfileService
+{
+    Task<DashboardDto> GetDashboardAsync(Guid userId, CancellationToken ct = default);
+    Task<ProfileDetailDto> GetProfileDetailAsync(Guid userId, CancellationToken ct = default);
+    Task<CurrentUserDto> UpdateVisibilityAsync(Guid userId, ProfileVisibility visibility, CancellationToken ct = default);
+    Task GrantTrainerAccessAsync(Guid athleteId, Guid trainerId, CancellationToken ct = default);
+    Task RevokeTrainerAccessAsync(Guid athleteId, Guid trainerId, CancellationToken ct = default);
+    Task<PersonalQuestDto> CreatePersonalQuestAsync(Guid userId, CreatePersonalQuestRequest request, CancellationToken ct = default);
+    Task EquipBadgeAsync(Guid userId, Guid badgeId, CancellationToken ct = default);
+}
+
+public class ProfileService : IProfileService
+{
+    private readonly IUnitOfWork _uow;
+    private readonly IGymRpgQueries _queries;
+    private readonly IXpCalculationService _xpService;
+    private readonly IGamificationStrategyResolver _strategyResolver;
+    private readonly ILeaderboardService _leaderboardService;
+
+    public ProfileService(
+        IUnitOfWork uow,
+        IGymRpgQueries queries,
+        IXpCalculationService xpService,
+        IGamificationStrategyResolver strategyResolver,
+        ILeaderboardService leaderboardService)
+    {
+        _uow = uow;
+        _queries = queries;
+        _xpService = xpService;
+        _strategyResolver = strategyResolver;
+        _leaderboardService = leaderboardService;
+    }
+
+    public async Task<DashboardDto> GetDashboardAsync(Guid userId, CancellationToken ct = default)
+    {
+        var user = await _uow.Users.GetByIdAsync(userId, ct)
+            ?? throw new NotFoundException(nameof(User), userId);
+
+        var progress = await _queries.GetUserMuscleProgressAsync(userId, track: false, ct);
+        var quests = await _queries.GetUserQuestsWithMusclesAsync(userId, track: false, ct);
+        var templates = await _queries.GetUserTemplatesWithExercisesAsync(userId, ct);
+        var sessions30d = await _queries.GetUserSessionsWithSetsAsync(userId, DateTime.UtcNow.AddDays(-30), take: 15, ct);
+
+        int avgLevel = progress.Count > 0 ? (int)Math.Round(progress.Average(p => p.Level)) : 1;
+        double symmetry = _xpService.CalculateSymmetryIndex(progress.Select(p => p.Level).ToList());
+        double avgCompliance = sessions30d.Count > 0 ? Math.Round(sessions30d.Average(s => s.TimerCompliance), 1) : 0.0;
+
+        int? weeklyRank = null;
+        int? pointsToNext = null;
+        if (user.VisibilityMode == ProfileVisibility.Public)
+        {
+            var lb = await _leaderboardService.GetLeaderboardAsync(userId, "xp", ct);
+            weeklyRank = lb.CurrentUserRank;
+            pointsToNext = lb.PointsToNextRank;
+        }
+
+        var strategy = _strategyResolver.Resolve(user.VisibilityMode).StrategyName;
+
+        return new DashboardDto(
+            MapCurrentUser(user),
+            strategy,
+            avgLevel,
+            symmetry,
+            sessions30d.Count,
+            avgCompliance,
+            weeklyRank,
+            pointsToNext,
+            quests.Select(DomainMappers.MapQuest).ToList(),
+            templates.Select(DomainMappers.MapTemplate).ToList(),
+            sessions30d.Take(5).Select(DomainMappers.MapSessionHistory).ToList());
+    }
+
+    public async Task<ProfileDetailDto> GetProfileDetailAsync(Guid userId, CancellationToken ct = default)
+    {
+        var user = await _queries.GetUserWithFullProfileAsync(userId, ct)
+            ?? throw new NotFoundException(nameof(User), userId);
+
+        var progress = user.MuscleProgress.OrderBy(p => p.MuscleGroupId).ToList();
+        var sessions30d = await _queries.GetUserSessionsWithSetsAsync(userId, DateTime.UtcNow.AddDays(-30), ct: ct);
+        var radarAxes = DomainMappers.BuildRadarAxes(progress, sessions30d, _xpService);
+
+        double symmetry = _xpService.CalculateSymmetryIndex(progress.Select(p => p.Level).ToList());
+        string weakest = progress.OrderBy(p => p.Level).ThenBy(p => p.TotalXp).FirstOrDefault()?.MuscleGroup?.Name ?? "N/A";
+
+        var allBadges = await _queries.GetAllBadgesAsync(ct);
+        var ownedByBadgeId = user.UserBadges.ToDictionary(ub => ub.BadgeId);
+
+        var unlocked = user.UserBadges
+            .OrderByDescending(ub => ub.IsEquipped)
+            .ThenByDescending(ub => ub.UnlockedAtUtc)
+            .Select(ub => DomainMappers.MapBadge(ub.Badge, ub.IsEquipped, ub.UnlockedAtUtc))
+            .ToList();
+
+        var locked = allBadges
+            .Where(b => !ownedByBadgeId.ContainsKey(b.Id))
+            .Select(b => DomainMappers.MapBadge(b, false, null))
+            .ToList();
+
+        var grants = (await _queries.GetAthleteTrainerGrantsAsync(userId, ct)).ToDictionary(g => g.TrainerId);
+        var allTrainers = await _queries.GetAllTrainersAsync(ct);
+        var trainerDtos = allTrainers.Select(t =>
+        {
+            bool granted = grants.TryGetValue(t.Id, out var g);
+            return new TrainerSummaryDto(t.Id, t.Username, t.FullName, t.Email, granted, g?.GrantedAtUtc);
+        }).ToList();
+
+        var strategy = _strategyResolver.Resolve(user.VisibilityMode).StrategyName;
+
+        return new ProfileDetailDto(
+            MapCurrentUser(user),
+            strategy,
+            symmetry,
+            weakest,
+            radarAxes,
+            unlocked,
+            locked,
+            trainerDtos);
+    }
+
+    public async Task<CurrentUserDto> UpdateVisibilityAsync(Guid userId, ProfileVisibility visibility, CancellationToken ct = default)
+    {
+        var user = await _uow.Users.GetByIdAsync(userId, ct)
+            ?? throw new NotFoundException(nameof(User), userId);
+
+        user.VisibilityMode = visibility;
+        _uow.Users.Update(user);
+        await _uow.SaveChangesAsync(ct);
+
+        return MapCurrentUser(user);
+    }
+
+    public async Task GrantTrainerAccessAsync(Guid athleteId, Guid trainerId, CancellationToken ct = default)
+    {
+        var athlete = await _uow.Users.GetByIdAsync(athleteId, ct)
+            ?? throw new NotFoundException(nameof(User), athleteId);
+        var trainer = await _uow.Users.GetByIdAsync(trainerId, ct)
+            ?? throw new NotFoundException(nameof(User), trainerId);
+
+        if (trainer.Role != UserRole.Trainer)
+            throw new ValidationException("Utilizatorul selectat nu are rolul de Antrenor.");
+
+        var existing = await _uow.TrainerAthleteAccesses.FirstOrDefaultAsync(
+            a => a.AthleteId == athleteId && a.TrainerId == trainerId, ct);
+
+        if (existing is not null)
+        {
+            existing.IsActive = true;
+            existing.GrantedAtUtc = DateTime.UtcNow;
+            existing.RevokedAtUtc = null;
+            _uow.TrainerAthleteAccesses.Update(existing);
+        }
+        else
+        {
+            await _uow.TrainerAthleteAccesses.AddAsync(new TrainerAthleteAccess
+            {
+                AthleteId = athleteId,
+                TrainerId = trainerId,
+                IsActive = true,
+                GrantedAtUtc = DateTime.UtcNow
+            }, ct);
+        }
+
+        // Dacă profilul era complet Privat, comutăm automat pe TrainersOnly pentru UX fluid
+        if (athlete.VisibilityMode == ProfileVisibility.Private)
+        {
+            athlete.VisibilityMode = ProfileVisibility.TrainersOnly;
+            _uow.Users.Update(athlete);
+        }
+
+        await _uow.SaveChangesAsync(ct);
+    }
+
+    public async Task RevokeTrainerAccessAsync(Guid athleteId, Guid trainerId, CancellationToken ct = default)
+    {
+        var existing = await _uow.TrainerAthleteAccesses.FirstOrDefaultAsync(
+            a => a.AthleteId == athleteId && a.TrainerId == trainerId && a.IsActive, ct);
+
+        if (existing is null)
+            return;
+
+        existing.IsActive = false;
+        existing.RevokedAtUtc = DateTime.UtcNow;
+        _uow.TrainerAthleteAccesses.Update(existing);
+        await _uow.SaveChangesAsync(ct);
+    }
+
+    public async Task<PersonalQuestDto> CreatePersonalQuestAsync(Guid userId, CreatePersonalQuestRequest request, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.Title))
+            throw new ValidationException("Titlul misiunii personale este obligatoriu.");
+        if (request.TargetValue <= 0)
+            throw new ValidationException("Valoarea țintă trebuie să fie pozitivă.");
+
+        MuscleGroup? muscleGroup = null;
+        if (request.MuscleGroupId.HasValue)
+        {
+            muscleGroup = await _uow.MuscleGroups.GetByIdAsync(request.MuscleGroupId.Value, ct)
+                ?? throw new NotFoundException(nameof(MuscleGroup), request.MuscleGroupId.Value);
+        }
+
+        var quest = new PersonalQuest
+        {
+            UserId = userId,
+            Title = request.Title.Trim(),
+            Description = request.Description?.Trim() ?? string.Empty,
+            Type = request.Type,
+            MuscleGroupId = request.MuscleGroupId,
+            TargetValue = request.TargetValue,
+            CurrentProgress = 0,
+            XpReward = Math.Clamp(request.XpReward, 50, 1000),
+            IsCompleted = false,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+
+        await _uow.PersonalQuests.AddAsync(quest, ct);
+        await _uow.SaveChangesAsync(ct);
+        quest.MuscleGroup = muscleGroup;
+
+        return DomainMappers.MapQuest(quest);
+    }
+
+    public async Task EquipBadgeAsync(Guid userId, Guid badgeId, CancellationToken ct = default)
+    {
+        var userBadges = await _uow.UserBadges.ListAsync(ub => ub.UserId == userId, ct);
+        var target = userBadges.FirstOrDefault(ub => ub.BadgeId == badgeId)
+            ?? throw new NotFoundException("Insigna nu este deblocată de utilizator.");
+
+        foreach (var ub in userBadges)
+        {
+            ub.IsEquipped = ub.BadgeId == badgeId;
+            _uow.UserBadges.Update(ub);
+        }
+        await _uow.SaveChangesAsync(ct);
+    }
+
+    private static CurrentUserDto MapCurrentUser(User u) => new(
+        u.Id,
+        u.Username,
+        u.Email,
+        u.FullName,
+        u.Role.ToString(),
+        u.VisibilityMode.ToString(),
+        u.AvatarTier.ToString(),
+        u.CurrentStreak,
+        u.BestStreak,
+        u.TotalXp);
+}

@@ -30,6 +30,7 @@ public static class DependencyInjection
 
         services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IGymRpgQueries, GymRpgQueries>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddSingleton<IPasswordHasherService, PasswordHasherService>();
         services.AddScoped<DbSeeder>();
