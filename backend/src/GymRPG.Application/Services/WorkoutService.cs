@@ -290,12 +290,18 @@ public class WorkoutService : IWorkoutService
             double newSymmetry = _xpService.CalculateSymmetryIndex(muscleProgressList.Select(p => p.Level).ToList());
 
             // 2. Creare WorkoutSession + WorkoutSets (cu XpAwardedSnapshot pentru integritate istorică S4)
+            var startedAtUtc = request.StartedAtUtc == default
+                ? DateTime.UtcNow.AddSeconds(-Math.Max(60, request.ActiveDurationSec))
+                : request.StartedAtUtc.Kind == DateTimeKind.Unspecified
+                    ? DateTime.SpecifyKind(request.StartedAtUtc, DateTimeKind.Utc)
+                    : request.StartedAtUtc.ToUniversalTime();
+
             var session = new WorkoutSession
             {
                 UserId = user.Id,
                 TemplateId = request.TemplateId,
                 Name = string.IsNullOrWhiteSpace(request.Name) ? "Sesiune de antrenament" : request.Name.Trim(),
-                StartedAtUtc = request.StartedAtUtc == default ? DateTime.UtcNow.AddSeconds(-Math.Max(60, request.ActiveDurationSec)) : request.StartedAtUtc,
+                StartedAtUtc = startedAtUtc,
                 CompletedAtUtc = DateTime.UtcNow,
                 ActiveDurationSec = Math.Max(60, request.ActiveDurationSec),
                 TimerCompliance = xpResult.TimerCompliancePercent,

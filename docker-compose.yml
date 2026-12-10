@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: gymrpg-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-gymrpg}
+      POSTGRES_USER: ${POSTGRES_USER:-gymrpg}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Seteaza POSTGRES_PASSWORD in fisierul .env}
+    volumes:
+      - gymrpg_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - gymrpg_net
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: gymrpg-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Database__Provider: PostgreSQL
+      ConnectionStrings__PostgreSQL: Host=postgres;Port=5432;Database=${POSTGRES_DB:-gymrpg};Username=${POSTGRES_USER:-gymrpg};Password=${POSTGRES_PASSWORD}
+      Jwt__Issuer: GymRPG.Api
+      Jwt__Audience: GymRPG.Client
+      Jwt__SecretKey: ${JWT_SECRET_KEY:?Seteaza JWT_SECRET_KEY (min. 32 caractere) in fisierul .env}
+      Jwt__ExpirationMinutes: 720
+      Swagger__Enabled: ${SWAGGER_ENABLED:-false}
+    networks:
+      - gymrpg_net
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: gymrpg-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${APP_PORT:-80}:80"
+    networks:
+      - gymrpg_net
+
+volumes:
+  gymrpg_pgdata:
+
+networks:
+  gymrpg_net:
+    driver: bridge

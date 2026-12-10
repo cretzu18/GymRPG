@@ -13,6 +13,9 @@ node_modules/
 dist/
 .angular/
 
+# Secrets / Docker env
+.env
+
 # OS / IDE
 .DS_Store
 Thumbs.db
