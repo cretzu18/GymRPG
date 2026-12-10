@@ -58,9 +58,9 @@ public class AdminExerciseService : IAdminExerciseService
             .Select(x =>
             {
                 double groupAvg = groupBenchmarks.GetValueOrDefault(x.PrimaryMgId, 0.0);
-                bool isAnomaly = x.SessionsCount >= 2 && groupAvg > 0 && x.AvgXpPerSession > groupAvg * 1.45;
+                bool isAnomaly = x.SessionsCount >= 2 && groupAvg > 0 && x.AvgXpPerSession > groupAvg * 1.85 && x.AvgXpPerSession >= 250;
                 string? reason = isAnomaly
-                    ? $"XP mediu/sesiune ({x.AvgXpPerSession}) depășește cu >45% media grupei ({groupAvg}) la Ci={x.Exercise.EffortCoeff:0.00} — posibil coeficient supraevaluat."
+                    ? $"XP mediu/sesiune ({x.AvgXpPerSession}) depășește cu >85% media grupei ({groupAvg}) la Ci={x.Exercise.EffortCoeff:0.00} — posibil coeficient supraevaluat."
                     : null;
 
                 return new AdminExerciseAnalyticsDto(

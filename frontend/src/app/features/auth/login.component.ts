@@ -154,6 +154,12 @@ import { UserRole } from '../../core/models/gymrpg.models';
                 <div class="text-[10px] text-slate-400 truncate">admin.gymrpg</div>
               </button>
             </div>
+            <button
+              type="button"
+              (click)="quickLogin('antrenor2@gymrpg.ro')"
+              class="mt-2 w-full text-center py-1.5 px-3 rounded-xl bg-slate-950/70 border border-slate-800/80 hover:border-slate-700 text-[11px] text-slate-400 hover:text-slate-200 transition">
+              S2 Test Confidențialitate: Antrenor neautorizat (coach.elena)
+            </button>
           </div>
         }
       </div>

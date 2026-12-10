@@ -19,12 +19,12 @@ public static class DependencyInjection
             {
                 var pgConn = configuration.GetConnectionString("PostgreSQL")
                     ?? throw new InvalidOperationException("Connection string 'PostgreSQL' lipsește.");
-                options.UseNpgsql(pgConn);
+                options.UseNpgsql(pgConn, o => o.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery));
             }
             else
             {
                 var sqliteConn = configuration.GetConnectionString("Sqlite") ?? "Data Source=gymrpg.db";
-                options.UseSqlite(sqliteConn);
+                options.UseSqlite(sqliteConn, o => o.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery));
             }
         });
 
