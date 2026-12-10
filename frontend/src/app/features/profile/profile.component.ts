@@ -11,75 +11,75 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
   standalone: true,
   imports: [CommonModule, RadarChartComponent, BadgeIconComponent],
   template: `
-    <div class="space-y-5 pb-6">
+    <div class="space-y-5 pb-6 animate-[rise_0.4s_ease_both]">
       @if (loading()) {
-        <div class="animate-pulse space-y-4">
-          <div class="h-28 rounded-2xl bg-slate-900 border border-slate-800"></div>
-          <div class="h-72 rounded-2xl bg-slate-900 border border-slate-800"></div>
+        <div class="space-y-4">
+          <div class="h-28 skeleton"></div>
+          <div class="h-72 skeleton"></div>
         </div>
       } @else if (profile(); as p) {
-        <!-- Card Avatar + Ramă Cromatică -->
-        <section class="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex items-center gap-4">
-          <div
-            class="w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-black text-white shrink-0"
-            [class]="avatarRingClass(p.user.avatarTier)">
-            {{ p.user.fullName.charAt(0).toUpperCase() }}
+        <!-- Card Avatar Hexagonal + Ramă Cromatică -->
+        <section class="card p-4 grid-texture flex items-center gap-4">
+          <div class="relative w-16 h-16 shrink-0 flex items-center justify-center">
+            <div class="absolute inset-0 hex" [class]="avatarOuterClass(p.user.avatarTier)"></div>
+            <div class="absolute inset-[2.5px] hex bg-iron-950 flex items-center justify-center">
+              <span class="display text-3xl text-white">{{ p.user.fullName.charAt(0).toUpperCase() }}</span>
+            </div>
           </div>
+
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="text-lg font-extrabold text-white truncate">{{ p.user.fullName }}</h1>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-cyan-300">
+              <h1 class="display text-2xl text-white truncate">{{ p.user.fullName }}</h1>
+              <span class="chip"
+                [class]="p.user.avatarTier === 'GoldSpartanAura'
+                  ? 'chip-gold'
+                  : p.user.avatarTier === 'SilverAthlete'
+                    ? 'chip-ice'
+                    : 'chip-iron'">
                 {{ avatarTierLabel(p.user.avatarTier) }}
               </span>
             </div>
-            <p class="text-xs text-slate-400">@{{ p.user.username }} · {{ p.user.totalXp | number }} XP</p>
-            <div class="flex items-center gap-3 mt-1.5 text-[11px]">
-              <span class="text-orange-400 font-semibold">🔥 Streak: {{ p.user.currentStreak }}</span>
-              <span class="text-slate-400">Record: {{ p.user.bestStreak }}</span>
+            <p class="text-xs text-iron-400 mt-0.5">
+              @{{ p.user.username }} · <strong class="text-volt">{{ p.user.totalXp | number }} XP</strong>
+            </p>
+            <div class="flex items-center gap-3 mt-1.5 text-xs">
+              <span class="text-ember-300 font-bold">🔥 Streak {{ p.user.currentStreak }}</span>
+              <span class="text-iron-400">Record: {{ p.user.bestStreak }}</span>
             </div>
           </div>
         </section>
 
         <!-- Selector Confidențialitate în 3 Moduri (Secțiunea 3.2) -->
-        <section class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Confidențialitate & Strategie</h2>
-            <span class="text-[11px] font-semibold text-cyan-300">
+        <section class="card p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="eyebrow text-iron-300">Confidențialitate & Strategie</h2>
+            <span class="chip" [class]="p.activeStrategy === 'CompetitiveGamification' ? 'chip-gold' : 'chip-volt'">
               {{ p.activeStrategy === 'CompetitiveGamification' ? 'Mod Competitiv' : 'Self-Gamification' }}
             </span>
           </div>
 
-          <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-950 border border-slate-800">
+          <div class="segment grid-cols-3">
             <button
               type="button"
               (click)="setVisibility('Private')"
-              class="py-2 px-1 rounded-lg text-[11px] font-bold transition"
-              [class]="p.user.visibilityMode === 'Private'
-                ? 'bg-cyan-500 text-slate-950'
-                : 'text-slate-400 hover:text-white'">
+              [class.on]="p.user.visibilityMode === 'Private'">
               🔒 Privat
             </button>
             <button
               type="button"
               (click)="setVisibility('TrainersOnly')"
-              class="py-2 px-1 rounded-lg text-[11px] font-bold transition"
-              [class]="p.user.visibilityMode === 'TrainersOnly'
-                ? 'bg-emerald-500 text-slate-950'
-                : 'text-slate-400 hover:text-white'">
+              [class.on]="p.user.visibilityMode === 'TrainersOnly'">
               🎯 Antrenori
             </button>
             <button
               type="button"
               (click)="setVisibility('Public')"
-              class="py-2 px-1 rounded-lg text-[11px] font-bold transition"
-              [class]="p.user.visibilityMode === 'Public'
-                ? 'bg-amber-400 text-slate-950'
-                : 'text-slate-400 hover:text-white'">
+              [class.on]="p.user.visibilityMode === 'Public'">
               🏆 Public
             </button>
           </div>
 
-          <p class="text-[11px] text-slate-400 leading-relaxed">
+          <p class="text-xs text-iron-400 leading-relaxed">
             @switch (p.user.visibilityMode) {
               @case ('Private') {
                 Profilul și Diagrama Radar sunt vizibile exclusiv pentru tine. Ești exclus din clasamentele publice.
@@ -93,30 +93,28 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
             }
           </p>
 
-          <!-- Lista Albă Antrenori Selectați (Scenariul 2) -->
+          <!-- Whitelist Antrenori Selectați (Scenariul 2) -->
           @if (p.availableTrainers.length > 0 && p.user.visibilityMode !== 'Public') {
-            <div class="pt-2 border-t border-slate-800 space-y-2">
-              <div class="text-[11px] font-semibold text-slate-300">
-                Acces explicit antrenori (Whitelist):
-              </div>
+            <div class="pt-3 border-t border-iron-800 space-y-2">
+              <div class="eyebrow text-ice">Acces explicit antrenori (Whitelist)</div>
               @for (tr of p.availableTrainers; track tr.id) {
-                <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2">
+                <div class="card-inset p-3 flex items-center justify-between gap-2">
                   <div class="min-w-0">
-                    <div class="text-xs font-bold text-white truncate">{{ tr.fullName }}</div>
-                    <div class="text-[10px] text-slate-400 truncate">{{ tr.email }}</div>
+                    <div class="text-sm font-bold text-white truncate">{{ tr.fullName }}</div>
+                    <div class="text-[11px] text-iron-400 truncate">{{ tr.email }}</div>
                   </div>
                   @if (tr.isAuthorized) {
                     <button
                       type="button"
                       (click)="revokeTrainer(tr.id)"
-                      class="px-2.5 py-1.5 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 text-[11px] font-semibold shrink-0">
+                      class="btn btn-danger px-3 py-1.5 text-xs shrink-0">
                       Revocă
                     </button>
                   } @else {
                     <button
                       type="button"
                       (click)="grantTrainer(tr.id)"
-                      class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px] font-semibold shrink-0">
+                      class="btn btn-volt px-3 py-1.5 text-xs shrink-0">
                       Acordă acces
                     </button>
                   }
@@ -126,36 +124,38 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
           }
         </section>
 
-        <!-- Diagrama Radar cu 6 Axe (CF7: Nivel Curent vs. Acum 30 de Zile) -->
-        <section class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
-          <div class="flex items-center justify-between">
+        <!-- Diagrama Radar 6 Axe (CF7: Nivel Curent vs. Acum 30 de Zile) -->
+        <section class="card p-4 space-y-3.5">
+          <div class="flex items-start justify-between gap-2">
             <div>
-              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Diagrama Radar (6 Grupe)</h2>
-              <p class="text-[11px] text-slate-400">Auto-competiție: Nivel curent vs. acum 30 de zile</p>
+              <h2 class="eyebrow text-iron-300">Diagrama Radar (6 Grupe)</h2>
+              <p class="text-xs text-iron-400 mt-0.5">Auto-competiție: Nivel curent vs. acum 30 de zile</p>
             </div>
-            <div class="text-right">
-              <div class="text-base font-black" [class]="p.symmetryScore >= 90 ? 'text-amber-300' : p.symmetryScore >= 80 ? 'text-emerald-400' : 'text-cyan-300'">
+            <div class="text-right shrink-0">
+              <div class="num text-3xl"
+                [class]="p.symmetryScore >= 90 ? 'text-gold' : p.symmetryScore >= 80 ? 'text-volt' : 'text-ember'">
                 {{ p.symmetryScore }}%
               </div>
-              <div class="text-[10px] text-slate-400">Simetrie Sym(U)</div>
+              <div class="eyebrow text-[9px]">Simetrie Sym(U)</div>
             </div>
           </div>
 
           <app-radar-chart [axes]="p.radarAxes" [symmetryScore]="p.symmetryScore"></app-radar-chart>
 
-          <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-xs">
-            <span class="text-slate-400">Grupă prioritară de recuperat:</span>
-            <span class="font-bold text-amber-300">{{ p.weakestMuscleGroup }}</span>
+          <div class="card-inset p-3 flex items-center justify-between text-xs">
+            <span class="text-iron-400">Grupă prioritară de recuperat:</span>
+            <span class="chip chip-ember">{{ p.weakestMuscleGroup }}</span>
           </div>
 
           <div class="grid grid-cols-2 gap-2">
             @for (ax of p.radarAxes; track ax.muscleGroupId) {
-              <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-xs">
-                <div>
-                  <div class="font-bold text-white">{{ ax.name }}</div>
-                  <div class="text-[10px] text-slate-400">{{ ax.totalXp | number }} XP</div>
+              <div class="card-inset p-2.5 flex items-center justify-between gap-2"
+                [class]="ax.name === p.weakestMuscleGroup ? '!border-ember/50' : ''">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-white truncate">{{ ax.name }}</div>
+                  <div class="text-[10px] text-iron-400">{{ ax.totalXp | number }} XP</div>
                 </div>
-                <span class="px-2 py-0.5 rounded-lg bg-cyan-500/15 text-cyan-300 font-extrabold text-xs">
+                <span class="num text-xl" [class]="ax.name === p.weakestMuscleGroup ? 'text-ember' : 'text-volt'">
                   L{{ ax.level }}
                 </span>
               </div>
@@ -163,34 +163,32 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
           </div>
         </section>
 
-        <!-- Vitrina de Recompense Simbolice Vizuale (Secțiunea 3.5) -->
-        <section class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+        <!-- Vitrina de Insigne Simbolice -->
+        <section class="card p-4 space-y-3">
           <div class="flex items-center justify-between">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Vitrina de Insigne Simbolice</h2>
-            <span class="text-[11px] text-slate-400">
-              {{ p.unlockedBadges.length }} / {{ p.unlockedBadges.length + p.lockedBadges.length }} deblocate
+            <h2 class="eyebrow text-iron-300">Vitrina de Insigne</h2>
+            <span class="chip chip-volt">
+              {{ p.unlockedBadges.length }} / {{ p.unlockedBadges.length + p.lockedBadges.length }}
             </span>
           </div>
 
           @if (p.unlockedBadges.length > 0) {
             <div class="space-y-2">
               @for (b of p.unlockedBadges; track b.badgeId) {
-                <div class="p-3 rounded-xl bg-slate-950 border flex items-center gap-3"
-                  [class]="b.isEquipped ? 'border-amber-400/60 bg-amber-500/5' : 'border-slate-800'">
+                <div class="card-inset p-3 flex items-center gap-3"
+                  [class]="b.isEquipped ? '!border-gold/60 bg-gold/5' : ''">
                   <app-badge-icon [badge]="b" size="md"></app-badge-icon>
                   <div class="min-w-0 flex-1">
                     <div class="text-xs font-bold text-white">{{ b.name }}</div>
-                    <div class="text-[11px] text-slate-400">{{ b.description }}</div>
+                    <div class="text-[11px] text-iron-400">{{ b.description }}</div>
                   </div>
                   @if (b.isEquipped) {
-                    <span class="px-2 py-1 rounded-lg bg-amber-400/20 text-amber-300 text-[10px] font-bold shrink-0">
-                      Echipată
-                    </span>
+                    <span class="chip chip-gold shrink-0">Echipată</span>
                   } @else {
                     <button
                       type="button"
                       (click)="equipBadge(b.badgeId)"
-                      class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 text-[10px] font-semibold hover:bg-slate-700 shrink-0">
+                      class="btn btn-ghost px-2.5 py-1.5 text-[11px] shrink-0">
                       Echipează
                     </button>
                   }
@@ -200,19 +198,17 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
           }
 
           @if (p.lockedBadges.length > 0) {
-            <div class="pt-2 border-t border-slate-800">
-              <div class="text-[11px] text-slate-500 mb-2">De deblocat:</div>
-              <div class="grid grid-cols-1 gap-2">
-                @for (b of p.lockedBadges; track b.badgeId) {
-                  <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/70 flex items-center gap-3">
-                    <app-badge-icon [badge]="b" [locked]="true" size="sm"></app-badge-icon>
-                    <div class="min-w-0">
-                      <div class="text-xs font-semibold text-slate-400">{{ b.name }}</div>
-                      <div class="text-[10px] text-slate-500">{{ b.description }}</div>
-                    </div>
+            <div class="pt-2.5 border-t border-iron-800 space-y-2">
+              <div class="eyebrow">De deblocat</div>
+              @for (b of p.lockedBadges; track b.badgeId) {
+                <div class="card-inset p-2.5 flex items-center gap-3 opacity-75">
+                  <app-badge-icon [badge]="b" [locked]="true" size="sm"></app-badge-icon>
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold text-iron-300">{{ b.name }}</div>
+                    <div class="text-[10px] text-iron-500">{{ b.description }}</div>
                   </div>
-                }
-              </div>
+                </div>
+              }
             </div>
           }
         </section>
@@ -262,25 +258,25 @@ export class ProfileComponent implements OnInit {
     this.api.equipBadge(badgeId).subscribe(() => this.loadProfile());
   }
 
-  avatarRingClass(tier: string): string {
+  avatarOuterClass(tier: string): string {
     switch (tier) {
       case 'GoldSpartanAura':
-        return 'bg-gradient-to-br from-amber-500 to-orange-600 ring-2 ring-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.55)]';
+        return 'bg-gradient-to-br from-gold to-ember shadow-[0_0_20px_rgba(255,200,61,0.5)]';
       case 'SilverAthlete':
-        return 'bg-gradient-to-br from-slate-500 to-cyan-700 ring-2 ring-cyan-300 shadow-[0_0_14px_rgba(34,211,238,0.4)]';
+        return 'bg-gradient-to-br from-ice to-volt shadow-[0_0_16px_rgba(63,216,255,0.4)]';
       default:
-        return 'bg-gradient-to-br from-slate-700 to-slate-800 ring-1 ring-slate-600';
+        return 'bg-iron-600';
     }
   }
 
   avatarTierLabel(tier: string): string {
     switch (tier) {
       case 'GoldSpartanAura':
-        return 'Gold Spartan Aura';
+        return 'Gold Spartan';
       case 'SilverAthlete':
         return 'Silver Athlete';
       default:
-        return 'Novice Border';
+        return 'Novice';
     }
   }
 }

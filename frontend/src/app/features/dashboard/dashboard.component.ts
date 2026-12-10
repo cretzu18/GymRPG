@@ -17,95 +17,111 @@ import {
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink],
   template: `
-    <div class="space-y-5 pb-4">
+    <div class="space-y-5 pb-4 animate-[rise_0.4s_ease_both]">
       @if (loading()) {
-        <div class="animate-pulse space-y-4">
-          <div class="h-32 rounded-2xl bg-slate-900 border border-slate-800"></div>
-          <div class="h-44 rounded-2xl bg-slate-900 border border-slate-800"></div>
+        <div class="space-y-4">
+          <div class="h-44 skeleton"></div>
+          <div class="h-40 skeleton"></div>
+          <div class="h-32 skeleton"></div>
         </div>
       } @else if (data(); as d) {
-        <!-- Hero Card: RPG Level, Streak & Strategy -->
-        <section class="rounded-2xl p-4 bg-gradient-to-br from-slate-900 via-slate-900 to-cyan-950/40 border border-slate-800 shadow-lg">
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider"
-                  [class]="d.user.visibilityMode === 'Public'
-                    ? 'bg-amber-500/15 text-amber-300 border border-amber-500/40'
-                    : d.user.visibilityMode === 'TrainersOnly'
-                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40'
-                      : 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/40'">
-                  {{ d.activeStrategy === 'CompetitiveGamification' ? 'Mod Competitiv' : 'Self-Gamification' }}
-                </span>
-                <span class="text-[11px] text-slate-400">
-                  {{ visibilityLabel(d.user.visibilityMode) }}
-                </span>
-              </div>
-              <h1 class="text-xl font-bold text-white mt-1.5">Salut, {{ d.user.fullName.split(' ')[0] }}!</h1>
-              <p class="text-xs text-slate-400">Nivel mediu RPG {{ d.averageLevel }} · {{ d.user.totalXp | number }} XP total</p>
-            </div>
-
-            <!-- Streak Pill -->
-            <div class="flex flex-col items-center px-3 py-2 rounded-xl bg-orange-500/10 border border-orange-500/30">
-              <span class="text-lg font-extrabold text-orange-400 leading-none">🔥 {{ d.user.currentStreak }}</span>
-              <span class="text-[10px] text-orange-200/80 mt-0.5">Streak</span>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-3 gap-2 mt-4">
-            <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800/80 text-center">
-              <div class="text-sm font-bold" [class]="d.symmetryScore >= 85 ? 'text-emerald-400' : 'text-amber-300'">
-                {{ d.symmetryScore }}%
-              </div>
-              <div class="text-[10px] text-slate-400">Simetrie Radar</div>
-            </div>
-            <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800/80 text-center">
-              <div class="text-sm font-bold text-cyan-300">{{ d.averageTimerCompliance }}%</div>
-              <div class="text-[10px] text-slate-400">Cronometru 30z</div>
-            </div>
-            <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800/80 text-center">
-              @if (d.currentWeeklyRank) {
-                <div class="text-sm font-bold text-amber-300">#{{ d.currentWeeklyRank }}</div>
-                <div class="text-[10px] text-slate-400">
-                  {{ d.pointsToNextRank ? '-' + d.pointsToNextRank + ' XP' : 'Lider Arena' }}
+        <!-- Hero RPG Scoreboard Card -->
+        <section class="card overflow-hidden">
+          <div class="p-4 pb-5 grid-texture relative">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="chip"
+                    [class]="d.user.visibilityMode === 'Public'
+                      ? 'chip-gold'
+                      : d.user.visibilityMode === 'TrainersOnly'
+                        ? 'chip-ice'
+                        : 'chip-volt'">
+                    {{ d.activeStrategy === 'CompetitiveGamification' ? 'Arena Competitivă' : 'Self-Gamification' }}
+                  </span>
+                  <span class="chip chip-iron">{{ visibilityLabel(d.user.visibilityMode) }}</span>
                 </div>
-              } @else {
-                <div class="text-sm font-bold text-slate-200">{{ d.sessionsLast30Days }}</div>
-                <div class="text-[10px] text-slate-400">Sesiuni / 30z</div>
-              }
+
+                <h1 class="display text-3xl text-white mt-2.5 truncate">
+                  {{ d.user.fullName }}
+                </h1>
+                <div class="flex items-center gap-2 mt-1 text-xs text-iron-400">
+                  <span>Nivel mediu <strong class="text-volt">L{{ d.averageLevel }}</strong></span>
+                  <span>·</span>
+                  <span><strong class="text-white">{{ d.user.totalXp | number }}</strong> XP total</span>
+                </div>
+              </div>
+
+              <!-- Streak Badge -->
+              <div class="px-3.5 py-2.5 rounded-2xl bg-iron-950 border border-ember/40 text-center shrink-0 shadow-[0_0_20px_rgba(255,107,44,0.16)]">
+                <div class="flex items-center justify-center gap-1">
+                  <span class="inline-block animate-flicker text-lg leading-none">🔥</span>
+                  <span class="num text-2xl text-ember">{{ d.user.currentStreak }}</span>
+                </div>
+                <div class="eyebrow text-[9px] text-ember-300 mt-0.5">Streak</div>
+              </div>
+            </div>
+
+            <!-- 3 Telemetry Scoreboard Tiles -->
+            <div class="grid grid-cols-3 gap-2 mt-4">
+              <div class="card-inset p-2.5 text-center">
+                <div class="num text-2xl" [class]="d.symmetryScore >= 85 ? 'text-volt' : 'text-gold'">
+                  {{ d.symmetryScore }}%
+                </div>
+                <div class="eyebrow text-[9px] mt-1">Simetrie</div>
+              </div>
+
+              <div class="card-inset p-2.5 text-center">
+                <div class="num text-2xl text-ice">{{ d.averageTimerCompliance }}%</div>
+                <div class="eyebrow text-[9px] mt-1">Cronometru</div>
+              </div>
+
+              <div class="card-inset p-2.5 text-center">
+                @if (d.currentWeeklyRank) {
+                  <div class="num text-2xl text-gold">#{{ d.currentWeeklyRank }}</div>
+                  <div class="eyebrow text-[9px] mt-1">
+                    {{ d.pointsToNextRank ? '-' + d.pointsToNextRank + ' XP' : 'Lider #1' }}
+                  </div>
+                } @else {
+                  <div class="num text-2xl text-white">{{ d.sessionsLast30Days }}</div>
+                  <div class="eyebrow text-[9px] mt-1">Sesiuni / 30z</div>
+                }
+              </div>
             </div>
           </div>
         </section>
 
         <!-- Banner Draft Activ în localStorage (CNF4) -->
         @if (hasActiveDraft()) {
-          <section class="p-3.5 rounded-2xl bg-cyan-500/10 border border-cyan-500/40 flex items-center justify-between gap-3">
+          <section class="p-3.5 rounded-2xl bg-volt/10 border border-volt/50 flex items-center justify-between gap-3">
             <div>
-              <div class="text-xs font-bold text-cyan-300">Antrenament activ salvat local</div>
-              <div class="text-[11px] text-slate-300">Poți relua imediat sesiunea de unde ai rămas.</div>
+              <div class="font-display font-extrabold uppercase text-sm text-volt tracking-wide">
+                Antrenament activ salvat local
+              </div>
+              <div class="text-xs text-iron-300">Reia instant sesiunea de unde ai rămas.</div>
             </div>
-            <a routerLink="/workout" class="px-3.5 py-2 rounded-xl bg-cyan-500 text-slate-950 text-xs font-bold shrink-0">
-              Reia acum
+            <a routerLink="/workout" class="btn btn-volt px-4 py-2 text-xs shrink-0">
+              Reia →
             </a>
           </section>
         }
 
         <!-- Banner Coadă Sincronizare Offline -->
         @if (offlineStore.pendingCount() > 0) {
-          <section class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/40 flex items-center justify-between gap-3">
+          <section class="p-3.5 rounded-2xl bg-ember/15 border border-ember/50 flex items-center justify-between gap-3">
             <div>
-              <div class="text-xs font-bold text-amber-300">
-                {{ offlineStore.pendingCount() }} sesiune(i) în așteptarea sincronizării
+              <div class="font-display font-extrabold uppercase text-sm text-ember-300 tracking-wide">
+                {{ offlineStore.pendingCount() }} sesiune(i) în așteptare offline
               </div>
-              <div class="text-[11px] text-slate-300">
-                {{ offlineStore.isOnline() ? 'Conexiunea a revenit. Sincronizează acum!' : 'Așteaptă reconectarea la internet...' }}
+              <div class="text-xs text-iron-300">
+                {{ offlineStore.isOnline() ? 'Conexiunea a revenit. Trimite acum spre server!' : 'Se păstrează în siguranță până la revenirea semnalului.' }}
               </div>
             </div>
             <button
               type="button"
               (click)="syncPending()"
               [disabled]="!offlineStore.isOnline() || syncing()"
-              class="px-3.5 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold shrink-0 disabled:opacity-40">
+              class="btn btn-ember px-3.5 py-2 text-xs shrink-0">
               {{ syncing() ? 'Se trimite...' : 'Sincronizează' }}
             </button>
           </section>
@@ -113,40 +129,42 @@ import {
 
         <!-- Șabloane de Antrenament (CF5 - Pornire 1-Tap) -->
         <section>
-          <div class="flex items-center justify-between mb-2.5">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300">Șabloane de Antrenament</h2>
+          <div class="flex items-center justify-between mb-2.5 px-0.5">
+            <h2 class="eyebrow text-iron-300">Șabloane de Antrenament</h2>
             <button
               type="button"
               (click)="openTemplateModal()"
-              class="text-xs font-semibold text-cyan-400 hover:text-cyan-300">
+              class="font-display font-bold uppercase text-xs tracking-wider text-volt hover:text-volt-300">
               + Șablon nou
             </button>
           </div>
 
           <div class="space-y-3">
             @for (tpl of d.templates; track tpl.id) {
-              <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 hover:border-cyan-500/40 transition">
-                <div class="flex items-start justify-between gap-3">
+              <div class="card p-4 hover:border-volt/40 transition group">
+                <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0">
-                    <h3 class="text-base font-bold text-white truncate">{{ tpl.name }}</h3>
-                    <p class="text-xs text-slate-400 mt-0.5 line-clamp-2">{{ tpl.description }}</p>
-                    <div class="flex flex-wrap gap-1.5 mt-2.5">
-                      @for (ex of tpl.exercises; track ex.id) {
-                        <span class="px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-[10px] text-slate-300">
-                          {{ ex.exerciseName.split('(')[0].trim() }} · {{ ex.targetSets }}×{{ ex.targetReps }}
-                        </span>
-                      }
-                    </div>
+                    <h3 class="display text-xl text-white truncate">{{ tpl.name }}</h3>
+                    <p class="text-xs text-iron-400 mt-1 line-clamp-2">{{ tpl.description }}</p>
                   </div>
+                  <span class="chip chip-iron shrink-0">{{ tpl.exercises.length }} ex.</span>
                 </div>
-                <div class="mt-3.5 flex items-center gap-2">
-                  <button
-                    type="button"
-                    (click)="startTemplate(tpl.id)"
-                    class="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-bold text-sm active:scale-[0.98] transition">
-                    ▶ Începe antrenamentul
-                  </button>
+
+                <div class="flex flex-wrap gap-1.5 mt-3">
+                  @for (ex of tpl.exercises; track ex.id) {
+                    <span class="px-2 py-0.5 rounded-lg bg-iron-950 border border-iron-800 text-[11px] text-iron-300">
+                      {{ ex.exerciseName.split('(')[0].trim() }}
+                      <span class="text-volt font-semibold ml-0.5">{{ ex.targetSets }}×{{ ex.targetReps }}</span>
+                    </span>
+                  }
                 </div>
+
+                <button
+                  type="button"
+                  (click)="startTemplate(tpl.id)"
+                  class="btn btn-volt btn-shine w-full py-3 mt-3.5 text-sm tracking-wider">
+                  ▶ ÎNCEPE ANTRENAMENTUL
+                </button>
               </div>
             }
           </div>
@@ -154,47 +172,42 @@ import {
 
         <!-- Misiuni Personale (Self-Gamification) -->
         <section>
-          <div class="flex items-center justify-between mb-2.5">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300">Misiuni Personale (Quests)</h2>
+          <div class="flex items-center justify-between mb-2.5 px-0.5">
+            <h2 class="eyebrow text-iron-300">Misiuni Personale (Quests)</h2>
             <button
               type="button"
               (click)="openQuestModal()"
-              class="text-xs font-semibold text-emerald-400 hover:text-emerald-300">
+              class="font-display font-bold uppercase text-xs tracking-wider text-ice hover:text-white">
               + Misiune nouă
             </button>
           </div>
 
           <div class="space-y-2.5">
             @for (q of d.quests; track q.id) {
-              <div class="p-3.5 rounded-2xl bg-slate-900 border transition"
-                [class]="q.isCompleted ? 'border-emerald-500/40 bg-emerald-950/20' : 'border-slate-800'">
+              <div class="card p-3.5 transition"
+                [class]="q.isCompleted ? '!border-volt/50' : ''">
                 <div class="flex items-start justify-between gap-2">
-                  <div>
-                    <div class="flex items-center gap-1.5">
-                      <span class="text-xs font-bold text-white">{{ q.title }}</span>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-sm font-bold text-white">{{ q.title }}</span>
                       @if (q.muscleGroupName) {
-                        <span class="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[10px] font-medium">
-                          {{ q.muscleGroupName }}
-                        </span>
+                        <span class="chip chip-ice">{{ q.muscleGroupName }}</span>
                       }
                     </div>
-                    <p class="text-[11px] text-slate-400 mt-0.5">{{ q.description }}</p>
+                    <p class="text-xs text-iron-400 mt-0.5">{{ q.description }}</p>
                   </div>
-                  <span class="px-2 py-0.5 rounded-lg text-[11px] font-bold shrink-0"
-                    [class]="q.isCompleted ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/15 text-amber-300'">
+                  <span class="chip shrink-0" [class]="q.isCompleted ? 'chip-volt' : 'chip-gold'">
                     {{ q.isCompleted ? '✓ Complet' : '+' + q.xpReward + ' XP' }}
                   </span>
                 </div>
-                <div class="mt-2.5">
-                  <div class="flex justify-between text-[10px] text-slate-400 mb-1">
-                    <span>Progres: {{ q.currentProgress }} / {{ q.targetValue }}</span>
-                    <span>{{ q.progressPercent }}%</span>
+
+                <div class="mt-3">
+                  <div class="flex justify-between text-[11px] text-iron-400 mb-1.5">
+                    <span>Progres: <strong class="text-iron-200">{{ q.currentProgress }}</strong> / {{ q.targetValue }}</span>
+                    <span class="num text-sm text-volt">{{ q.progressPercent }}%</span>
                   </div>
-                  <div class="h-2 rounded-full bg-slate-950 overflow-hidden">
-                    <div
-                      class="h-full rounded-full transition-all duration-500"
-                      [class]="q.isCompleted ? 'bg-emerald-400' : 'bg-gradient-to-r from-cyan-500 to-emerald-400'"
-                      [style.width.%]="q.progressPercent"></div>
+                  <div class="bar">
+                    <span [style.width.%]="q.progressPercent"></span>
                   </div>
                 </div>
               </div>
@@ -202,23 +215,23 @@ import {
           </div>
         </section>
 
-        <!-- Ultimele Sesiuni -->
+        <!-- Istoric Recent -->
         @if (d.recentSessions.length > 0) {
           <section>
-            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300 mb-2.5">Istoric Recent</h2>
+            <h2 class="eyebrow text-iron-300 mb-2.5 px-0.5">Istoric Recent</h2>
             <div class="space-y-2">
               @for (s of d.recentSessions; track s.id) {
-                <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-3">
+                <div class="card p-3 flex items-center justify-between gap-3">
                   <div class="min-w-0">
-                    <div class="text-xs font-semibold text-white truncate">{{ s.name }}</div>
-                    <div class="text-[11px] text-slate-400 mt-0.5">
-                      {{ s.completedAtUtc | date: 'dd MMM, HH:mm' }} · Cronometru {{ s.timerCompliance }}% · {{ s.setsCount }} serii
+                    <div class="text-sm font-bold text-white truncate">{{ s.name }}</div>
+                    <div class="text-[11px] text-iron-400 mt-0.5">
+                      {{ s.completedAtUtc | date: 'dd MMM, HH:mm' }} · ⏱ {{ s.timerCompliance }}% · {{ s.setsCount }} serii
                     </div>
                   </div>
                   <div class="text-right shrink-0">
-                    <div class="text-xs font-bold text-cyan-300">+{{ s.xpEarned }} XP</div>
+                    <div class="num text-lg text-volt">+{{ s.xpEarned }} XP</div>
                     @if (s.prCount > 0) {
-                      <div class="text-[10px] text-emerald-400">{{ s.prCount }} PR Overload</div>
+                      <div class="text-[10px] font-bold text-ember-300">⚡ {{ s.prCount }} PR Overload</div>
                     }
                   </div>
                 </div>
@@ -231,42 +244,43 @@ import {
 
     <!-- Modal Creare Misiune Personală (S1 / S2) -->
     @if (showQuestModal()) {
-      <div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-        <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-5 space-y-3.5">
+      <div class="backdrop">
+        <div class="sheet space-y-4">
           <div class="flex items-center justify-between">
-            <h3 class="text-base font-bold text-white">Misiune Personală Nouă</h3>
-            <button type="button" (click)="showQuestModal.set(false)" class="text-slate-400 hover:text-white text-lg">&times;</button>
+            <div>
+              <span class="eyebrow text-volt">Self-Gamification</span>
+              <h3 class="display text-2xl text-white mt-0.5">Misiune Personală Nouă</h3>
+            </div>
+            <button type="button" (click)="showQuestModal.set(false)" class="btn btn-ghost w-8 h-8 text-base">&times;</button>
           </div>
 
           <div class="space-y-3">
             <div>
-              <label class="block text-xs text-slate-400 mb-1">Titlu misiune</label>
-              <input [(ngModel)]="questTitle" placeholder="ex. Crește volumul la Picioare cu 10%"
-                class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
+              <label class="field-label">Titlu misiune</label>
+              <input [(ngModel)]="questTitle" placeholder="ex. Crește volumul la Picioare cu 10%" class="field" />
             </div>
             <div>
-              <label class="block text-xs text-slate-400 mb-1">Descriere</label>
-              <input [(ngModel)]="questDesc" placeholder="Obiectiv stabilit după evaluarea pe Radar"
-                class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
+              <label class="field-label">Descriere</label>
+              <input [(ngModel)]="questDesc" placeholder="Obiectiv stabilit după evaluarea pe Radar" class="field" />
             </div>
             <div class="grid grid-cols-2 gap-2.5">
               <div>
-                <label class="block text-xs text-slate-400 mb-1">Tip obiectiv</label>
-                <select [(ngModel)]="questType" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white">
+                <label class="field-label">Tip obiectiv</label>
+                <select [(ngModel)]="questType" class="field">
                   <option value="Volume">Volum (kg)</option>
                   <option value="Timer">Cronometru (%)</option>
                   <option value="Streak">Streak (sesiuni)</option>
                 </select>
               </div>
               <div>
-                <label class="block text-xs text-slate-400 mb-1">Țintă</label>
-                <input type="number" [(ngModel)]="questTarget" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
+                <label class="field-label">Țintă</label>
+                <input type="number" [(ngModel)]="questTarget" class="field" />
               </div>
             </div>
             @if (questType === 'Volume') {
               <div>
-                <label class="block text-xs text-slate-400 mb-1">Grupă musculară țintă</label>
-                <select [(ngModel)]="questMuscleGroupId" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white">
+                <label class="field-label">Grupă musculară țintă</label>
+                <select [(ngModel)]="questMuscleGroupId" class="field">
                   <option [ngValue]="null">Toate grupele</option>
                   @for (mg of muscleGroups(); track mg.id) {
                     <option [ngValue]="mg.id">{{ mg.name }}</option>
@@ -276,8 +290,8 @@ import {
             }
           </div>
 
-          <button type="button" (click)="saveQuest()" class="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-sm">
-            Salvează misiunea
+          <button type="button" (click)="saveQuest()" class="btn btn-volt w-full py-3 text-sm">
+            ✓ Salvează misiunea
           </button>
         </div>
       </div>
@@ -285,27 +299,28 @@ import {
 
     <!-- Modal Creare Șablon Nou (CF5 / S2) -->
     @if (showTemplateModal()) {
-      <div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-        <div class="w-full max-w-md max-h-[85dvh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-2xl p-5 space-y-3.5">
+      <div class="backdrop">
+        <div class="sheet space-y-4">
           <div class="flex items-center justify-between">
-            <h3 class="text-base font-bold text-white">Creează Șablon de Antrenament</h3>
-            <button type="button" (click)="showTemplateModal.set(false)" class="text-slate-400 hover:text-white text-lg">&times;</button>
+            <div>
+              <span class="eyebrow text-volt">Rutină Recurentă</span>
+              <h3 class="display text-2xl text-white mt-0.5">Creează Șablon Nou</h3>
+            </div>
+            <button type="button" (click)="showTemplateModal.set(false)" class="btn btn-ghost w-8 h-8 text-base">&times;</button>
           </div>
 
           <div class="space-y-3">
             <div>
-              <label class="block text-xs text-slate-400 mb-1">Nume șablon</label>
-              <input [(ngModel)]="tplName" placeholder="ex. Leg Day Intensiv"
-                class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
+              <label class="field-label">Nume șablon</label>
+              <input [(ngModel)]="tplName" placeholder="ex. Leg Day Intensiv" class="field" />
             </div>
             <div>
-              <label class="block text-xs text-slate-400 mb-1">Descriere</label>
-              <input [(ngModel)]="tplDesc" placeholder="Focus pe grupa neglijată pe Radar"
-                class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
+              <label class="field-label">Descriere</label>
+              <input [(ngModel)]="tplDesc" placeholder="Focus pe grupa neglijată pe Radar" class="field" />
             </div>
 
             <div>
-              <label class="block text-xs text-slate-400 mb-1.5">Selectează exerciții ({{ selectedExIds().size }} selectate)</label>
+              <label class="field-label">Exerciții ({{ selectedExIds().size }} selectate)</label>
               <div class="max-h-52 overflow-y-auto space-y-1.5 pr-1">
                 @for (ex of catalogExercises(); track ex.id) {
                   <button
@@ -313,10 +328,10 @@ import {
                     (click)="toggleTemplateExercise(ex.id)"
                     class="w-full text-left p-2.5 rounded-xl border text-xs flex items-center justify-between transition"
                     [class]="selectedExIds().has(ex.id)
-                      ? 'bg-cyan-500/15 border-cyan-500 text-white'
-                      : 'bg-slate-950 border-slate-800 text-slate-300'">
+                      ? 'bg-volt/15 border-volt text-white font-semibold'
+                      : 'bg-iron-950 border-iron-800 text-iron-300 hover:border-iron-600'">
                     <span class="truncate pr-2">{{ ex.name }}</span>
-                    <span class="text-[10px] text-slate-400 shrink-0">{{ ex.defaultRestSec }}s</span>
+                    <span class="chip chip-iron shrink-0">{{ ex.defaultRestSec }}s</span>
                   </button>
                 }
               </div>
@@ -327,8 +342,8 @@ import {
             type="button"
             (click)="saveTemplate()"
             [disabled]="!tplName.trim() || selectedExIds().size === 0"
-            class="w-full py-2.5 rounded-xl bg-cyan-500 text-slate-950 font-bold text-sm disabled:opacity-40">
-            Salvează șablonul
+            class="btn btn-volt w-full py-3 text-sm">
+            ✓ Salvează șablonul
           </button>
         </div>
       </div>

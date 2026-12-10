@@ -1,60 +1,491 @@
 @import "tailwindcss";
 
+/* ==========================================================================
+   GymRPG design system: "Iron & Volt"
+   Charcoal iron surfaces, electric volt accent, ember for fire/PRs,
+   ice for rest, condensed scoreboard type.
+   ========================================================================== */
+
+@theme {
+  --font-sans: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Barlow Condensed", "Barlow", system-ui, sans-serif;
+
+  --color-iron-950: #08090b;
+  --color-iron-900: #0f1114;
+  --color-iron-850: #14171b;
+  --color-iron-800: #1b1f24;
+  --color-iron-700: #262b32;
+  --color-iron-600: #363c45;
+  --color-iron-500: #555d69;
+  --color-iron-400: #848d9a;
+  --color-iron-300: #aeb6c1;
+  --color-iron-200: #d5dae1;
+
+  --color-volt: #c8ff3d;
+  --color-volt-300: #dcff85;
+  --color-volt-600: #9fd11a;
+  --color-ember: #ff6b2c;
+  --color-ember-300: #ffa477;
+  --color-ice: #3fd8ff;
+  --color-gold: #ffc83d;
+  --color-blood: #ff3b5c;
+
+  --animate-rise: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-pop: pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pulse-pr {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 107, 44, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 16px 3px rgba(255, 107, 44, 0.35);
+  }
+}
+
+@keyframes flicker {
+  0%,
+  100% {
+    transform: scale(1) rotate(-2deg);
+  }
+  50% {
+    transform: scale(1.08) rotate(2deg);
+  }
+}
+
+@keyframes shine {
+  from {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  to {
+    transform: translateX(220%) skewX(-20deg);
+  }
+}
+
 @layer base {
   html,
   body {
-    background-color: #090d16;
-    color: #f1f5f9;
-    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--color-iron-950);
+    color: var(--color-iron-200);
+    font-family: var(--font-sans);
     min-height: 100dvh;
     overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent;
   }
 
-  /* Custom subtle dark scrollbars */
+  body {
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(200, 255, 61, 0.07), transparent 60%),
+      radial-gradient(ellipse 60% 40% at 100% 100%, rgba(255, 107, 44, 0.05), transparent 60%);
+    background-attachment: fixed;
+  }
+
+  ::selection {
+    background: rgba(200, 255, 61, 0.3);
+    color: #fff;
+  }
+
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #0f1624;
+    background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #273449;
+    background: var(--color-iron-700);
     border-radius: 9999px;
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield;
+  }
+
+  select option {
+    background: var(--color-iron-900);
+    color: #fff;
   }
 }
 
-/* Glowing SVG muscle effects for Dark Mode (CNF2) */
+@layer components {
+  /* Typography */
+  .display {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-style: italic;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    line-height: 0.95;
+  }
+
+  .eyebrow {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    color: var(--color-iron-400);
+  }
+
+  .num {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-style: italic;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  /* Surfaces */
+  .card {
+    position: relative;
+    background: linear-gradient(180deg, var(--color-iron-850), var(--color-iron-900));
+    border: 1px solid var(--color-iron-800);
+    border-radius: 1.25rem;
+  }
+
+  .card-inset {
+    background: var(--color-iron-950);
+    border: 1px solid var(--color-iron-800);
+    border-radius: 0.875rem;
+  }
+
+  .hazard {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      var(--color-volt) 0 8px,
+      var(--color-iron-950) 8px 16px
+    );
+  }
+
+  .hazard-ember {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      var(--color-ember) 0 8px,
+      var(--color-iron-950) 8px 16px
+    );
+  }
+
+  .grid-texture {
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-family: var(--font-display);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    border-radius: 0.875rem;
+    transition:
+      transform 0.12s ease,
+      filter 0.15s ease,
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
+    user-select: none;
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .btn-volt {
+    background: var(--color-volt);
+    color: var(--color-iron-950);
+    box-shadow:
+      0 8px 24px -8px rgba(200, 255, 61, 0.55),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.18);
+  }
+  .btn-volt:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+
+  .btn-ember {
+    background: linear-gradient(135deg, var(--color-ember), #ff8f3d);
+    color: var(--color-iron-950);
+    box-shadow: 0 8px 24px -8px rgba(255, 107, 44, 0.55);
+  }
+
+  .btn-gold {
+    background: linear-gradient(135deg, var(--color-gold), var(--color-ember));
+    color: var(--color-iron-950);
+    box-shadow: 0 8px 24px -8px rgba(255, 200, 61, 0.5);
+  }
+
+  .btn-ghost {
+    background: var(--color-iron-800);
+    color: var(--color-iron-200);
+    border: 1px solid var(--color-iron-700);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    border-color: var(--color-iron-500);
+    color: #fff;
+  }
+
+  .btn-danger {
+    background: rgba(255, 59, 92, 0.12);
+    color: #ff8aa0;
+    border: 1px solid rgba(255, 59, 92, 0.4);
+  }
+
+  .btn-shine {
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-shine::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+    animation: shine 2.8s ease-in-out infinite;
+  }
+
+  /* Chips & tags */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 9999px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .chip-volt {
+    background: rgba(200, 255, 61, 0.12);
+    color: var(--color-volt);
+    border-color: rgba(200, 255, 61, 0.35);
+  }
+  .chip-ember {
+    background: rgba(255, 107, 44, 0.12);
+    color: var(--color-ember-300);
+    border-color: rgba(255, 107, 44, 0.4);
+  }
+  .chip-ice {
+    background: rgba(63, 216, 255, 0.1);
+    color: var(--color-ice);
+    border-color: rgba(63, 216, 255, 0.35);
+  }
+  .chip-gold {
+    background: rgba(255, 200, 61, 0.12);
+    color: var(--color-gold);
+    border-color: rgba(255, 200, 61, 0.4);
+  }
+  .chip-blood {
+    background: rgba(255, 59, 92, 0.12);
+    color: #ff8aa0;
+    border-color: rgba(255, 59, 92, 0.4);
+  }
+  .chip-iron {
+    background: var(--color-iron-800);
+    color: var(--color-iron-300);
+    border-color: var(--color-iron-700);
+  }
+
+  /* Form controls */
+  .field {
+    width: 100%;
+    padding: 0.7rem 0.9rem;
+    border-radius: 0.875rem;
+    background: var(--color-iron-950);
+    border: 1px solid var(--color-iron-700);
+    color: #fff;
+    font-size: 0.9rem;
+    transition:
+      border-color 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+  .field::placeholder {
+    color: var(--color-iron-500);
+  }
+  .field:focus {
+    outline: none;
+    border-color: var(--color-volt);
+    box-shadow: 0 0 0 3px rgba(200, 255, 61, 0.15);
+  }
+
+  .field-label {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--color-iron-400);
+  }
+
+  /* Segmented control */
+  .segment {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border-radius: 0.95rem;
+    background: var(--color-iron-950);
+    border: 1px solid var(--color-iron-800);
+  }
+  .segment > button {
+    padding: 0.55rem 0.4rem;
+    border-radius: 0.7rem;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-iron-400);
+    transition: all 0.15s ease;
+  }
+  .segment > button:hover {
+    color: #fff;
+  }
+  .segment > button.on {
+    background: var(--color-volt);
+    color: var(--color-iron-950);
+    box-shadow: 0 4px 14px -4px rgba(200, 255, 61, 0.6);
+  }
+
+  /* Progress bars */
+  .bar {
+    height: 0.5rem;
+    border-radius: 9999px;
+    background: var(--color-iron-800);
+    overflow: hidden;
+  }
+  .bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, var(--color-volt-600), var(--color-volt));
+    box-shadow: 0 0 10px rgba(200, 255, 61, 0.45);
+    transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  /* Bottom sheet / modal */
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0.75rem;
+    background: rgba(4, 5, 6, 0.8);
+    backdrop-filter: blur(8px);
+  }
+  @media (min-width: 640px) {
+    .backdrop {
+      align-items: center;
+    }
+  }
+  .sheet {
+    width: 100%;
+    max-width: 28rem;
+    max-height: 90dvh;
+    overflow-y: auto;
+    padding: 1.25rem;
+    border-radius: 1.5rem;
+    background: var(--color-iron-900);
+    border: 1px solid var(--color-iron-700);
+    box-shadow: 0 -20px 60px -20px rgba(0, 0, 0, 0.8);
+    animation: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  /* Skeleton */
+  .skeleton {
+    border-radius: 1.25rem;
+    background: linear-gradient(90deg, var(--color-iron-900), var(--color-iron-800), var(--color-iron-900));
+    background-size: 200% 100%;
+    animation: skeleton 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes skeleton {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Anatomical SVG heatmap states */
 .muscle-primary-glow {
-  fill: #ef4444;
-  filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.85));
-  transition: all 0.25s ease;
+  fill: var(--color-blood);
+  filter: drop-shadow(0 0 7px rgba(255, 59, 92, 0.9));
+  transition: all 0.3s ease;
 }
 
 .muscle-secondary-glow {
-  fill: #facc15;
-  filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.7));
-  transition: all 0.25s ease;
+  fill: var(--color-ember);
+  filter: drop-shadow(0 0 5px rgba(255, 107, 44, 0.7));
+  transition: all 0.3s ease;
 }
 
 .muscle-inactive {
-  fill: #1e293b;
-  stroke: #334155;
+  fill: var(--color-iron-800);
+  stroke: var(--color-iron-700);
   stroke-width: 1;
-  transition: all 0.25s ease;
-}
-
-@keyframes pulse-pr {
-  0%, 100% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5);
-  }
-  50% {
-    transform: scale(1.03);
-    box-shadow: 0 0 14px 2px rgba(16, 185, 129, 0.4);
-  }
+  transition: all 0.3s ease;
 }
 
 .animate-pr-badge {
   animation: pulse-pr 1.6s ease-in-out infinite;
+}
+
+.animate-flicker {
+  animation: flicker 1.8s ease-in-out infinite;
+  transform-origin: 50% 90%;
+}
+
+/* Hexagon clip shape for badges and avatars */
+.hex {
+  clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+}
+
+/* Range slider in volt */
+input[type="range"].range-volt {
+  accent-color: var(--color-volt);
 }

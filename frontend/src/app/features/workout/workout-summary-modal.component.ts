@@ -8,143 +8,145 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
   standalone: true,
   imports: [CommonModule, BadgeIconComponent],
   template: `
-    <div class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-end sm:items-center justify-center p-3 overflow-y-auto">
-      <div class="w-full max-w-md max-h-[92dvh] overflow-y-auto bg-slate-900 border border-cyan-500/40 rounded-2xl p-5 shadow-2xl space-y-4">
-        <!-- Header XP -->
-        <div class="text-center">
-          <span class="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
-            Antrenament Finalizat!
-          </span>
-          <h2 class="text-xl font-extrabold text-white mt-2">{{ summary.sessionName }}</h2>
-          <div class="mt-2 inline-flex items-baseline gap-1.5 px-4 py-2 rounded-2xl bg-gradient-to-r from-cyan-500/20 to-emerald-500/20 border border-cyan-500/30">
-            <span class="text-3xl font-black text-cyan-300">+{{ summary.totalXpEarned }}</span>
-            <span class="text-xs font-bold text-cyan-200">XP</span>
-            @if (summary.questBonusXp > 0) {
-              <span class="ml-1 text-xs font-bold text-amber-300">(+{{ summary.questBonusXp }} XP Quest)</span>
-            }
-          </div>
-        </div>
+    <div class="backdrop">
+      <div class="sheet !p-0 overflow-hidden !border-volt/50">
+        <div class="h-1.5 w-full hazard"></div>
 
-        <!-- Competitive Leaderboard Shift Banner (S3) -->
-        @if (summary.leaderboardShift; as shift) {
-          <div class="p-3.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-orange-500/15 border border-amber-400/50 text-center">
-            <div class="text-xs font-bold uppercase tracking-wider text-amber-300">
-              🏆 Evoluție în Arena Competitivă
-            </div>
-            @if (shift.bannerMessage) {
-              <div class="text-sm font-extrabold text-white mt-1">{{ shift.bannerMessage }}</div>
-            }
-            <div class="flex items-center justify-center gap-3 mt-1.5 text-[11px] text-amber-200">
-              <span>XP săptămânal: {{ shift.weeklyXp }}</span>
-              @if (shift.rankDelta > 0) {
-                <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">
-                  ▲ +{{ shift.rankDelta }} {{ shift.rankDelta === 1 ? 'loc' : 'locuri' }}
-                </span>
-              }
-            </div>
-          </div>
-        }
+        <div class="p-5 space-y-4">
+          <!-- Header XP Scoreboard -->
+          <div class="text-center animate-[pop_0.45s_ease_both]">
+            <span class="chip chip-volt">✓ Sesiune Finalizată</span>
+            <h2 class="display text-2xl text-white mt-2">{{ summary.sessionName }}</h2>
 
-        <!-- Quick Stats -->
-        <div class="grid grid-cols-3 gap-2">
-          <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-center">
-            <div class="text-sm font-bold text-emerald-400">{{ summary.overloadPrCount }}</div>
-            <div class="text-[10px] text-slate-400">PR Overload (+15%)</div>
-          </div>
-          <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-center">
-            <div class="text-sm font-bold text-cyan-300">{{ summary.timerCompliancePercent }}%</div>
-            <div class="text-[10px] text-slate-400">Cronometru (+10%)</div>
-          </div>
-          <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-center">
-            <div class="text-sm font-bold text-amber-300">{{ summary.symmetryScore }}%</div>
-            <div class="text-[10px] text-slate-400">Simetrie Radar</div>
-          </div>
-        </div>
-
-        <!-- Distribuție XP & Level Up pe Grupe Musculare -->
-        <div>
-          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">XP pe Grupe Musculare</h3>
-          <div class="space-y-1.5">
-            @for (m of activeDeltas; track m.muscleGroupId) {
-              <div class="px-3 py-2 rounded-xl bg-slate-950 border flex items-center justify-between"
-                [class]="m.leveledUp ? 'border-amber-400/60 bg-amber-500/10' : 'border-slate-800'">
-                <div class="flex items-center gap-2">
-                  <span class="text-xs font-semibold text-white">{{ m.name }}</span>
-                  @if (m.leveledUp) {
-                    <span class="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-black">
-                      LEVEL UP! L{{ m.previousLevel }} → L{{ m.newLevel }}
-                    </span>
-                  } @else {
-                    <span class="text-[11px] text-slate-400">Nivel {{ m.newLevel }}</span>
-                  }
-                </div>
-                <span class="text-xs font-bold text-cyan-300">+{{ m.deltaXp }} XP</span>
+            <div class="mt-3 inline-flex flex-col items-center px-6 py-3 rounded-2xl bg-iron-950 border border-volt/40 shadow-[0_0_28px_rgba(200,255,61,0.18)]">
+              <div class="flex items-baseline gap-1.5">
+                <span class="num text-5xl text-volt">+{{ summary.totalXpEarned }}</span>
+                <span class="display text-xl text-volt-300">XP</span>
               </div>
-            }
-          </div>
-        </div>
-
-        <!-- Misiuni Îndeplinite -->
-        @if (summary.completedQuests.length > 0) {
-          <div>
-            <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-1.5">Misiuni Îndeplinite</h3>
-            <div class="space-y-1.5">
-              @for (q of summary.completedQuests; track q.questId) {
-                <div class="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/40 flex items-center justify-between text-xs">
-                  <span class="text-emerald-200 font-medium">✓ {{ q.title }}</span>
-                  <span class="font-bold text-emerald-300">+{{ q.xpReward }} XP</span>
-                </div>
+              @if (summary.questBonusXp > 0) {
+                <span class="chip chip-gold mt-1.5">+{{ summary.questBonusXp }} XP Bonus Misiune</span>
               }
             </div>
           </div>
-        }
 
-        <!-- Recompense Simbolice Noi -->
-        @if (summary.newlyUnlockedBadges.length > 0 || summary.avatarTierUpgraded) {
-          <div>
-            <h3 class="text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">Recompense Simbolice Deblocate</h3>
-            @if (summary.avatarTierUpgraded) {
-              <div class="mb-2 px-3 py-2 rounded-xl bg-purple-500/15 border border-purple-400/50 text-xs text-purple-200 font-semibold">
-                ✨ Ramă de avatar promovată la: {{ summary.avatarTier }}
+          <!-- Competitive Leaderboard Shift Banner (S3) -->
+          @if (summary.leaderboardShift; as shift) {
+            <div class="p-4 rounded-2xl bg-gradient-to-br from-gold/15 via-ember/10 to-iron-950 border border-gold/50 text-center space-y-1.5">
+              <div class="eyebrow text-gold">🏆 Evoluție în Arena Competitivă</div>
+              @if (shift.bannerMessage) {
+                <div class="display text-xl text-white">{{ shift.bannerMessage }}</div>
+              }
+              <div class="flex items-center justify-center gap-2 pt-0.5">
+                <span class="chip chip-iron">XP 7z: {{ shift.weeklyXp | number }}</span>
+                @if (shift.rankDelta > 0) {
+                  <span class="chip chip-volt">
+                    ▲ +{{ shift.rankDelta }} {{ shift.rankDelta === 1 ? 'loc' : 'locuri' }}
+                  </span>
+                }
               </div>
-            }
-            <div class="space-y-2">
-              @for (b of summary.newlyUnlockedBadges; track b.badgeId) {
-                <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-700 flex items-center gap-3">
-                  <app-badge-icon [badge]="b" size="md"></app-badge-icon>
-                  <div class="min-w-0">
-                    <div class="text-xs font-bold text-white">{{ b.name }}</div>
-                    <div class="text-[11px] text-slate-400">{{ b.description }}</div>
-                  </div>
-                </div>
-              }
             </div>
-          </div>
-        }
-
-        <!-- Acțiuni -->
-        <div class="pt-2 grid gap-2" [class]="summary.leaderboardShift ? 'grid-cols-2' : 'grid-cols-2'">
-          @if (summary.leaderboardShift) {
-            <button
-              type="button"
-              (click)="navigate.emit('/leaderboard')"
-              class="py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold text-xs">
-              🏆 Vezi Clasamentul
-            </button>
-          } @else {
-            <button
-              type="button"
-              (click)="navigate.emit('/profile')"
-              class="py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-extrabold text-xs">
-              Vezi Diagrama Radar
-            </button>
           }
-          <button
-            type="button"
-            (click)="navigate.emit('/dashboard')"
-            class="py-3 rounded-xl bg-slate-800 text-white font-semibold text-xs hover:bg-slate-700">
-            Înapoi la Acasă
-          </button>
+
+          <!-- Quick Telemetry -->
+          <div class="grid grid-cols-3 gap-2">
+            <div class="card-inset p-2.5 text-center">
+              <div class="num text-2xl text-ember">{{ summary.overloadPrCount }}</div>
+              <div class="eyebrow text-[9px] mt-0.5">PR +15%</div>
+            </div>
+            <div class="card-inset p-2.5 text-center">
+              <div class="num text-2xl text-ice">{{ summary.timerCompliancePercent }}%</div>
+              <div class="eyebrow text-[9px] mt-0.5">Cronometru</div>
+            </div>
+            <div class="card-inset p-2.5 text-center">
+              <div class="num text-2xl text-gold">{{ summary.symmetryScore }}%</div>
+              <div class="eyebrow text-[9px] mt-0.5">Simetrie</div>
+            </div>
+          </div>
+
+          <!-- XP & Level Up pe Grupe Musculare -->
+          <div>
+            <h3 class="eyebrow mb-2">XP pe Grupe Musculare</h3>
+            <div class="space-y-1.5">
+              @for (m of activeDeltas; track m.muscleGroupId) {
+                <div
+                  class="px-3 py-2.5 rounded-xl bg-iron-950 border flex items-center justify-between gap-2"
+                  [class]="m.leveledUp ? 'border-gold/60 bg-gold/10' : 'border-iron-800'">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="text-sm font-bold text-white">{{ m.name }}</span>
+                    @if (m.leveledUp) {
+                      <span class="chip chip-gold">LEVEL UP! L{{ m.previousLevel }}→L{{ m.newLevel }}</span>
+                    } @else {
+                      <span class="text-xs text-iron-400">Nivel {{ m.newLevel }}</span>
+                    }
+                  </div>
+                  <span class="num text-lg text-volt shrink-0">+{{ m.deltaXp }} XP</span>
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Misiuni Îndeplinite -->
+          @if (summary.completedQuests.length > 0) {
+            <div>
+              <h3 class="eyebrow text-volt mb-1.5">Misiuni Îndeplinite</h3>
+              <div class="space-y-1.5">
+                @for (q of summary.completedQuests; track q.questId) {
+                  <div class="px-3 py-2 rounded-xl bg-volt/10 border border-volt/40 flex items-center justify-between text-xs">
+                    <span class="text-white font-semibold">✓ {{ q.title }}</span>
+                    <span class="num text-base text-volt">+{{ q.xpReward }} XP</span>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          <!-- Recompense Simbolice Noi -->
+          @if (summary.newlyUnlockedBadges.length > 0 || summary.avatarTierUpgraded) {
+            <div>
+              <h3 class="eyebrow text-gold mb-2">Recompense Deblocate</h3>
+              @if (summary.avatarTierUpgraded) {
+                <div class="mb-2 px-3 py-2 rounded-xl bg-gold/15 border border-gold/50 text-xs text-gold font-bold">
+                  ✨ Ramă de avatar promovată la: {{ summary.avatarTier }}
+                </div>
+              }
+              <div class="space-y-2">
+                @for (b of summary.newlyUnlockedBadges; track b.badgeId) {
+                  <div class="p-2.5 rounded-xl bg-iron-950 border border-iron-700 flex items-center gap-3">
+                    <app-badge-icon [badge]="b" size="md"></app-badge-icon>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-white">{{ b.name }}</div>
+                      <div class="text-[11px] text-iron-400">{{ b.description }}</div>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          <!-- Acțiuni -->
+          <div class="pt-1 grid grid-cols-2 gap-2">
+            @if (summary.leaderboardShift) {
+              <button
+                type="button"
+                (click)="navigate.emit('/leaderboard')"
+                class="btn btn-gold py-3 text-xs">
+                🏆 Vezi Arena
+              </button>
+            } @else {
+              <button
+                type="button"
+                (click)="navigate.emit('/profile')"
+                class="btn btn-volt py-3 text-xs">
+                Vezi Radar →
+              </button>
+            }
+            <button
+              type="button"
+              (click)="navigate.emit('/dashboard')"
+              class="btn btn-ghost py-3 text-xs">
+              Acasă
+            </button>
+          </div>
         </div>
       </div>
     </div>

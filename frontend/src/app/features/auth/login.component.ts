@@ -10,158 +10,153 @@ import { UserRole } from '../../core/models/gymrpg.models';
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="min-h-dvh flex items-center justify-center px-4 py-8 bg-[radial-gradient(ellipse_at_top,_rgba(34,211,238,0.12),_transparent_55%)]">
-      <div class="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-2xl">
-        <!-- Brand Header -->
-        <div class="text-center mb-6">
-          <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-500/20 to-emerald-500/20 border border-cyan-500/40 mb-3 shadow-[0_0_24px_rgba(34,211,238,0.2)]">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2.2">
-              <path d="M6.5 6.5h11M6.5 17.5h11M4 10v4M20 10v4M7 7v10M17 7v10" />
-            </svg>
+    <div class="min-h-dvh flex items-center justify-center px-4 py-8 grid-texture relative overflow-hidden">
+      <!-- Ambient Volt & Ember spotlights -->
+      <div class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[28rem] h-[28rem] rounded-full bg-volt/10 blur-[110px]"></div>
+      <div class="pointer-events-none absolute -bottom-24 right-0 w-[20rem] h-[20rem] rounded-full bg-ember/10 blur-[90px]"></div>
+
+      <div class="w-full max-w-md card overflow-hidden shadow-2xl animate-[rise_0.45s_ease_both]">
+        <!-- Top Hazard Bar -->
+        <div class="h-1.5 w-full hazard"></div>
+
+        <div class="p-6">
+          <!-- Brand Header -->
+          <div class="text-center mb-6">
+            <div class="inline-flex items-center justify-center w-16 h-16 hex bg-volt mb-3 shadow-[0_0_28px_rgba(200,255,61,0.4)]">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#08090b" stroke-width="2.5" stroke-linecap="round">
+                <path d="M6.5 6.5h11M6.5 17.5h11M3.5 9.5v5M20.5 9.5v5M7 7v10M17 7v10" />
+              </svg>
+            </div>
+            <h1 class="display text-4xl text-white">GYM<span class="text-volt">RPG</span></h1>
+            <p class="eyebrow mt-1.5">Progressive Overload · Live Heatmap · RPG Radar</p>
           </div>
-          <h1 class="text-2xl font-bold tracking-tight text-white">GymRPG</h1>
-          <p class="text-xs text-slate-400 mt-1">Monitorizare antrenamente & gamificare adaptivă</p>
-        </div>
 
-        <!-- Mode Toggle -->
-        <div class="grid grid-cols-2 gap-1 p-1 bg-slate-950 rounded-xl border border-slate-800 mb-5">
-          <button
-            type="button"
-            (click)="isRegister.set(false); errorMsg.set('')"
-            class="py-2 text-sm font-medium rounded-lg transition"
-            [class]="!isRegister() ? 'bg-cyan-500 text-slate-950 font-semibold' : 'text-slate-400 hover:text-white'">
-            Autentificare
-          </button>
-          <button
-            type="button"
-            (click)="isRegister.set(true); errorMsg.set('')"
-            class="py-2 text-sm font-medium rounded-lg transition"
-            [class]="isRegister() ? 'bg-cyan-500 text-slate-950 font-semibold' : 'text-slate-400 hover:text-white'">
-            Cont nou
-          </button>
-        </div>
-
-        @if (errorMsg()) {
-          <div class="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/40 text-red-300 text-xs">
-            {{ errorMsg() }}
+          <!-- Mode Toggle -->
+          <div class="segment grid-cols-2 mb-5">
+            <button
+              type="button"
+              (click)="isRegister.set(false); errorMsg.set('')"
+              [class.on]="!isRegister()">
+              Autentificare
+            </button>
+            <button
+              type="button"
+              (click)="isRegister.set(true); errorMsg.set('')"
+              [class.on]="isRegister()">
+              Cont Nou
+            </button>
           </div>
-        }
 
-        <form (ngSubmit)="submit()" class="space-y-3.5">
-          @if (isRegister()) {
-            <div>
-              <label class="block text-xs text-slate-400 mb-1">Nume complet</label>
-              <input
-                [(ngModel)]="fullName"
-                name="fullName"
-                required
-                placeholder="ex. Andrei Popescu"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:border-cyan-500 focus:outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs text-slate-400 mb-1">Username</label>
-              <input
-                [(ngModel)]="username"
-                name="username"
-                required
-                placeholder="ex. andrei.fit"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:border-cyan-500 focus:outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs text-slate-400 mb-1">Email</label>
-              <input
-                [(ngModel)]="email"
-                name="email"
-                type="email"
-                required
-                placeholder="email@gymrpg.ro"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:border-cyan-500 focus:outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs text-slate-400 mb-1">Rol</label>
-              <select
-                [(ngModel)]="role"
-                name="role"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:border-cyan-500 focus:outline-none">
-                <option value="Athlete">Sportiv (profil Privat implicit)</option>
-                <option value="Trainer">Antrenor Personal</option>
-              </select>
-            </div>
-          } @else {
-            <div>
-              <label class="block text-xs text-slate-400 mb-1">Email sau Username</label>
-              <input
-                [(ngModel)]="emailOrUsername"
-                name="emailOrUsername"
-                required
-                placeholder="sportiv.privat@gymrpg.ro"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:border-cyan-500 focus:outline-none" />
+          @if (errorMsg()) {
+            <div class="mb-4 p-3 rounded-xl bg-blood/15 border border-blood/40 text-xs text-rose-200 font-medium">
+              {{ errorMsg() }}
             </div>
           }
 
-          <div>
-            <label class="block text-xs text-slate-400 mb-1">Parolă</label>
-            <input
-              [(ngModel)]="password"
-              name="password"
-              type="password"
-              required
-              placeholder="••••••••"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:border-cyan-500 focus:outline-none" />
-          </div>
+          <form (ngSubmit)="submit()" class="space-y-3.5">
+            @if (isRegister()) {
+              <div>
+                <label class="field-label">Nume complet</label>
+                <input [(ngModel)]="fullName" name="fullName" required placeholder="ex. Andrei Popescu" class="field" />
+              </div>
+              <div>
+                <label class="field-label">Username</label>
+                <input [(ngModel)]="username" name="username" required placeholder="ex. andrei.fit" class="field" />
+              </div>
+              <div>
+                <label class="field-label">Email</label>
+                <input [(ngModel)]="email" name="email" type="email" required placeholder="email@gymrpg.ro" class="field" />
+              </div>
+              <div>
+                <label class="field-label">Rol</label>
+                <select [(ngModel)]="role" name="role" class="field">
+                  <option value="Athlete">Sportiv (profil Privat implicit)</option>
+                  <option value="Trainer">Antrenor Personal</option>
+                </select>
+              </div>
+            } @else {
+              <div>
+                <label class="field-label">Email sau Username</label>
+                <input [(ngModel)]="emailOrUsername" name="emailOrUsername" required placeholder="sportiv.privat@gymrpg.ro" class="field" />
+              </div>
+            }
 
-          <button
-            type="submit"
-            [disabled]="loading()"
-            class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-bold text-sm shadow-lg shadow-cyan-500/20 hover:brightness-110 active:scale-[0.99] transition disabled:opacity-50">
-            {{ loading() ? 'Se procesează...' : isRegister() ? 'Creează cont RPG' : 'Intră în GymRPG' }}
-          </button>
-        </form>
+            <div>
+              <label class="field-label">Parolă</label>
+              <input [(ngModel)]="password" name="password" type="password" required placeholder="••••••••" class="field" />
+            </div>
 
-        <!-- Conturi Demo Rapid (pentru Prezentarea Intermediară) -->
-        @if (!isRegister()) {
-          <div class="mt-6 pt-5 border-t border-slate-800">
-            <p class="text-[11px] uppercase tracking-wider text-slate-400 mb-2.5 font-semibold">
-              Acces rapid conturi demo (parolă: Demo123!)
-            </p>
-            <div class="grid grid-cols-2 gap-2">
+            <button
+              type="submit"
+              [disabled]="loading()"
+              class="btn btn-volt btn-shine w-full py-3.5 text-base tracking-wider mt-1">
+              {{ loading() ? 'SE CONECTEAZĂ...' : isRegister() ? 'CREEAZĂ CONT RPG' : 'INTRĂ ÎN SALĂ →' }}
+            </button>
+          </form>
+
+          <!-- Conturi Demo Rapid -->
+          @if (!isRegister()) {
+            <div class="mt-6 pt-5 border-t border-iron-800">
+              <div class="flex items-center justify-between mb-2.5">
+                <span class="eyebrow">Acces Rapid Demo</span>
+                <span class="chip chip-iron">Parolă: Demo123!</span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  (click)="quickLogin('sportiv.privat@gymrpg.ro')"
+                  class="card-inset p-2.5 text-left hover:border-volt/60 transition group">
+                  <div class="flex items-center justify-between">
+                    <span class="font-display font-bold uppercase text-xs text-volt">S1/S2 Privat</span>
+                    <span class="text-iron-500 group-hover:text-volt text-xs">→</span>
+                  </div>
+                  <div class="text-[11px] text-iron-400 truncate mt-0.5">andrei.privat</div>
+                </button>
+
+                <button
+                  type="button"
+                  (click)="quickLogin('antrenor@gymrpg.ro')"
+                  class="card-inset p-2.5 text-left hover:border-ice/60 transition group">
+                  <div class="flex items-center justify-between">
+                    <span class="font-display font-bold uppercase text-xs text-ice">S2 Antrenor</span>
+                    <span class="text-iron-500 group-hover:text-ice text-xs">→</span>
+                  </div>
+                  <div class="text-[11px] text-iron-400 truncate mt-0.5">coach.mihai</div>
+                </button>
+
+                <button
+                  type="button"
+                  (click)="quickLogin('sportiv.public@gymrpg.ro')"
+                  class="card-inset p-2.5 text-left hover:border-gold/60 transition group">
+                  <div class="flex items-center justify-between">
+                    <span class="font-display font-bold uppercase text-xs text-gold">S3 Arena #4</span>
+                    <span class="text-iron-500 group-hover:text-gold text-xs">→</span>
+                  </div>
+                  <div class="text-[11px] text-iron-400 truncate mt-0.5">alex.arena</div>
+                </button>
+
+                <button
+                  type="button"
+                  (click)="quickLogin('admin@gymrpg.ro')"
+                  class="card-inset p-2.5 text-left hover:border-ember/60 transition group">
+                  <div class="flex items-center justify-between">
+                    <span class="font-display font-bold uppercase text-xs text-ember">S4 Admin</span>
+                    <span class="text-iron-500 group-hover:text-ember text-xs">→</span>
+                  </div>
+                  <div class="text-[11px] text-iron-400 truncate mt-0.5">admin.gymrpg</div>
+                </button>
+              </div>
+
               <button
                 type="button"
-                (click)="quickLogin('sportiv.privat@gymrpg.ro')"
-                class="text-left p-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-cyan-500/50 transition">
-                <div class="text-xs font-semibold text-cyan-300">S1/S2 Sportiv Privat</div>
-                <div class="text-[10px] text-slate-400 truncate">andrei.privat</div>
-              </button>
-              <button
-                type="button"
-                (click)="quickLogin('antrenor@gymrpg.ro')"
-                class="text-left p-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-emerald-500/50 transition">
-                <div class="text-xs font-semibold text-emerald-300">S2 Antrenor Mihai</div>
-                <div class="text-[10px] text-slate-400 truncate">coach.mihai</div>
-              </button>
-              <button
-                type="button"
-                (click)="quickLogin('sportiv.public@gymrpg.ro')"
-                class="text-left p-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-amber-500/50 transition">
-                <div class="text-xs font-semibold text-amber-300">S3 Sportiv Public #4</div>
-                <div class="text-[10px] text-slate-400 truncate">alex.arena</div>
-              </button>
-              <button
-                type="button"
-                (click)="quickLogin('admin@gymrpg.ro')"
-                class="text-left p-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-purple-500/50 transition">
-                <div class="text-xs font-semibold text-purple-300">S4 Administrator</div>
-                <div class="text-[10px] text-slate-400 truncate">admin.gymrpg</div>
+                (click)="quickLogin('antrenor2@gymrpg.ro')"
+                class="mt-2 w-full py-2 px-3 rounded-xl bg-iron-950 border border-iron-800 hover:border-blood/50 text-[11px] text-iron-400 hover:text-iron-200 transition">
+                S2 Test Confidențialitate (HTTP 403): Antrenor neautorizat · coach.elena
               </button>
             </div>
-            <button
-              type="button"
-              (click)="quickLogin('antrenor2@gymrpg.ro')"
-              class="mt-2 w-full text-center py-1.5 px-3 rounded-xl bg-slate-950/70 border border-slate-800/80 hover:border-slate-700 text-[11px] text-slate-400 hover:text-slate-200 transition">
-              S2 Test Confidențialitate: Antrenor neautorizat (coach.elena)
-            </button>
-          </div>
-        }
+          }
+        </div>
       </div>
     </div>
   `,

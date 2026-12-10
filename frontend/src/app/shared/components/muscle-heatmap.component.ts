@@ -8,85 +8,89 @@ import { ExerciseMuscleMappingDto } from '../../core/models/gymrpg.models';
   imports: [CommonModule],
   template: `
     <div class="flex flex-col items-center">
-      <div class="flex items-center justify-center gap-3">
-        <!-- FAȚĂ (Piept, Umeri, Brațe, Abdomen, Picioare) -->
+      <div class="flex items-center justify-center gap-3 px-2 py-1.5 rounded-2xl bg-iron-950/70 border border-iron-800/80 grid-texture">
+        <!-- FAȚĂ (Anterior: Umeri, Piept, Brațe, Abdomen, Cvadriceps/Gambe) -->
         <div class="flex flex-col items-center">
-          <svg [attr.width]="compact ? 86 : 112" [attr.height]="compact ? 148 : 190" viewBox="0 0 120 210" class="overflow-visible">
+          <svg [attr.width]="compact ? 82 : 114" [attr.height]="compact ? 142 : 196" viewBox="0 0 120 215" class="overflow-visible">
             <!-- Cap & Gât -->
-            <circle cx="60" cy="20" r="13" fill="#1e293b" stroke="#334155" stroke-width="1.2" />
-            <rect x="54" y="33" width="12" height="9" rx="3" fill="#1e293b" />
+            <ellipse cx="60" cy="19" rx="11.5" ry="13.5" fill="#1b1f24" stroke="#363c45" stroke-width="1.2" />
+            <path d="M53 32 L67 32 L69 41 L51 41 Z" fill="#1b1f24" stroke="#262b32" stroke-width="1" />
 
-            <!-- Umeri (Shoulders) -->
-            <ellipse cx="30" cy="52" rx="11" ry="9" [attr.class]="zoneClass('shoulders')" />
-            <ellipse cx="90" cy="52" rx="11" ry="9" [attr.class]="zoneClass('shoulders')" />
+            <!-- Umeri (Deltoizi anterior/lateral) -->
+            <path d="M23 47 Q30 39 40 43 L38 59 Q26 60 22 54 Z" [attr.class]="zoneClass('shoulders')" />
+            <path d="M97 47 Q90 39 80 43 L82 59 Q94 60 98 54 Z" [attr.class]="zoneClass('shoulders')" />
 
-            <!-- Piept (Chest) -->
-            <path d="M39 46 Q60 41 81 46 L79 69 Q60 74 41 69 Z" [attr.class]="zoneClass('chest')" />
+            <!-- Piept (Pectorali stânga/dreapta sculptați) -->
+            <path d="M40 44 L59 46 L59 69 Q47 71 39 64 Z" [attr.class]="zoneClass('chest')" />
+            <path d="M80 44 L61 46 L61 69 Q73 71 81 64 Z" [attr.class]="zoneClass('chest')" />
 
-            <!-- Brațe (Arms) -->
-            <rect x="19" y="61" width="13" height="36" rx="6" [attr.class]="zoneClass('arms')" />
-            <rect x="88" y="61" width="13" height="36" rx="6" [attr.class]="zoneClass('arms')" />
-            <rect x="17" y="99" width="11" height="28" rx="5" [attr.class]="zoneClass('arms')" />
-            <rect x="92" y="99" width="11" height="28" rx="5" [attr.class]="zoneClass('arms')" />
+            <!-- Brațe (Biceps + Antebrațe) -->
+            <path d="M22 58 L35 60 L32 93 L20 91 Z" [attr.class]="zoneClass('arms')" />
+            <path d="M98 58 L85 60 L88 93 L100 91 Z" [attr.class]="zoneClass('arms')" />
+            <path d="M20 94 L31 96 L27 126 L18 124 Z" [attr.class]="zoneClass('arms')" />
+            <path d="M100 94 L89 96 L93 126 L102 124 Z" [attr.class]="zoneClass('arms')" />
 
-            <!-- Abdomen (Abs) -->
-            <rect x="44" y="74" width="32" height="38" rx="7" [attr.class]="zoneClass('abs')" />
-            <line x1="60" y1="76" x2="60" y2="110" stroke="#090d16" stroke-width="1.2" opacity="0.6" />
-            <line x1="46" y1="87" x2="74" y2="87" stroke="#090d16" stroke-width="1.2" opacity="0.6" />
-            <line x1="46" y1="98" x2="74" y2="98" stroke="#090d16" stroke-width="1.2" opacity="0.6" />
+            <!-- Abdomen (Six-pack) -->
+            <rect x="44" y="72" width="14.5" height="11" rx="3" [attr.class]="zoneClass('abs')" />
+            <rect x="61.5" y="72" width="14.5" height="11" rx="3" [attr.class]="zoneClass('abs')" />
+            <rect x="45" y="85" width="13.5" height="11" rx="3" [attr.class]="zoneClass('abs')" />
+            <rect x="61.5" y="85" width="13.5" height="11" rx="3" [attr.class]="zoneClass('abs')" />
+            <rect x="46.5" y="98" width="12" height="12" rx="3" [attr.class]="zoneClass('abs')" />
+            <rect x="61.5" y="98" width="12" height="12" rx="3" [attr.class]="zoneClass('abs')" />
 
-            <!-- Picioare (Legs - Cvadriceps & Gambe) -->
-            <path d="M40 116 L58 116 L55 162 L41 162 Z" [attr.class]="zoneClass('legs')" />
-            <path d="M62 116 L80 116 L79 162 L65 162 Z" [attr.class]="zoneClass('legs')" />
-            <rect x="42" y="166" width="12" height="34" rx="5" [attr.class]="zoneClass('legs')" />
-            <rect x="66" y="166" width="12" height="34" rx="5" [attr.class]="zoneClass('legs')" />
+            <!-- Picioare (Cvadriceps + Gambe) -->
+            <path d="M40 114 L58 115 L56 160 L43 160 Z" [attr.class]="zoneClass('legs')" />
+            <path d="M80 114 L62 115 L64 160 L77 160 Z" [attr.class]="zoneClass('legs')" />
+            <path d="M43 165 L55 165 L53 202 L45 202 Z" [attr.class]="zoneClass('legs')" />
+            <path d="M77 165 L65 165 L67 202 L75 202 Z" [attr.class]="zoneClass('legs')" />
           </svg>
-          <span class="text-[10px] uppercase tracking-wider text-slate-500 mt-0.5">Față</span>
+          <span class="eyebrow text-[9px] mt-0.5">Față</span>
         </div>
 
-        <!-- SPATE (Umeri, Spate/Dorsali, Triceps, Fesieri/Biceps femural) -->
+        <!-- SPATE (Posterior: Umeri, Trapez/Dorsali, Triceps, Fesieri/Biceps femural) -->
         <div class="flex flex-col items-center">
-          <svg [attr.width]="compact ? 86 : 112" [attr.height]="compact ? 148 : 190" viewBox="0 0 120 210" class="overflow-visible">
-            <circle cx="60" cy="20" r="13" fill="#1e293b" stroke="#334155" stroke-width="1.2" />
-            <rect x="54" y="33" width="12" height="9" rx="3" fill="#1e293b" />
+          <svg [attr.width]="compact ? 82 : 114" [attr.height]="compact ? 142 : 196" viewBox="0 0 120 215" class="overflow-visible">
+            <ellipse cx="60" cy="19" rx="11.5" ry="13.5" fill="#1b1f24" stroke="#363c45" stroke-width="1.2" />
+            <path d="M53 32 L67 32 L69 41 L51 41 Z" fill="#1b1f24" stroke="#262b32" stroke-width="1" />
 
             <!-- Umeri posterior -->
-            <ellipse cx="30" cy="52" rx="11" ry="9" [attr.class]="zoneClass('shoulders')" />
-            <ellipse cx="90" cy="52" rx="11" ry="9" [attr.class]="zoneClass('shoulders')" />
+            <path d="M23 47 Q30 39 40 43 L38 59 Q26 60 22 54 Z" [attr.class]="zoneClass('shoulders')" />
+            <path d="M97 47 Q90 39 80 43 L82 59 Q94 60 98 54 Z" [attr.class]="zoneClass('shoulders')" />
 
-            <!-- Spate (Back: Trapez, Dorsali, Lombari) -->
-            <path d="M44 40 L76 40 L84 62 L75 102 L45 102 L36 62 Z" [attr.class]="zoneClass('back')" />
-            <line x1="60" y1="44" x2="60" y2="100" stroke="#090d16" stroke-width="1.4" opacity="0.6" />
+            <!-- Spate (Trapez + Dorsali V-taper + Lombari) -->
+            <path d="M46 38 L74 38 L83 56 L76 88 L61 98 L61 42 L59 42 L59 98 L44 88 L37 56 Z" [attr.class]="zoneClass('back')" />
+            <path d="M46 92 L58 100 L58 110 L47 108 Z" [attr.class]="zoneClass('back')" />
+            <path d="M74 92 L62 100 L62 110 L73 108 Z" [attr.class]="zoneClass('back')" />
 
-            <!-- Brațe posterior (Triceps) -->
-            <rect x="19" y="61" width="13" height="36" rx="6" [attr.class]="zoneClass('arms')" />
-            <rect x="88" y="61" width="13" height="36" rx="6" [attr.class]="zoneClass('arms')" />
-            <rect x="17" y="99" width="11" height="28" rx="5" [attr.class]="zoneClass('arms')" />
-            <rect x="92" y="99" width="11" height="28" rx="5" [attr.class]="zoneClass('arms')" />
+            <!-- Brațe posterior (Triceps + Antebrațe) -->
+            <path d="M22 58 L35 60 L32 93 L20 91 Z" [attr.class]="zoneClass('arms')" />
+            <path d="M98 58 L85 60 L88 93 L100 91 Z" [attr.class]="zoneClass('arms')" />
+            <path d="M20 94 L31 96 L27 126 L18 124 Z" [attr.class]="zoneClass('arms')" />
+            <path d="M100 94 L89 96 L93 126 L102 124 Z" [attr.class]="zoneClass('arms')" />
 
-            <!-- Picioare posterior (Fesieri, Hamstrings, Gambe) -->
-            <ellipse cx="49" cy="116" rx="11" ry="10" [attr.class]="zoneClass('legs')" />
-            <ellipse cx="71" cy="116" rx="11" ry="10" [attr.class]="zoneClass('legs')" />
-            <rect x="41" y="128" width="14" height="35" rx="6" [attr.class]="zoneClass('legs')" />
-            <rect x="65" y="128" width="14" height="35" rx="6" [attr.class]="zoneClass('legs')" />
-            <rect x="42" y="166" width="12" height="34" rx="5" [attr.class]="zoneClass('legs')" />
-            <rect x="66" y="166" width="12" height="34" rx="5" [attr.class]="zoneClass('legs')" />
+            <!-- Picioare posterior (Fesieri + Hamstrings + Gambe) -->
+            <path d="M41 112 L59 112 L58 130 Q48 133 41 126 Z" [attr.class]="zoneClass('legs')" />
+            <path d="M79 112 L61 112 L62 130 Q72 133 79 126 Z" [attr.class]="zoneClass('legs')" />
+            <path d="M42 133 L57 133 L55 162 L44 162 Z" [attr.class]="zoneClass('legs')" />
+            <path d="M78 133 L63 133 L65 162 L76 162 Z" [attr.class]="zoneClass('legs')" />
+            <path d="M43 166 L55 166 L53 202 L45 202 Z" [attr.class]="zoneClass('legs')" />
+            <path d="M77 166 L65 166 L67 202 L75 202 Z" [attr.class]="zoneClass('legs')" />
           </svg>
-          <span class="text-[10px] uppercase tracking-wider text-slate-500 mt-0.5">Spate</span>
+          <span class="eyebrow text-[9px] mt-0.5">Spate</span>
         </div>
       </div>
 
       @if (showLegend) {
-        <div class="flex flex-wrap items-center justify-center gap-2 mt-2 text-[11px]">
+        <div class="flex flex-wrap items-center justify-center gap-1.5 mt-2">
           @for (m of activePrimary(); track m.muscleGroupId) {
-            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-red-500/15 text-red-300 border border-red-500/40 font-medium">
-              <span class="w-2 h-2 rounded-full bg-red-500 shadow-[0_0_6px_#ef4444]"></span>
+            <span class="chip chip-blood">
+              <span class="w-1.5 h-1.5 rounded-full bg-blood shadow-[0_0_6px_#ff3b5c]"></span>
               {{ m.name }} 100%
             </span>
           }
           @for (m of activeSecondary(); track m.muscleGroupId) {
-            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-200 border border-amber-400/40 font-medium">
-              <span class="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_6px_#facc15]"></span>
+            <span class="chip chip-ember">
+              <span class="w-1.5 h-1.5 rounded-full bg-ember shadow-[0_0_6px_#ff6b2c]"></span>
               {{ m.name }} 40%
             </span>
           }

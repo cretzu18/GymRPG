@@ -59,13 +59,13 @@ export class RadarChartComponent implements AfterViewInit, OnChanges, OnDestroy 
     this.chart?.destroy();
 
     const isGoldenSymmetry = this.symmetryScore >= 90;
-    const currentBorder = isGoldenSymmetry ? '#fbbf24' : '#22d3ee';
-    const currentBg = isGoldenSymmetry ? 'rgba(251, 191, 36, 0.24)' : 'rgba(34, 211, 238, 0.22)';
+    const currentBorder = isGoldenSymmetry ? '#ffc83d' : '#c8ff3d';
+    const currentBg = isGoldenSymmetry ? 'rgba(255, 200, 61, 0.22)' : 'rgba(200, 255, 61, 0.18)';
 
     this.chart = new Chart(this.canvasRef.nativeElement, {
       type: 'radar',
       data: {
-        labels: this.axes.map((a) => `${a.name} (L${a.level})`),
+        labels: this.axes.map((a) => `${a.name.toUpperCase()} · L${a.level}`),
         datasets: [
           {
             label: 'Nivel Curent',
@@ -73,17 +73,18 @@ export class RadarChartComponent implements AfterViewInit, OnChanges, OnDestroy 
             borderColor: currentBorder,
             backgroundColor: currentBg,
             pointBackgroundColor: currentBorder,
-            pointBorderColor: '#090d16',
-            pointRadius: 4,
+            pointBorderColor: '#08090b',
+            pointBorderWidth: 2,
+            pointRadius: 4.5,
             borderWidth: 2.5,
           },
           {
-            label: 'Acum 30 de zile',
+            label: 'Acum 30 zile',
             data: this.axes.map((a) => a.score30DaysAgo),
-            borderColor: '#94a3b8',
-            backgroundColor: 'rgba(148, 163, 184, 0.08)',
+            borderColor: '#848d9a',
+            backgroundColor: 'rgba(132, 141, 154, 0.08)',
             borderDash: [5, 4],
-            pointBackgroundColor: '#94a3b8',
+            pointBackgroundColor: '#848d9a',
             pointRadius: 3,
             borderWidth: 1.5,
           },
@@ -96,11 +97,15 @@ export class RadarChartComponent implements AfterViewInit, OnChanges, OnDestroy 
           r: {
             min: 0,
             max: Math.max(50, Math.ceil(Math.max(...this.axes.map((a) => a.currentScore), 40) / 10) * 10 + 10),
-            grid: { color: 'rgba(148, 163, 184, 0.16)' },
-            angleLines: { color: 'rgba(148, 163, 184, 0.16)' },
+            grid: { color: 'rgba(132, 141, 154, 0.18)', circular: false },
+            angleLines: { color: 'rgba(132, 141, 154, 0.18)' },
             pointLabels: {
-              color: '#e2e8f0',
-              font: { size: 11, weight: 600 },
+              color: '#d5dae1',
+              font: {
+                family: '"Barlow Condensed", "Barlow", sans-serif',
+                size: 12,
+                weight: 700,
+              },
             },
             ticks: {
               display: false,
@@ -112,17 +117,21 @@ export class RadarChartComponent implements AfterViewInit, OnChanges, OnDestroy 
           legend: {
             position: 'bottom',
             labels: {
-              color: '#cbd5e1',
+              color: '#aeb6c1',
               boxWidth: 12,
-              font: { size: 11 },
+              font: {
+                family: '"Barlow", sans-serif',
+                size: 11,
+                weight: 600,
+              },
             },
           },
           tooltip: {
-            backgroundColor: '#0f172a',
-            borderColor: '#334155',
+            backgroundColor: '#0f1114',
+            borderColor: '#262b32',
             borderWidth: 1,
-            titleColor: '#f8fafc',
-            bodyColor: '#cbd5e1',
+            titleColor: '#ffffff',
+            bodyColor: '#c8ff3d',
           },
         },
       },

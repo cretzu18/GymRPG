@@ -14,59 +14,41 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
   standalone: true,
   imports: [CommonModule, FormsModule, RadarChartComponent],
   template: `
-    <div class="space-y-4 pb-6">
-      <!-- Dacă nu este selectat un sportiv: Lista Clienților & Căutare -->
+    <div class="space-y-4 pb-6 animate-[rise_0.4s_ease_both]">
       @if (!selectedDetail()) {
-        <section class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/35 border border-emerald-500/30">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
-                Portal Antrenor (Read-Only)
-              </span>
-              <h1 class="text-lg font-extrabold text-white mt-1.5">Monitorizare Sportivi</h1>
-              <p class="text-xs text-slate-400 mt-0.5">
-                Analizează obiectiv frecvența, respectarea cronometrului și echilibrul pe Diagrama Radar.
-              </p>
+        <!-- Header Portal Antrenor -->
+        <section class="card overflow-hidden">
+          <div class="h-1 w-full bg-gradient-to-r from-ice via-volt to-ice"></div>
+          <div class="p-4 grid-texture space-y-3.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="chip chip-ice">🎯 Portal Antrenor · Read-Only</span>
+                <h1 class="display text-3xl text-white mt-2">Monitorizare Sportivi</h1>
+                <p class="text-xs text-iron-400 mt-0.5">
+                  Analizează obiectiv frecvența, respectarea cronometrului și echilibrul pe Diagrama Radar.
+                </p>
+              </div>
             </div>
-            <span class="text-2xl">🎯</span>
-          </div>
 
-          <!-- Căutare + Filtru Acces -->
-          <div class="mt-3.5 space-y-2.5">
             <div class="flex gap-2">
               <input
                 [(ngModel)]="searchTerm"
                 (keyup.enter)="loadAthletes()"
                 placeholder="Caută sportiv după nume sau username..."
-                class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:border-emerald-500 focus:outline-none" />
-              <button
-                type="button"
-                (click)="loadAthletes()"
-                class="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">
+                class="field !py-2.5 text-xs flex-1" />
+              <button type="button" (click)="loadAthletes()" class="btn btn-volt px-4 text-xs shrink-0">
                 Caută
               </button>
             </div>
 
-            <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800">
-              <button
-                type="button"
-                (click)="accessFilter.set('all')"
-                class="py-1.5 rounded-lg text-[11px] font-bold transition"
-                [class]="accessFilter() === 'all' ? 'bg-slate-800 text-white' : 'text-slate-400'">
+            <div class="segment grid-cols-3">
+              <button type="button" (click)="accessFilter.set('all')" [class.on]="accessFilter() === 'all'">
                 Toți ({{ athletes().length }})
               </button>
-              <button
-                type="button"
-                (click)="accessFilter.set('whitelist')"
-                class="py-1.5 rounded-lg text-[11px] font-bold transition"
-                [class]="accessFilter() === 'whitelist' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'">
+              <button type="button" (click)="accessFilter.set('whitelist')" [class.on]="accessFilter() === 'whitelist'">
                 Whitelist ({{ whitelistCount() }})
               </button>
-              <button
-                type="button"
-                (click)="accessFilter.set('public')"
-                class="py-1.5 rounded-lg text-[11px] font-bold transition"
-                [class]="accessFilter() === 'public' ? 'bg-amber-400 text-slate-950' : 'text-slate-400'">
+              <button type="button" (click)="accessFilter.set('public')" [class.on]="accessFilter() === 'public'">
                 Publici ({{ publicCount() }})
               </button>
             </div>
@@ -74,21 +56,21 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
         </section>
 
         @if (errorMsg()) {
-          <div class="p-3.5 rounded-xl bg-red-500/15 border border-red-500/40 text-red-200 text-xs">
+          <div class="p-3.5 rounded-2xl bg-blood/15 border border-blood/50 text-rose-200 text-xs font-medium">
             🚫 {{ errorMsg() }}
           </div>
         }
 
         @if (loadingList()) {
-          <div class="animate-pulse space-y-3">
-            <div class="h-24 rounded-2xl bg-slate-900 border border-slate-800"></div>
-            <div class="h-24 rounded-2xl bg-slate-900 border border-slate-800"></div>
+          <div class="space-y-3">
+            <div class="h-28 skeleton"></div>
+            <div class="h-28 skeleton"></div>
           </div>
         } @else if (filteredAthletes().length === 0) {
-          <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 text-center space-y-2">
-            <div class="text-2xl">🔒</div>
-            <div class="text-sm font-bold text-white">Niciun sportiv găsit pentru acest filtru</div>
-            <p class="text-xs text-slate-400">
+          <div class="card p-6 text-center space-y-2">
+            <div class="text-3xl">🔒</div>
+            <div class="display text-xl text-white">Niciun sportiv găsit</div>
+            <p class="text-xs text-iron-400">
               Sportivii cu profil Privat devin vizibili aici doar după ce îți acordă explicit acces (Whitelist) din Profilul lor.
             </p>
           </div>
@@ -98,44 +80,41 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
               <button
                 type="button"
                 (click)="openDiagnostic(ath.athleteId)"
-                class="w-full text-left p-4 rounded-2xl bg-slate-900 border transition hover:border-emerald-500/50"
-                [class]="ath.accessSource.startsWith('Acces explicit')
-                  ? 'border-emerald-500/40 bg-emerald-950/15'
-                  : 'border-slate-800'">
+                class="card w-full text-left p-4 hover:border-volt/60 transition group"
+                [class]="ath.accessSource.startsWith('Acces explicit') ? '!border-ice/50' : ''">
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
-                      <span class="text-sm font-extrabold text-white">{{ ath.fullName }}</span>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
-                        [class]="ath.accessSource.startsWith('Acces explicit')
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                          : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'">
+                      <span class="display text-xl text-white group-hover:text-volt transition">{{ ath.fullName }}</span>
+                      <span class="chip" [class]="ath.accessSource.startsWith('Acces explicit') ? 'chip-ice' : 'chip-gold'">
                         {{ ath.accessSource }}
                       </span>
                     </div>
-                    <div class="text-[11px] text-slate-400 mt-0.5">
+                    <div class="text-xs text-iron-400 mt-1">
                       @{{ ath.username }} · {{ ath.sessionsLast30Days }} sesiuni / 30z · 🔥 {{ ath.currentStreak }}
                     </div>
                   </div>
-                  <span class="text-slate-400 text-sm">→</span>
+                  <span class="text-iron-400 group-hover:text-volt text-base font-bold">→</span>
                 </div>
 
                 <div class="grid grid-cols-3 gap-2 mt-3">
-                  <div class="p-2 rounded-xl bg-slate-950/80 border border-slate-800/80 text-center">
-                    <div class="text-xs font-extrabold" [class]="ath.symmetryScore < 80 ? 'text-amber-300' : 'text-emerald-400'">
+                  <div class="card-inset p-2 text-center">
+                    <div class="num text-xl" [class]="ath.symmetryScore < 80 ? 'text-gold' : 'text-volt'">
                       {{ ath.symmetryScore }}%
                     </div>
-                    <div class="text-[9px] text-slate-400">Simetrie</div>
+                    <div class="eyebrow text-[8px] mt-0.5">Simetrie</div>
                   </div>
-                  <div class="p-2 rounded-xl bg-slate-950/80 border border-slate-800/80 text-center">
-                    <div class="text-xs font-extrabold" [class]="ath.averageTimerCompliance < 80 ? 'text-red-300' : 'text-cyan-300'">
+                  <div class="card-inset p-2 text-center">
+                    <div class="num text-xl" [class]="ath.averageTimerCompliance < 80 ? 'text-blood' : 'text-ice'">
                       {{ ath.averageTimerCompliance }}%
                     </div>
-                    <div class="text-[9px] text-slate-400">Cronometru</div>
+                    <div class="eyebrow text-[8px] mt-0.5">Cronometru</div>
                   </div>
-                  <div class="p-2 rounded-xl bg-slate-950/80 border border-slate-800/80 text-center">
-                    <div class="text-xs font-extrabold text-rose-300 truncate">{{ ath.weakestMuscleGroup }}</div>
-                    <div class="text-[9px] text-slate-400">Neglijat</div>
+                  <div class="card-inset p-2 text-center">
+                    <div class="font-display font-extrabold uppercase text-sm text-ember-300 truncate leading-tight pt-0.5">
+                      {{ ath.weakestMuscleGroup }}
+                    </div>
+                    <div class="eyebrow text-[8px] mt-0.5">Neglijat</div>
                   </div>
                 </div>
               </button>
@@ -145,83 +124,70 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
       } @else if (selectedDetail(); as det) {
         <!-- Vedere Detaliată Diagnostic Sportiv (Ecran 6 - Scenariul 2) -->
         <div class="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            (click)="selectedDetail.set(null)"
-            class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-semibold text-slate-300 hover:text-white">
+          <button type="button" (click)="selectedDetail.set(null)" class="btn btn-ghost px-3 py-1.5 text-xs">
             ← Înapoi la listă
           </button>
-          <button
-            type="button"
-            (click)="openDiagnostic(det.athleteId)"
-            class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-semibold text-emerald-300">
+          <button type="button" (click)="openDiagnostic(det.athleteId)" class="btn btn-ghost !text-volt px-3 py-1.5 text-xs">
             ↻ Reîmprospătează
           </button>
         </div>
 
-        <!-- Header Sportiv -->
-        <section class="p-4 rounded-2xl bg-slate-900 border border-emerald-500/35">
-          <div class="flex items-center justify-between gap-3">
-            <div>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                {{ det.accessSource }}
-              </span>
-              <h1 class="text-lg font-extrabold text-white mt-1.5">{{ det.fullName }}</h1>
-              <p class="text-xs text-slate-400">@{{ det.username }} · {{ det.totalXp | number }} XP · 🔥 Streak {{ det.currentStreak }}</p>
-            </div>
+        <!-- Header Sportiv & Diagnostic Obiectiv -->
+        <section class="card p-4 !border-ice/40 space-y-3.5">
+          <div>
+            <span class="chip chip-ice">{{ det.accessSource }}</span>
+            <h1 class="display text-3xl text-white mt-2">{{ det.fullName }}</h1>
+            <p class="text-xs text-iron-400 mt-0.5">
+              @{{ det.username }} · <strong class="text-volt">{{ det.totalXp | number }} XP</strong> · 🔥 Streak {{ det.currentStreak }}
+            </p>
           </div>
 
-          <!-- Notă Diagnostic Automat -->
-          <div class="mt-3.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/40">
-            <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300 mb-1">
-              📋 Diagnostic Obiectiv (Date reale din sală)
-            </div>
-            <p class="text-xs text-amber-100/90 leading-relaxed">{{ det.diagnosticNote }}</p>
+          <div class="p-3.5 rounded-2xl bg-ember/10 border border-ember/45">
+            <div class="eyebrow text-ember-300 mb-1">📋 Diagnostic Obiectiv (Date reale din sală)</div>
+            <p class="text-xs text-iron-200 leading-relaxed">{{ det.diagnosticNote }}</p>
           </div>
 
-          <div class="grid grid-cols-3 gap-2 mt-3">
-            <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-center">
-              <div class="text-base font-black text-white">{{ det.sessionsLast30Days }}</div>
-              <div class="text-[10px] text-slate-400">Sesiuni / 30z</div>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="card-inset p-2.5 text-center">
+              <div class="num text-2xl text-white">{{ det.sessionsLast30Days }}</div>
+              <div class="eyebrow text-[9px] mt-0.5">Sesiuni / 30z</div>
             </div>
-            <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-center">
-              <div class="text-base font-black" [class]="det.averageTimerCompliance < 80 ? 'text-red-400' : 'text-cyan-300'">
+            <div class="card-inset p-2.5 text-center">
+              <div class="num text-2xl" [class]="det.averageTimerCompliance < 80 ? 'text-blood' : 'text-ice'">
                 {{ det.averageTimerCompliance }}%
               </div>
-              <div class="text-[10px] text-slate-400">Cronometru</div>
+              <div class="eyebrow text-[9px] mt-0.5">Cronometru</div>
             </div>
-            <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-center">
-              <div class="text-base font-black" [class]="det.symmetryScore < 80 ? 'text-amber-300' : 'text-emerald-400'">
+            <div class="card-inset p-2.5 text-center">
+              <div class="num text-2xl" [class]="det.symmetryScore < 80 ? 'text-gold' : 'text-volt'">
                 {{ det.symmetryScore }}%
               </div>
-              <div class="text-[10px] text-slate-400">Simetrie Radar</div>
+              <div class="eyebrow text-[9px] mt-0.5">Simetrie</div>
             </div>
           </div>
         </section>
 
         <!-- Diagrama Radar Curent vs. 30 zile -->
-        <section class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
-          <div class="flex items-center justify-between">
+        <section class="card p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2">
             <div>
-              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Diagrama Radar (Curent vs. 30 zile)</h2>
-              <p class="text-[11px] text-slate-400">Identificarea grupelor musculare neglijate</p>
+              <h2 class="eyebrow text-iron-300">Diagrama Radar (Curent vs. 30 zile)</h2>
+              <p class="text-xs text-iron-400 mt-0.5">Identificarea grupelor musculare neglijate</p>
             </div>
-            <span class="px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-500/40 text-rose-300 text-[11px] font-bold">
-              Focus: {{ det.weakestMuscleGroup }}
-            </span>
+            <span class="chip chip-blood shrink-0">Focus: {{ det.weakestMuscleGroup }}</span>
           </div>
 
           <app-radar-chart [axes]="det.radarAxes" [symmetryScore]="det.symmetryScore"></app-radar-chart>
 
           <div class="grid grid-cols-2 gap-2">
             @for (ax of det.radarAxes; track ax.muscleGroupId) {
-              <div class="p-2.5 rounded-xl bg-slate-950 border flex items-center justify-between text-xs"
-                [class]="ax.name === det.weakestMuscleGroup ? 'border-rose-500/50 bg-rose-950/20' : 'border-slate-800'">
+              <div class="card-inset p-2.5 flex items-center justify-between"
+                [class]="ax.name === det.weakestMuscleGroup ? '!border-blood/60 bg-blood/5' : ''">
                 <div>
-                  <div class="font-bold text-white">{{ ax.name }}</div>
-                  <div class="text-[10px] text-slate-400">{{ ax.totalXp | number }} XP</div>
+                  <div class="text-xs font-bold text-white">{{ ax.name }}</div>
+                  <div class="text-[10px] text-iron-400">{{ ax.totalXp | number }} XP</div>
                 </div>
-                <span class="font-extrabold" [class]="ax.name === det.weakestMuscleGroup ? 'text-rose-300' : 'text-cyan-300'">
+                <span class="num text-xl" [class]="ax.name === det.weakestMuscleGroup ? 'text-blood' : 'text-volt'">
                   L{{ ax.level }}
                 </span>
               </div>
@@ -231,43 +197,43 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
 
         <!-- Misiunile Personale ale Sportivului -->
         @if (det.activeQuests.length > 0) {
-          <section class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-2.5">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Misiuni Personale Setate de Sportiv</h2>
+          <section class="card p-4 space-y-2.5">
+            <h2 class="eyebrow text-iron-300">Misiuni Setate de Sportiv</h2>
             @for (q of det.activeQuests; track q.id) {
-              <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+              <div class="card-inset p-3">
                 <div class="flex items-center justify-between gap-2 text-xs">
                   <span class="font-bold text-white">{{ q.title }}</span>
-                  <span class="text-[10px] font-bold" [class]="q.isCompleted ? 'text-emerald-400' : 'text-cyan-300'">
+                  <span class="chip" [class]="q.isCompleted ? 'chip-volt' : 'chip-ice'">
                     {{ q.isCompleted ? '✓ Complet' : q.progressPercent + '%' }}
                   </span>
                 </div>
-                <div class="h-1.5 rounded-full bg-slate-800 mt-2 overflow-hidden">
-                  <div class="h-full bg-emerald-400 rounded-full" [style.width.%]="q.progressPercent"></div>
+                <div class="bar mt-2">
+                  <span [style.width.%]="q.progressPercent"></span>
                 </div>
               </div>
             }
           </section>
         }
 
-        <!-- Istoric Sesiuni & Complianță Cronometru -->
-        <section class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-2">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Istoric Real Sesiuni (Ultimele 30 zile)</h2>
+        <!-- Istoric Real Sesiuni -->
+        <section class="card p-4 space-y-2">
+          <h2 class="eyebrow text-iron-300">Istoric Real Sesiuni (Ultimele 30 zile)</h2>
           @if (det.recentSessions.length === 0) {
-            <p class="text-xs text-slate-500">Nicio sesiune înregistrată în ultimele 30 de zile.</p>
+            <p class="text-xs text-iron-500">Nicio sesiune înregistrată în ultimele 30 de zile.</p>
           } @else {
             @for (s of det.recentSessions; track s.id) {
-              <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2 text-xs">
+              <div class="card-inset p-3 flex items-center justify-between gap-2 text-xs">
                 <div class="min-w-0">
                   <div class="font-bold text-white truncate">{{ s.name }}</div>
-                  <div class="text-[10px] text-slate-400 mt-0.5">
-                    {{ s.completedAtUtc | date: 'dd MMM yyyy, HH:mm' }} · {{ s.setsCount }} serii · Simetrie {{ s.symmetrySnapshot }}%
+                  <div class="text-[11px] text-iron-400 mt-0.5">
+                    {{ s.completedAtUtc | date: 'dd MMM yyyy, HH:mm' }} · {{ s.setsCount }} serii · Sym {{ s.symmetrySnapshot }}%
                   </div>
                 </div>
                 <div class="text-right shrink-0">
-                  <div class="font-bold" [class]="s.timerCompliance < 80 ? 'text-red-300' : 'text-emerald-400'">
+                  <div class="font-bold" [class]="s.timerCompliance < 80 ? 'text-blood' : 'text-volt'">
                     ⏱ {{ s.timerCompliance }}%
                   </div>
-                  <div class="text-[10px] text-cyan-300">+{{ s.xpEarned }} XP</div>
+                  <div class="num text-sm text-ice">+{{ s.xpEarned }} XP</div>
                 </div>
               </div>
             }

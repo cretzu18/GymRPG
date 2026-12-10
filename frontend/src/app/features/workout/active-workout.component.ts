@@ -25,76 +25,98 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
   standalone: true,
   imports: [CommonModule, FormsModule, MuscleHeatmapComponent, WorkoutSummaryModalComponent],
   template: `
-    <div class="space-y-4 pb-6">
+    <div class="space-y-4 pb-6 animate-[rise_0.35s_ease_both]">
       @if (loading()) {
-        <div class="p-8 text-center text-slate-400 text-sm">Se pregătește sesiunea de antrenament...</div>
+        <div class="space-y-3">
+          <div class="h-44 skeleton"></div>
+          <div class="h-56 skeleton"></div>
+        </div>
       } @else if (!draft()) {
         <!-- Selector rapid șablon dacă s-a intrat direct pe /workout fără draft activ -->
         <div class="space-y-3">
-          <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800">
-            <h1 class="text-lg font-bold text-white">Începe o sesiune în sală</h1>
-            <p class="text-xs text-slate-400 mt-1">Alege unul dintre șabloanele tale pre-completate automat cu greutățile din ultima sesiune (CF4).</p>
-          </div>
+          <section class="card p-5 grid-texture">
+            <span class="chip chip-volt">Mod Sală</span>
+            <h1 class="display text-3xl text-white mt-2">Alege Rutina de Azi</h1>
+            <p class="text-xs text-iron-400 mt-1">
+              Șabloanele se pre-completează automat cu greutățile din ultima sesiune (Progressive Overload).
+            </p>
+          </section>
+
           @for (tpl of templates(); track tpl.id) {
             <button
               type="button"
               (click)="startFromTemplate(tpl.id)"
-              class="w-full text-left p-4 rounded-2xl bg-slate-900 border border-slate-800 hover:border-cyan-500/50 transition">
-              <div class="text-sm font-bold text-white">{{ tpl.name }}</div>
-              <div class="text-xs text-slate-400 mt-0.5">{{ tpl.exercises.length }} exerciții · {{ tpl.description }}</div>
+              class="card w-full text-left p-4 hover:border-volt/60 transition group">
+              <div class="flex items-center justify-between gap-2">
+                <div class="display text-xl text-white group-hover:text-volt transition">{{ tpl.name }}</div>
+                <span class="chip chip-volt">▶ Start</span>
+              </div>
+              <div class="text-xs text-iron-400 mt-1">{{ tpl.exercises.length }} exerciții · {{ tpl.description }}</div>
             </button>
           }
         </div>
       } @else if (draft(); as d) {
-        <!-- Header Sesiune + Indicator Offline/LocalStorage (CNF4) -->
-        <div class="flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <h1 class="text-base font-extrabold text-white truncate">{{ d.name }}</h1>
-            <div class="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
-              <span>{{ completedSetsCount() }}/{{ totalSetsCount() }} serii bifate</span>
-              <span>·</span>
-              @if (offlineStore.isOnline()) {
-                <span class="text-emerald-400">● Salvat local</span>
-              } @else {
-                <span class="text-amber-300 font-semibold">● Offline (buffer activ)</span>
-              }
+        <!-- Header Sesiune + Live Volume & Offline Status (CNF4) -->
+        <section class="card p-3.5 space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="chip" [class]="offlineStore.isOnline() ? 'chip-volt' : 'chip-ember'">
+                  {{ offlineStore.isOnline() ? '● Salvat Local' : '● Offline Buffer' }}
+                </span>
+                <span class="text-[11px] text-iron-400 font-semibold">
+                  Volum: <strong class="text-white">{{ sessionCompletedVolume() | number: '1.0-0' }} kg</strong>
+                </span>
+              </div>
+              <h1 class="display text-xl text-white truncate mt-1.5">{{ d.name }}</h1>
+            </div>
+            <button
+              type="button"
+              (click)="discardDraft()"
+              class="btn btn-danger px-2.5 py-1.5 text-[11px] shrink-0">
+              Anulează
+            </button>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[11px] text-iron-400 mb-1">
+              <span>Progres sesiune</span>
+              <span class="num text-sm text-volt">{{ completedSetsCount() }} / {{ totalSetsCount() }} serii</span>
+            </div>
+            <div class="bar">
+              <span [style.width.%]="totalSetsCount() > 0 ? (completedSetsCount() / totalSetsCount()) * 100 : 0"></span>
             </div>
           </div>
-          <button
-            type="button"
-            (click)="discardDraft()"
-            class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-slate-400 hover:text-red-300">
-            Anulează
-          </button>
-        </div>
+        </section>
 
-        <!-- Ecran 2 Jumătatea Superioară: Cronometru Dual-Mode + Hartă Anatomică Live SVG -->
+        <!-- HUD Superior: Cronometru Dual-Mode Scoreboard + Hartă Anatomică Live SVG -->
         @if (currentExercise(); as curEx) {
-          <section class="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl">
+          <section class="card p-3.5">
             <div class="grid grid-cols-2 gap-3 items-center">
-              <!-- Stânga: Cronometru Dual-Mode Circular -->
+              <!-- Stânga: Cronometru Circular Dual-Mode -->
               <div class="flex flex-col items-center">
-                <div class="relative w-32 h-32 flex items-center justify-center">
+                <div class="relative w-34 h-34 flex items-center justify-center">
                   <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
-                    <circle cx="60" cy="60" r="52" fill="none" stroke="#1e293b" stroke-width="8" />
+                    <circle cx="60" cy="60" r="52" fill="none" stroke="#1b1f24" stroke-width="9" />
                     <circle
                       cx="60"
                       cy="60"
                       r="52"
                       fill="none"
                       [attr.stroke]="timerRingColor()"
-                      stroke-width="8"
+                      stroke-width="9"
                       stroke-linecap="round"
                       [attr.stroke-dasharray]="326.7"
                       [attr.stroke-dashoffset]="timerStrokeOffset()"
+                      [style.filter]="'drop-shadow(0 0 6px ' + timerRingColor() + '88)'"
                       class="transition-all duration-300" />
                   </svg>
                   <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span class="text-[9px] font-bold uppercase tracking-wider"
-                      [class]="timer.mode() === 'execution' ? 'text-cyan-300' : timer.mode() === 'rest' ? 'text-emerald-300' : 'text-slate-400'">
+                    <span class="eyebrow text-[9px]"
+                      [class]="timer.mode() === 'execution' ? 'text-ember-300' : timer.mode() === 'rest' ? 'text-ice' : 'text-iron-400'">
                       {{ timer.mode() === 'execution' ? 'EXECUȚIE' : timer.mode() === 'rest' ? 'PAUZĂ' : 'CRONOMETRU' }}
                     </span>
-                    <span class="text-2xl font-black tabular-nums text-white leading-tight mt-0.5">
+                    <span class="num text-3xl text-white mt-0.5">
                       @if (timer.mode() === 'rest') {
                         {{ timer.restOvertimeSec() > 0 ? '+' + timer.formatClock(timer.restOvertimeSec()) : timer.formatClock(timer.remainingRestSec()) }}
                       } @else if (timer.mode() === 'execution') {
@@ -103,33 +125,31 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                         {{ timer.formatClock(curEx.restSec) }}
                       }
                     </span>
-                    <span class="text-[9px] text-slate-400 mt-0.5">
-                      Țintă: {{ curEx.restSec }}s ±15s
+                    <span class="text-[10px] text-iron-400 mt-0.5">
+                      Țintă {{ curEx.restSec }}s ±15s
                     </span>
                   </div>
                 </div>
 
                 @if (timer.mode() === 'rest' && timer.isInOptimalRestZone()) {
-                  <span class="mt-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
-                    ✓ Fereastră +10% XP
-                  </span>
+                  <span class="chip chip-volt mt-1">✓ Zonă +10% XP</span>
+                } @else if (timer.mode() === 'rest' && timer.restOvertimeSec() > 15) {
+                  <span class="chip chip-blood mt-1">Pauză depășită</span>
                 }
 
                 <div class="flex gap-1.5 mt-2 w-full">
                   <button
                     type="button"
                     (click)="timer.startExecution(curEx.restSec)"
-                    class="flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold transition"
-                    [class]="timer.mode() === 'execution'
-                      ? 'bg-cyan-500 text-slate-950'
-                      : 'bg-slate-800 text-cyan-300 hover:bg-slate-700'">
+                    class="btn flex-1 py-2 text-xs"
+                    [class]="timer.mode() === 'execution' ? 'btn-ember' : 'btn-ghost !text-volt'">
                     ▶ Serie
                   </button>
                   @if (timer.mode() === 'rest') {
                     <button
                       type="button"
                       (click)="timer.skipRest()"
-                      class="py-1.5 px-2 rounded-lg bg-slate-800 text-slate-300 text-[11px] font-semibold">
+                      class="btn btn-ghost px-3 py-2 text-xs">
                       Stop
                     </button>
                   }
@@ -143,124 +163,133 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
             </div>
           </section>
 
-          <!-- Bara de Exerciții (Selector rapid) -->
+          <!-- Tabs Exerciții -->
           <div class="flex items-center gap-2 overflow-x-auto pb-1">
             @for (ex of d.exercises; track ex.exerciseId + '-' + $index; let idx = $index) {
               <button
                 type="button"
                 (click)="selectExercise(idx)"
-                class="px-3 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap transition shrink-0"
+                class="px-3 py-2 rounded-xl border text-xs font-display font-bold uppercase tracking-wide whitespace-nowrap transition shrink-0 flex items-center gap-1.5"
                 [class]="d.selectedExerciseIndex === idx
-                  ? 'bg-cyan-500/20 border-cyan-400 text-white'
-                  : 'bg-slate-900 border-slate-800 text-slate-400'">
-                {{ idx + 1 }}. {{ ex.exerciseName.split('(')[0].trim() }}
-                <span class="ml-1 text-[10px] opacity-75">
-                  ({{ countCompleted(ex) }}/{{ ex.sets.length }})
-                </span>
+                  ? 'bg-volt text-iron-950 border-volt shadow-[0_4px_14px_-4px_rgba(200,255,61,0.55)]'
+                  : countCompleted(ex) === ex.sets.length && ex.sets.length > 0
+                    ? 'bg-iron-900 border-volt/40 text-volt'
+                    : 'bg-iron-900 border-iron-800 text-iron-400 hover:text-white'">
+                <span>{{ idx + 1 }}. {{ ex.exerciseName.split('(')[0].trim() }}</span>
+                <span class="opacity-75 text-[10px]">{{ countCompleted(ex) }}/{{ ex.sets.length }}</span>
               </button>
             }
           </div>
 
-          <!-- Card Exercițiu Curent + Înlocuire Aparat Ocupat (CF2) + Tabel Serii (CF3 & CF4) -->
-          <section class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+          <!-- Card Exercițiu Curent + Swap Aparat Ocupat (CF2) + Tabel Serii (CF3/CF4) -->
+          <section class="card p-4 space-y-3.5">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
-                <h2 class="text-base font-bold text-white leading-snug">{{ curEx.exerciseName }}</h2>
-                <div class="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-slate-400">
-                  <span>Coef. Ci: <strong class="text-slate-200">{{ curEx.effortCoeff }}</strong></span>
-                  <span>·</span>
-                  <span>Pauză: <strong class="text-slate-200">{{ curEx.restSec }}s</strong></span>
+                <h2 class="display text-2xl text-white leading-tight">{{ curEx.exerciseName }}</h2>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                  <span class="chip chip-iron">Ci {{ curEx.effortCoeff }}</span>
+                  <span class="chip chip-ice">Pauză {{ curEx.restSec }}s</span>
                   @if (curEx.swappedFromName) {
-                    <span class="px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 text-[10px]">
-                      Înlocuit din {{ curEx.swappedFromName.split('(')[0].trim() }}
+                    <span class="chip chip-ember">
+                      ↻ Din {{ curEx.swappedFromName.split('(')[0].trim() }}
                     </span>
                   }
                 </div>
               </div>
 
-              <!-- Buton Swap Aparat Ocupat (CF2) -->
               <button
                 type="button"
                 (click)="openSwapModal(curEx)"
-                class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-bold shrink-0 hover:bg-amber-500/25 transition">
+                class="btn btn-ghost !border-ember/50 !text-ember-300 px-3 py-2 text-[11px] shrink-0">
                 ↻ Aparat ocupat
               </button>
             </div>
 
-            <!-- Tabel Serii Mobile-First -->
-            <div class="space-y-2">
+            <!-- Serii Mobile-First cu +/- steppers pentru o singură mână -->
+            <div class="space-y-2.5">
               @for (row of curEx.sets; track row.setOrder; let sIdx = $index) {
                 <div
-                  class="p-2.5 rounded-xl border transition"
+                  class="p-3 rounded-2xl border transition"
                   [class]="row.completed
-                    ? 'bg-emerald-950/30 border-emerald-500/50'
-                    : 'bg-slate-950 border-slate-800'">
-                  <div class="flex items-center justify-between mb-1.5">
+                    ? 'bg-volt/10 border-volt/50'
+                    : 'bg-iron-950 border-iron-800'">
+                  <div class="flex items-center justify-between gap-2 mb-2">
                     <div class="flex items-center gap-2">
-                      <span class="w-6 h-6 rounded-lg bg-slate-800 text-xs font-bold flex items-center justify-center text-slate-200">
-                        {{ row.setOrder }}
+                      <span
+                        class="w-7 h-7 rounded-lg font-display font-black text-sm flex items-center justify-center"
+                        [class]="row.completed ? 'bg-volt text-iron-950' : 'bg-iron-800 text-iron-300'">
+                        S{{ row.setOrder }}
                       </span>
                       @if (row.previousVolume) {
-                        <span class="text-[11px] text-slate-400">
-                          Ant: {{ curEx.isTimed ? row.previousReps + 's' : row.previousWeightKg + ' kg × ' + row.previousReps }}
+                        <span class="text-xs text-iron-400">
+                          Anterior:
+                          <strong class="text-iron-200">
+                            {{ curEx.isTimed ? row.previousReps + 's' : row.previousWeightKg + ' kg × ' + row.previousReps }}
+                          </strong>
                         </span>
                       } @else {
-                        <span class="text-[11px] text-slate-500">Fără istoric anterior</span>
+                        <span class="text-xs text-iron-500">Prima înregistrare</span>
                       }
                     </div>
 
                     @if (isOverloadPr(curEx, row)) {
-                      <span class="animate-pr-badge px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/60 text-emerald-300 text-[10px] font-extrabold">
-                        ⚡ PR +15% Overload!
-                      </span>
+                      <span class="chip chip-ember animate-pr-badge">⚡ PR +15% Overload</span>
                     }
                   </div>
 
-                  <div class="flex items-center gap-2">
+                  <div class="flex items-end gap-2">
                     @if (curEx.isTimed) {
                       <div class="flex-1">
-                        <label class="block text-[10px] text-slate-400 mb-0.5">Durată (secunde)</label>
-                        <input
-                          type="number"
-                          min="5"
-                          [(ngModel)]="row.executionSec"
-                          (ngModelChange)="onSetFieldChanged()"
-                          class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm font-bold text-white text-center" />
+                        <label class="field-label text-[10px]">Durată (sec)</label>
+                        <div class="flex items-center gap-1">
+                          <button type="button" (click)="stepValue(row, 'executionSec', -5)" class="btn btn-ghost w-9 h-10 text-base">-</button>
+                          <input
+                            type="number"
+                            min="5"
+                            [(ngModel)]="row.executionSec"
+                            (ngModelChange)="onSetFieldChanged()"
+                            class="field !py-2 text-center num text-xl" />
+                          <button type="button" (click)="stepValue(row, 'executionSec', 5)" class="btn btn-ghost w-9 h-10 text-base">+</button>
+                        </div>
                       </div>
                     } @else {
                       <div class="flex-1">
-                        <label class="block text-[10px] text-slate-400 mb-0.5">Greutate (kg)</label>
-                        <input
-                          type="number"
-                          step="2.5"
-                          min="0"
-                          [(ngModel)]="row.weightKg"
-                          (ngModelChange)="onSetFieldChanged()"
-                          class="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm font-bold text-white text-center" />
+                        <label class="field-label text-[10px]">Greutate (kg)</label>
+                        <div class="flex items-center gap-1">
+                          <button type="button" (click)="stepValue(row, 'weightKg', -2.5)" class="btn btn-ghost w-8 h-10 text-sm">-</button>
+                          <input
+                            type="number"
+                            step="2.5"
+                            min="0"
+                            [(ngModel)]="row.weightKg"
+                            (ngModelChange)="onSetFieldChanged()"
+                            class="field !px-1 !py-2 text-center num text-xl" />
+                          <button type="button" (click)="stepValue(row, 'weightKg', 2.5)" class="btn btn-ghost w-8 h-10 text-sm">+</button>
+                        </div>
                       </div>
-                      <div class="flex-1">
-                        <label class="block text-[10px] text-slate-400 mb-0.5">Repetări</label>
-                        <input
-                          type="number"
-                          min="1"
-                          [(ngModel)]="row.reps"
-                          (ngModelChange)="onSetFieldChanged()"
-                          class="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm font-bold text-white text-center" />
+
+                      <div class="w-24">
+                        <label class="field-label text-[10px]">Rep.</label>
+                        <div class="flex items-center gap-1">
+                          <button type="button" (click)="stepValue(row, 'reps', -1)" class="btn btn-ghost w-7 h-10 text-sm">-</button>
+                          <input
+                            type="number"
+                            min="1"
+                            [(ngModel)]="row.reps"
+                            (ngModelChange)="onSetFieldChanged()"
+                            class="field !px-1 !py-2 text-center num text-xl" />
+                          <button type="button" (click)="stepValue(row, 'reps', 1)" class="btn btn-ghost w-7 h-10 text-sm">+</button>
+                        </div>
                       </div>
                     }
 
-                    <!-- Buton tactil mare de bifare serie -->
-                    <div class="pt-4">
-                      <button
-                        type="button"
-                        (click)="toggleSetCompleted(curEx, sIdx)"
-                        class="h-10 px-4 rounded-xl font-extrabold text-sm transition active:scale-95"
-                        [class]="row.completed
-                          ? 'bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/20'
-                          : 'bg-slate-800 text-slate-200 border border-slate-700 hover:border-cyan-500'">
-                        {{ row.completed ? '✓ Gata' : 'Bifează' }}
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      (click)="toggleSetCompleted(curEx, sIdx)"
+                      class="btn h-10 px-3.5 text-xs shrink-0"
+                      [class]="row.completed ? 'btn-volt' : 'btn-ghost hover:!border-volt'">
+                      {{ row.completed ? '✓ Gata' : 'Bifează' }}
+                    </button>
                   </div>
                 </div>
               }
@@ -269,15 +298,14 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
             <button
               type="button"
               (click)="addSetRow(curEx)"
-              class="w-full py-2 rounded-xl border border-dashed border-slate-700 text-xs font-semibold text-slate-400 hover:text-cyan-300 hover:border-cyan-500/50 transition">
+              class="w-full py-2.5 rounded-xl border border-dashed border-iron-700 font-display font-bold uppercase text-xs tracking-wider text-iron-400 hover:text-volt hover:border-volt/50 transition">
               + Adaugă serie suplimentară
             </button>
           </section>
         }
 
-        <!-- Mesaj feedback offline sau eroare -->
         @if (statusMessage()) {
-          <div class="p-3.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs">
+          <div class="p-3.5 rounded-xl bg-ember/15 border border-ember/50 text-ember-300 text-xs font-medium">
             {{ statusMessage() }}
           </div>
         }
@@ -287,40 +315,41 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
           type="button"
           (click)="finishWorkout()"
           [disabled]="submitting() || completedSetsCount() === 0"
-          class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-extrabold text-sm shadow-xl shadow-cyan-500/20 active:scale-[0.99] transition disabled:opacity-40">
-          {{ submitting() ? 'Se calculează XP & recompense...' : '🏁 Finalizează antrenamentul (' + completedSetsCount() + ' serii)' }}
+          class="btn btn-volt btn-shine w-full py-4 text-base tracking-wider">
+          {{ submitting() ? 'SE CALCULEAZĂ XP & RECOMPENSE...' : '🏁 FINALIZEAZĂ SESIUNEA (' + completedSetsCount() + ' SERII)' }}
         </button>
       }
     </div>
 
     <!-- Modal Înlocuire Aparat Ocupat (CF2) -->
     @if (showSwapModal()) {
-      <div class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-        <div class="w-full max-w-md bg-slate-900 border border-amber-500/40 rounded-2xl p-5 space-y-3">
-          <div class="flex items-center justify-between">
+      <div class="backdrop">
+        <div class="sheet !border-ember/50 space-y-3.5">
+          <div class="flex items-start justify-between gap-2">
             <div>
-              <h3 class="text-base font-bold text-white">Aparat ocupat? Alege o alternativă</h3>
-              <p class="text-[11px] text-slate-400">Aceeași grupă musculară principală — păstrezi punctarea XP!</p>
+              <span class="eyebrow text-ember">Înlocuire Rapidă · CF2</span>
+              <h3 class="display text-2xl text-white mt-0.5">Aparat ocupat?</h3>
+              <p class="text-xs text-iron-400">Alternative pe aceeași grupă musculară principală — păstrezi punctarea XP.</p>
             </div>
-            <button type="button" (click)="showSwapModal.set(false)" class="text-slate-400 hover:text-white text-xl">&times;</button>
+            <button type="button" (click)="showSwapModal.set(false)" class="btn btn-ghost w-8 h-8 text-base">&times;</button>
           </div>
 
           @if (swapLoading()) {
-            <div class="py-6 text-center text-xs text-slate-400">Se caută exerciții echivalente...</div>
+            <div class="py-6 text-center text-xs text-iron-400">Se caută exerciții echivalente...</div>
           } @else if (swapAlternatives().length === 0) {
-            <div class="py-6 text-center text-xs text-slate-400">Nu s-au găsit alternative active (verifică conexiunea).</div>
+            <div class="py-6 text-center text-xs text-iron-400">Nu s-au găsit alternative active (verifică conexiunea).</div>
           } @else {
             <div class="space-y-2 max-h-72 overflow-y-auto">
               @for (alt of swapAlternatives(); track alt.id) {
                 <button
                   type="button"
                   (click)="applySwap(alt)"
-                  class="w-full text-left p-3 rounded-xl bg-slate-950 border border-slate-800 hover:border-cyan-400 transition">
+                  class="card-inset w-full text-left p-3 hover:border-volt transition">
                   <div class="flex items-center justify-between gap-2">
                     <span class="text-sm font-bold text-white">{{ alt.name }}</span>
-                    <span class="text-[11px] text-cyan-300 font-semibold shrink-0">Ci {{ alt.effortCoeff }}</span>
+                    <span class="chip chip-volt shrink-0">Ci {{ alt.effortCoeff }}</span>
                   </div>
-                  <div class="text-[11px] text-slate-400 mt-0.5">
+                  <div class="text-xs text-iron-400 mt-1">
                     Pauză: {{ alt.defaultRestSec }}s · {{ alt.description }}
                   </div>
                 </button>
@@ -374,14 +403,29 @@ export class ActiveWorkoutComponent implements OnInit {
     )
   );
 
+  readonly sessionCompletedVolume = computed(() =>
+    (this.draft()?.exercises ?? []).reduce(
+      (acc, ex) =>
+        acc +
+        ex.sets
+          .filter((s) => s.completed)
+          .reduce(
+            (sum, s) =>
+              sum + (ex.isTimed ? s.executionSec * (s.weightKg > 0 ? s.weightKg : 50) : s.weightKg * s.reps),
+            0
+          ),
+      0
+    )
+  );
+
   readonly timerRingColor = computed(() => {
-    if (this.timer.mode() === 'execution') return '#22d3ee';
+    if (this.timer.mode() === 'execution') return '#ff6b2c';
     if (this.timer.mode() === 'rest') {
-      if (this.timer.restOvertimeSec() > 15) return '#ef4444';
-      if (this.timer.isInOptimalRestZone()) return '#10b981';
-      return '#38bdf8';
+      if (this.timer.restOvertimeSec() > 15) return '#ff3b5c';
+      if (this.timer.isInOptimalRestZone()) return '#c8ff3d';
+      return '#3fd8ff';
     }
-    return '#334155';
+    return '#262b32';
   });
 
   readonly timerStrokeOffset = computed(() => {
@@ -499,6 +543,12 @@ export class ActiveWorkoutComponent implements OnInit {
     return currentVol > row.previousVolume;
   }
 
+  stepValue(row: ActiveSetRow, field: 'weightKg' | 'reps' | 'executionSec', delta: number): void {
+    const min = field === 'weightKg' ? 0 : field === 'reps' ? 1 : 5;
+    row[field] = Math.max(min, Number(((Number(row[field]) || 0) + delta).toFixed(2)));
+    this.onSetFieldChanged();
+  }
+
   onSetFieldChanged(): void {
     const d = this.draft();
     if (d) {
@@ -517,7 +567,6 @@ export class ActiveWorkoutComponent implements OnInit {
       if (!ex.isTimed) {
         row.executionSec = measured.executionSec;
       }
-      // Prima serie dintr-un exercițiu pornește cu pauza recomandată, următoarele măsoară pauza reală
       row.restTakenSec = setIdx === 0 ? ex.restSec : measured.restTakenSec;
     }
 
@@ -564,7 +613,6 @@ export class ActiveWorkoutComponent implements OnInit {
     const oldEx = d.exercises[idx];
     this.showSwapModal.set(false);
 
-    // Preluăm eventualele seturi anterioare (CF4) ale noului exercițiu
     this.api.getLastSets(alternative.id).subscribe({
       next: (prevSets) => this.replaceExerciseAtIndex(idx, oldEx, alternative, prevSets),
       error: () => this.replaceExerciseAtIndex(idx, oldEx, alternative, []),
@@ -646,7 +694,6 @@ export class ActiveWorkoutComponent implements OnInit {
       sets: completedSets,
     };
 
-    // Dacă dispozitivul este offline în sala de fitness (CNF4), salvăm în coada locală fără pierderi!
     if (!this.offlineStore.isOnline()) {
       this.offlineStore.enqueuePendingSubmission(payload);
       this.offlineStore.clearDraft();
