@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { I18nService } from '../../core/services/i18n.service';
 import {
   TrainerAthleteDetailDto,
   TrainerAthleteListItemDto,
@@ -16,40 +17,35 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
   template: `
     <div class="space-y-4 pb-6 animate-[rise_0.4s_ease_both]">
       @if (!selectedDetail()) {
-        <!-- Header Portal Antrenor -->
         <section class="card overflow-hidden">
           <div class="h-1 w-full bg-gradient-to-r from-ice via-volt to-ice"></div>
           <div class="p-4 grid-texture space-y-3.5">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <span class="chip chip-ice">🎯 Portal Antrenor · Read-Only</span>
-                <h1 class="display text-3xl text-white mt-2">Monitorizare Sportivi</h1>
-                <p class="text-xs text-iron-400 mt-0.5">
-                  Analizează obiectiv frecvența, respectarea cronometrului și echilibrul pe Diagrama Radar.
-                </p>
-              </div>
+            <div>
+              <span class="chip chip-ice">{{ i18n.t('tr.tag') }}</span>
+              <h1 class="display text-3xl text-white mt-2">{{ i18n.t('tr.title') }}</h1>
+              <p class="text-xs text-iron-400 mt-0.5">{{ i18n.t('tr.subtitle') }}</p>
             </div>
 
             <div class="flex gap-2">
               <input
                 [(ngModel)]="searchTerm"
                 (keyup.enter)="loadAthletes()"
-                placeholder="Caută sportiv după nume sau username..."
+                [placeholder]="i18n.t('tr.searchPh')"
                 class="field !py-2.5 text-xs flex-1" />
               <button type="button" (click)="loadAthletes()" class="btn btn-volt px-4 text-xs shrink-0">
-                Caută
+                {{ i18n.t('tr.searchBtn') }}
               </button>
             </div>
 
             <div class="segment grid-cols-3">
               <button type="button" (click)="accessFilter.set('all')" [class.on]="accessFilter() === 'all'">
-                Toți ({{ athletes().length }})
+                {{ i18n.t('tr.filterAll', { count: athletes().length }) }}
               </button>
               <button type="button" (click)="accessFilter.set('whitelist')" [class.on]="accessFilter() === 'whitelist'">
-                Whitelist ({{ whitelistCount() }})
+                {{ i18n.t('tr.filterWhitelist', { count: whitelistCount() }) }}
               </button>
               <button type="button" (click)="accessFilter.set('public')" [class.on]="accessFilter() === 'public'">
-                Publici ({{ publicCount() }})
+                {{ i18n.t('tr.filterPublic', { count: publicCount() }) }}
               </button>
             </div>
           </div>
@@ -69,10 +65,8 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
         } @else if (filteredAthletes().length === 0) {
           <div class="card p-6 text-center space-y-2">
             <div class="text-3xl">🔒</div>
-            <div class="display text-xl text-white">Niciun sportiv găsit</div>
-            <p class="text-xs text-iron-400">
-              Sportivii cu profil Privat devin vizibili aici doar după ce îți acordă explicit acces (Whitelist) din Profilul lor.
-            </p>
+            <div class="display text-xl text-white">{{ i18n.t('tr.emptyTitle') }}</div>
+            <p class="text-xs text-iron-400">{{ i18n.t('tr.emptyDesc') }}</p>
           </div>
         } @else {
           <div class="space-y-2.5">
@@ -87,11 +81,11 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
                     <div class="flex items-center gap-2 flex-wrap">
                       <span class="display text-xl text-white group-hover:text-volt transition">{{ ath.fullName }}</span>
                       <span class="chip" [class]="ath.accessSource.startsWith('Acces explicit') ? 'chip-ice' : 'chip-gold'">
-                        {{ ath.accessSource }}
+                        {{ i18n.accessSourceLabel(ath.accessSource) }}
                       </span>
                     </div>
                     <div class="text-xs text-iron-400 mt-1">
-                      @{{ ath.username }} · {{ ath.sessionsLast30Days }} sesiuni / 30z · 🔥 {{ ath.currentStreak }}
+                      @{{ ath.username }} · {{ ath.sessionsLast30Days }} {{ i18n.t('dash.sessions30d') }} · 🔥 {{ ath.currentStreak }}
                     </div>
                   </div>
                   <span class="text-iron-400 group-hover:text-volt text-base font-bold">→</span>
@@ -102,19 +96,19 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
                     <div class="num text-xl" [class]="ath.symmetryScore < 80 ? 'text-gold' : 'text-volt'">
                       {{ ath.symmetryScore }}%
                     </div>
-                    <div class="eyebrow text-[8px] mt-0.5">Simetrie</div>
+                    <div class="eyebrow text-[8px] mt-0.5">{{ i18n.t('dash.symmetry') }}</div>
                   </div>
                   <div class="card-inset p-2 text-center">
                     <div class="num text-xl" [class]="ath.averageTimerCompliance < 80 ? 'text-blood' : 'text-ice'">
                       {{ ath.averageTimerCompliance }}%
                     </div>
-                    <div class="eyebrow text-[8px] mt-0.5">Cronometru</div>
+                    <div class="eyebrow text-[8px] mt-0.5">{{ i18n.t('dash.timer') }}</div>
                   </div>
                   <div class="card-inset p-2 text-center">
                     <div class="font-display font-extrabold uppercase text-sm text-ember-300 truncate leading-tight pt-0.5">
-                      {{ ath.weakestMuscleGroup }}
+                      {{ i18n.muscleName(ath.weakestMuscleGroup) }}
                     </div>
-                    <div class="eyebrow text-[8px] mt-0.5">Neglijat</div>
+                    <div class="eyebrow text-[8px] mt-0.5">{{ i18n.t('tr.neglected') }}</div>
                   </div>
                 </div>
               </button>
@@ -122,59 +116,56 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
           </div>
         }
       } @else if (selectedDetail(); as det) {
-        <!-- Vedere Detaliată Diagnostic Sportiv (Ecran 6 - Scenariul 2) -->
         <div class="flex items-center justify-between gap-2">
           <button type="button" (click)="selectedDetail.set(null)" class="btn btn-ghost px-3 py-1.5 text-xs">
-            ← Înapoi la listă
+            {{ i18n.t('tr.backToList') }}
           </button>
           <button type="button" (click)="openDiagnostic(det.athleteId)" class="btn btn-ghost !text-volt px-3 py-1.5 text-xs">
-            ↻ Reîmprospătează
+            {{ i18n.t('tr.refresh') }}
           </button>
         </div>
 
-        <!-- Header Sportiv & Diagnostic Obiectiv -->
         <section class="card p-4 !border-ice/40 space-y-3.5">
           <div>
-            <span class="chip chip-ice">{{ det.accessSource }}</span>
+            <span class="chip chip-ice">{{ i18n.accessSourceLabel(det.accessSource) }}</span>
             <h1 class="display text-3xl text-white mt-2">{{ det.fullName }}</h1>
             <p class="text-xs text-iron-400 mt-0.5">
-              @{{ det.username }} · <strong class="text-volt">{{ det.totalXp | number }} XP</strong> · 🔥 Streak {{ det.currentStreak }}
+              @{{ det.username }} · <strong class="text-volt">{{ det.totalXp | number }} XP</strong> · 🔥 {{ i18n.t('dash.streak') }} {{ det.currentStreak }}
             </p>
           </div>
 
           <div class="p-3.5 rounded-2xl bg-ember/10 border border-ember/45">
-            <div class="eyebrow text-ember-300 mb-1">📋 Diagnostic Obiectiv (Date reale din sală)</div>
+            <div class="eyebrow text-ember-300 mb-1">{{ i18n.t('tr.diagTitle') }}</div>
             <p class="text-xs text-iron-200 leading-relaxed">{{ det.diagnosticNote }}</p>
           </div>
 
           <div class="grid grid-cols-3 gap-2">
             <div class="card-inset p-2.5 text-center">
               <div class="num text-2xl text-white">{{ det.sessionsLast30Days }}</div>
-              <div class="eyebrow text-[9px] mt-0.5">Sesiuni / 30z</div>
+              <div class="eyebrow text-[9px] mt-0.5">{{ i18n.t('dash.sessions30d') }}</div>
             </div>
             <div class="card-inset p-2.5 text-center">
               <div class="num text-2xl" [class]="det.averageTimerCompliance < 80 ? 'text-blood' : 'text-ice'">
                 {{ det.averageTimerCompliance }}%
               </div>
-              <div class="eyebrow text-[9px] mt-0.5">Cronometru</div>
+              <div class="eyebrow text-[9px] mt-0.5">{{ i18n.t('dash.timer') }}</div>
             </div>
             <div class="card-inset p-2.5 text-center">
               <div class="num text-2xl" [class]="det.symmetryScore < 80 ? 'text-gold' : 'text-volt'">
                 {{ det.symmetryScore }}%
               </div>
-              <div class="eyebrow text-[9px] mt-0.5">Simetrie</div>
+              <div class="eyebrow text-[9px] mt-0.5">{{ i18n.t('dash.symmetry') }}</div>
             </div>
           </div>
         </section>
 
-        <!-- Diagrama Radar Curent vs. 30 zile -->
         <section class="card p-4 space-y-3">
           <div class="flex items-start justify-between gap-2">
             <div>
-              <h2 class="eyebrow text-iron-300">Diagrama Radar (Curent vs. 30 zile)</h2>
-              <p class="text-xs text-iron-400 mt-0.5">Identificarea grupelor musculare neglijate</p>
+              <h2 class="eyebrow text-iron-300">{{ i18n.t('tr.radarTitle') }}</h2>
+              <p class="text-xs text-iron-400 mt-0.5">{{ i18n.t('tr.radarSubtitle') }}</p>
             </div>
-            <span class="chip chip-blood shrink-0">Focus: {{ det.weakestMuscleGroup }}</span>
+            <span class="chip chip-blood shrink-0">{{ i18n.t('tr.focus', { muscle: i18n.muscleName(det.weakestMuscleGroup) }) }}</span>
           </div>
 
           <app-radar-chart [axes]="det.radarAxes" [symmetryScore]="det.symmetryScore"></app-radar-chart>
@@ -184,7 +175,7 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
               <div class="card-inset p-2.5 flex items-center justify-between"
                 [class]="ax.name === det.weakestMuscleGroup ? '!border-blood/60 bg-blood/5' : ''">
                 <div>
-                  <div class="text-xs font-bold text-white">{{ ax.name }}</div>
+                  <div class="text-xs font-bold text-white">{{ i18n.muscleName(ax.name) }}</div>
                   <div class="text-[10px] text-iron-400">{{ ax.totalXp | number }} XP</div>
                 </div>
                 <span class="num text-xl" [class]="ax.name === det.weakestMuscleGroup ? 'text-blood' : 'text-volt'">
@@ -195,16 +186,15 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
           </div>
         </section>
 
-        <!-- Misiunile Personale ale Sportivului -->
         @if (det.activeQuests.length > 0) {
           <section class="card p-4 space-y-2.5">
-            <h2 class="eyebrow text-iron-300">Misiuni Setate de Sportiv</h2>
+            <h2 class="eyebrow text-iron-300">{{ i18n.t('tr.questsTitle') }}</h2>
             @for (q of det.activeQuests; track q.id) {
               <div class="card-inset p-3">
                 <div class="flex items-center justify-between gap-2 text-xs">
                   <span class="font-bold text-white">{{ q.title }}</span>
                   <span class="chip" [class]="q.isCompleted ? 'chip-volt' : 'chip-ice'">
-                    {{ q.isCompleted ? '✓ Complet' : q.progressPercent + '%' }}
+                    {{ q.isCompleted ? i18n.t('dash.completed') : q.progressPercent + '%' }}
                   </span>
                 </div>
                 <div class="bar mt-2">
@@ -215,18 +205,17 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
           </section>
         }
 
-        <!-- Istoric Real Sesiuni -->
         <section class="card p-4 space-y-2">
-          <h2 class="eyebrow text-iron-300">Istoric Real Sesiuni (Ultimele 30 zile)</h2>
+          <h2 class="eyebrow text-iron-300">{{ i18n.t('tr.historyTitle') }}</h2>
           @if (det.recentSessions.length === 0) {
-            <p class="text-xs text-iron-500">Nicio sesiune înregistrată în ultimele 30 de zile.</p>
+            <p class="text-xs text-iron-500">{{ i18n.t('tr.noSessions') }}</p>
           } @else {
             @for (s of det.recentSessions; track s.id) {
               <div class="card-inset p-3 flex items-center justify-between gap-2 text-xs">
                 <div class="min-w-0">
                   <div class="font-bold text-white truncate">{{ s.name }}</div>
                   <div class="text-[11px] text-iron-400 mt-0.5">
-                    {{ s.completedAtUtc | date: 'dd MMM yyyy, HH:mm' }} · {{ s.setsCount }} serii · Sym {{ s.symmetrySnapshot }}%
+                    {{ s.completedAtUtc | date: 'dd MMM yyyy, HH:mm' }} · {{ s.setsCount }} {{ i18n.t('dash.sets') }} · Sym {{ s.symmetrySnapshot }}%
                   </div>
                 </div>
                 <div class="text-right shrink-0">
@@ -246,6 +235,7 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
 export class TrainerComponent implements OnInit {
   private readonly api = inject(ApiService);
   readonly auth = inject(AuthService);
+  readonly i18n = inject(I18nService);
 
   readonly loadingList = signal(true);
   readonly loadingDetail = signal(false);
@@ -286,7 +276,7 @@ export class TrainerComponent implements OnInit {
       },
       error: (err) => {
         this.loadingList.set(false);
-        this.errorMsg.set(err?.error?.detail ?? 'Nu s-a putut încărca lista sportivilor.');
+        this.errorMsg.set(err?.error?.detail ?? 'Error loading athletes.');
       },
     });
   }
@@ -303,8 +293,8 @@ export class TrainerComponent implements OnInit {
         this.loadingDetail.set(false);
         this.errorMsg.set(
           err?.status === 403
-            ? err?.error?.detail ?? 'HTTP 403 Forbidden: Profil privat fără autorizare în Whitelist.'
-            : err?.error?.detail ?? 'Nu s-a putut încărca diagnosticul sportivului.'
+            ? err?.error?.detail ?? 'HTTP 403 Forbidden'
+            : err?.error?.detail ?? 'Error loading diagnostic.'
         );
       },
     });

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { TimerService } from '../../core/services/timer.service';
 import {
   ActiveExerciseItem,
@@ -32,14 +33,11 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
           <div class="h-56 skeleton"></div>
         </div>
       } @else if (!draft()) {
-        <!-- Selector rapid șablon dacă s-a intrat direct pe /workout fără draft activ -->
         <div class="space-y-3">
           <section class="card p-5 grid-texture">
-            <span class="chip chip-volt">Mod Sală</span>
-            <h1 class="display text-3xl text-white mt-2">Alege Rutina de Azi</h1>
-            <p class="text-xs text-iron-400 mt-1">
-              Șabloanele se pre-completează automat cu greutățile din ultima sesiune (Progressive Overload).
-            </p>
+            <span class="chip chip-volt">{{ i18n.t('wk.gymMode') }}</span>
+            <h1 class="display text-3xl text-white mt-2">{{ i18n.t('wk.chooseRoutine') }}</h1>
+            <p class="text-xs text-iron-400 mt-1">{{ i18n.t('wk.chooseRoutineDesc') }}</p>
           </section>
 
           @for (tpl of templates(); track tpl.id) {
@@ -51,37 +49,35 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                 <div class="display text-xl text-white group-hover:text-volt transition">{{ tpl.name }}</div>
                 <span class="chip chip-volt">▶ Start</span>
               </div>
-              <div class="text-xs text-iron-400 mt-1">{{ tpl.exercises.length }} exerciții · {{ tpl.description }}</div>
+              <div class="text-xs text-iron-400 mt-1">
+                {{ i18n.t('wk.exercisesCount', { count: tpl.exercises.length }) }} · {{ tpl.description }}
+              </div>
             </button>
           }
         </div>
       } @else if (draft(); as d) {
-        <!-- Header Sesiune + Live Volume & Offline Status (CNF4) -->
         <section class="card p-3.5 space-y-2.5">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="flex items-center gap-2">
                 <span class="chip" [class]="offlineStore.isOnline() ? 'chip-volt' : 'chip-ember'">
-                  {{ offlineStore.isOnline() ? '● Salvat Local' : '● Offline Buffer' }}
+                  {{ offlineStore.isOnline() ? i18n.t('wk.savedLocal') : i18n.t('wk.offlineBuffer') }}
                 </span>
                 <span class="text-[11px] text-iron-400 font-semibold">
-                  Volum: <strong class="text-white">{{ sessionCompletedVolume() | number: '1.0-0' }} kg</strong>
+                  {{ i18n.t('wk.volume') }}: <strong class="text-white">{{ sessionCompletedVolume() | number: '1.0-0' }} kg</strong>
                 </span>
               </div>
               <h1 class="display text-xl text-white truncate mt-1.5">{{ d.name }}</h1>
             </div>
-            <button
-              type="button"
-              (click)="discardDraft()"
-              class="btn btn-danger px-2.5 py-1.5 text-[11px] shrink-0">
-              Anulează
+            <button type="button" (click)="discardDraft()" class="btn btn-danger px-2.5 py-1.5 text-[11px] shrink-0">
+              {{ i18n.t('wk.cancel') }}
             </button>
           </div>
 
           <div>
             <div class="flex justify-between text-[11px] text-iron-400 mb-1">
-              <span>Progres sesiune</span>
-              <span class="num text-sm text-volt">{{ completedSetsCount() }} / {{ totalSetsCount() }} serii</span>
+              <span>{{ i18n.t('wk.sessionProgress') }}</span>
+              <span class="num text-sm text-volt">{{ completedSetsCount() }} / {{ totalSetsCount() }} {{ i18n.t('dash.sets') }}</span>
             </div>
             <div class="bar">
               <span [style.width.%]="totalSetsCount() > 0 ? (completedSetsCount() / totalSetsCount()) * 100 : 0"></span>
@@ -89,11 +85,10 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
           </div>
         </section>
 
-        <!-- HUD Superior: Cronometru Dual-Mode Scoreboard + Hartă Anatomică Live SVG -->
         @if (currentExercise(); as curEx) {
           <section class="card p-3.5">
             <div class="grid grid-cols-2 gap-3 items-center">
-              <!-- Stânga: Cronometru Circular Dual-Mode -->
+              <!-- Timer -->
               <div class="flex flex-col items-center">
                 <div class="relative w-34 h-34 flex items-center justify-center">
                   <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
@@ -114,7 +109,7 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                   <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
                     <span class="eyebrow text-[9px]"
                       [class]="timer.mode() === 'execution' ? 'text-ember-300' : timer.mode() === 'rest' ? 'text-ice' : 'text-iron-400'">
-                      {{ timer.mode() === 'execution' ? 'EXECUȚIE' : timer.mode() === 'rest' ? 'PAUZĂ' : 'CRONOMETRU' }}
+                      {{ timer.mode() === 'execution' ? i18n.t('wk.timerExec') : timer.mode() === 'rest' ? i18n.t('wk.timerRest') : i18n.t('wk.timerIdle') }}
                     </span>
                     <span class="num text-3xl text-white mt-0.5">
                       @if (timer.mode() === 'rest') {
@@ -126,15 +121,15 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                       }
                     </span>
                     <span class="text-[10px] text-iron-400 mt-0.5">
-                      Țintă {{ curEx.restSec }}s ±15s
+                      {{ i18n.t('wk.targetRest', { sec: curEx.restSec }) }}
                     </span>
                   </div>
                 </div>
 
                 @if (timer.mode() === 'rest' && timer.isInOptimalRestZone()) {
-                  <span class="chip chip-volt mt-1">✓ Zonă +10% XP</span>
+                  <span class="chip chip-volt mt-1">{{ i18n.t('wk.optimalZone') }}</span>
                 } @else if (timer.mode() === 'rest' && timer.restOvertimeSec() > 15) {
-                  <span class="chip chip-blood mt-1">Pauză depășită</span>
+                  <span class="chip chip-blood mt-1">{{ i18n.t('wk.restExceeded') }}</span>
                 }
 
                 <div class="flex gap-1.5 mt-2 w-full">
@@ -143,27 +138,24 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                     (click)="timer.startExecution(curEx.restSec)"
                     class="btn flex-1 py-2 text-xs"
                     [class]="timer.mode() === 'execution' ? 'btn-ember' : 'btn-ghost !text-volt'">
-                    ▶ Serie
+                    {{ i18n.t('wk.startSet') }}
                   </button>
                   @if (timer.mode() === 'rest') {
-                    <button
-                      type="button"
-                      (click)="timer.skipRest()"
-                      class="btn btn-ghost px-3 py-2 text-xs">
-                      Stop
+                    <button type="button" (click)="timer.skipRest()" class="btn btn-ghost px-3 py-2 text-xs">
+                      {{ i18n.t('wk.stop') }}
                     </button>
                   }
                 </div>
               </div>
 
-              <!-- Dreapta: Hartă Anatomică SVG Live -->
+              <!-- Live SVG Heatmap -->
               <div class="flex flex-col items-center justify-center">
                 <app-muscle-heatmap [muscleGroups]="curEx.muscleGroups" [compact]="true" [showLegend]="true"></app-muscle-heatmap>
               </div>
             </div>
           </section>
 
-          <!-- Tabs Exerciții -->
+          <!-- Exercise Tabs -->
           <div class="flex items-center gap-2 overflow-x-auto pb-1">
             @for (ex of d.exercises; track ex.exerciseId + '-' + $index; let idx = $index) {
               <button
@@ -181,17 +173,17 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
             }
           </div>
 
-          <!-- Card Exercițiu Curent + Swap Aparat Ocupat (CF2) + Tabel Serii (CF3/CF4) -->
+          <!-- Active Exercise Card -->
           <section class="card p-4 space-y-3.5">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <h2 class="display text-2xl text-white leading-tight">{{ curEx.exerciseName }}</h2>
                 <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
                   <span class="chip chip-iron">Ci {{ curEx.effortCoeff }}</span>
-                  <span class="chip chip-ice">Pauză {{ curEx.restSec }}s</span>
+                  <span class="chip chip-ice">{{ i18n.t('wk.restLabel', { sec: curEx.restSec }) }}</span>
                   @if (curEx.swappedFromName) {
                     <span class="chip chip-ember">
-                      ↻ Din {{ curEx.swappedFromName.split('(')[0].trim() }}
+                      {{ i18n.t('wk.swappedFrom', { name: curEx.swappedFromName.split('(')[0].trim() }) }}
                     </span>
                   }
                 </div>
@@ -201,18 +193,15 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                 type="button"
                 (click)="openSwapModal(curEx)"
                 class="btn btn-ghost !border-ember/50 !text-ember-300 px-3 py-2 text-[11px] shrink-0">
-                ↻ Aparat ocupat
+                {{ i18n.t('wk.occupiedBtn') }}
               </button>
             </div>
 
-            <!-- Serii Mobile-First cu +/- steppers pentru o singură mână -->
             <div class="space-y-2.5">
               @for (row of curEx.sets; track row.setOrder; let sIdx = $index) {
                 <div
                   class="p-3 rounded-2xl border transition"
-                  [class]="row.completed
-                    ? 'bg-volt/10 border-volt/50'
-                    : 'bg-iron-950 border-iron-800'">
+                  [class]="row.completed ? 'bg-volt/10 border-volt/50' : 'bg-iron-950 border-iron-800'">
                   <div class="flex items-center justify-between gap-2 mb-2">
                     <div class="flex items-center gap-2">
                       <span
@@ -222,25 +211,25 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                       </span>
                       @if (row.previousVolume) {
                         <span class="text-xs text-iron-400">
-                          Anterior:
+                          {{ i18n.t('wk.previous') }}:
                           <strong class="text-iron-200">
                             {{ curEx.isTimed ? row.previousReps + 's' : row.previousWeightKg + ' kg × ' + row.previousReps }}
                           </strong>
                         </span>
                       } @else {
-                        <span class="text-xs text-iron-500">Prima înregistrare</span>
+                        <span class="text-xs text-iron-500">{{ i18n.t('wk.firstLog') }}</span>
                       }
                     </div>
 
                     @if (isOverloadPr(curEx, row)) {
-                      <span class="chip chip-ember animate-pr-badge">⚡ PR +15% Overload</span>
+                      <span class="chip chip-ember animate-pr-badge">{{ i18n.t('wk.prBadge') }}</span>
                     }
                   </div>
 
                   <div class="flex items-end gap-2">
                     @if (curEx.isTimed) {
                       <div class="flex-1">
-                        <label class="field-label text-[10px]">Durată (sec)</label>
+                        <label class="field-label text-[10px]">{{ i18n.t('wk.durationSec') }}</label>
                         <div class="flex items-center gap-1">
                           <button type="button" (click)="stepValue(row, 'executionSec', -5)" class="btn btn-ghost w-9 h-10 text-base">-</button>
                           <input
@@ -254,7 +243,7 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                       </div>
                     } @else {
                       <div class="flex-1">
-                        <label class="field-label text-[10px]">Greutate (kg)</label>
+                        <label class="field-label text-[10px]">{{ i18n.t('wk.weightKg') }}</label>
                         <div class="flex items-center gap-1">
                           <button type="button" (click)="stepValue(row, 'weightKg', -2.5)" class="btn btn-ghost w-8 h-10 text-sm">-</button>
                           <input
@@ -269,7 +258,7 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                       </div>
 
                       <div class="w-24">
-                        <label class="field-label text-[10px]">Rep.</label>
+                        <label class="field-label text-[10px]">{{ i18n.t('wk.reps') }}</label>
                         <div class="flex items-center gap-1">
                           <button type="button" (click)="stepValue(row, 'reps', -1)" class="btn btn-ghost w-7 h-10 text-sm">-</button>
                           <input
@@ -288,7 +277,7 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                       (click)="toggleSetCompleted(curEx, sIdx)"
                       class="btn h-10 px-3.5 text-xs shrink-0"
                       [class]="row.completed ? 'btn-volt' : 'btn-ghost hover:!border-volt'">
-                      {{ row.completed ? '✓ Gata' : 'Bifează' }}
+                      {{ row.completed ? i18n.t('wk.done') : i18n.t('wk.checkSet') }}
                     </button>
                   </div>
                 </div>
@@ -299,7 +288,7 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
               type="button"
               (click)="addSetRow(curEx)"
               class="w-full py-2.5 rounded-xl border border-dashed border-iron-700 font-display font-bold uppercase text-xs tracking-wider text-iron-400 hover:text-volt hover:border-volt/50 transition">
-              + Adaugă serie suplimentară
+              {{ i18n.t('wk.addSet') }}
             </button>
           </section>
         }
@@ -310,34 +299,33 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
           </div>
         }
 
-        <!-- Buton Finalizare Antrenament -->
         <button
           type="button"
           (click)="finishWorkout()"
           [disabled]="submitting() || completedSetsCount() === 0"
           class="btn btn-volt btn-shine w-full py-4 text-base tracking-wider">
-          {{ submitting() ? 'SE CALCULEAZĂ XP & RECOMPENSE...' : '🏁 FINALIZEAZĂ SESIUNEA (' + completedSetsCount() + ' SERII)' }}
+          {{ submitting() ? i18n.t('wk.finishing') : i18n.t('wk.finishBtn', { count: completedSetsCount() }) }}
         </button>
       }
     </div>
 
-    <!-- Modal Înlocuire Aparat Ocupat (CF2) -->
+    <!-- Swap Modal -->
     @if (showSwapModal()) {
       <div class="backdrop">
         <div class="sheet !border-ember/50 space-y-3.5">
           <div class="flex items-start justify-between gap-2">
             <div>
-              <span class="eyebrow text-ember">Înlocuire Rapidă · CF2</span>
-              <h3 class="display text-2xl text-white mt-0.5">Aparat ocupat?</h3>
-              <p class="text-xs text-iron-400">Alternative pe aceeași grupă musculară principală — păstrezi punctarea XP.</p>
+              <span class="eyebrow text-ember">{{ i18n.t('wk.swapTag') }}</span>
+              <h3 class="display text-2xl text-white mt-0.5">{{ i18n.t('wk.swapTitle') }}</h3>
+              <p class="text-xs text-iron-400">{{ i18n.t('wk.swapDesc') }}</p>
             </div>
             <button type="button" (click)="showSwapModal.set(false)" class="btn btn-ghost w-8 h-8 text-base">&times;</button>
           </div>
 
           @if (swapLoading()) {
-            <div class="py-6 text-center text-xs text-iron-400">Se caută exerciții echivalente...</div>
+            <div class="py-6 text-center text-xs text-iron-400">{{ i18n.t('wk.swapLoading') }}</div>
           } @else if (swapAlternatives().length === 0) {
-            <div class="py-6 text-center text-xs text-iron-400">Nu s-au găsit alternative active (verifică conexiunea).</div>
+            <div class="py-6 text-center text-xs text-iron-400">{{ i18n.t('wk.swapEmpty') }}</div>
           } @else {
             <div class="space-y-2 max-h-72 overflow-y-auto">
               @for (alt of swapAlternatives(); track alt.id) {
@@ -350,7 +338,7 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                     <span class="chip chip-volt shrink-0">Ci {{ alt.effortCoeff }}</span>
                   </div>
                   <div class="text-xs text-iron-400 mt-1">
-                    Pauză: {{ alt.defaultRestSec }}s · {{ alt.description }}
+                    {{ i18n.t('wk.restLabel', { sec: alt.defaultRestSec }) }} · {{ alt.description }}
                   </div>
                 </button>
               }
@@ -360,7 +348,6 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
       </div>
     }
 
-    <!-- Modal Sumar, Level Up & Recompense Simbolice (Ecran 3) -->
     @if (summaryResult(); as sum) {
       <app-workout-summary-modal [summary]="sum" (navigate)="onSummaryNavigate($event)"></app-workout-summary-modal>
     }
@@ -373,6 +360,7 @@ export class ActiveWorkoutComponent implements OnInit {
   private readonly auth = inject(AuthService);
   readonly timer = inject(TimerService);
   readonly offlineStore = inject(OfflineWorkoutStore);
+  readonly i18n = inject(I18nService);
 
   readonly loading = signal(false);
   readonly submitting = signal(false);
@@ -381,7 +369,6 @@ export class ActiveWorkoutComponent implements OnInit {
   readonly statusMessage = signal('');
   readonly summaryResult = signal<WorkoutSummaryDto | null>(null);
 
-  // Swap modal (CF2)
   readonly showSwapModal = signal(false);
   readonly swapLoading = signal(false);
   readonly swapAlternatives = signal<ExerciseDto[]>([]);
@@ -520,7 +507,7 @@ export class ActiveWorkoutComponent implements OnInit {
       },
       error: () => {
         this.loading.set(false);
-        this.statusMessage.set('Nu s-a putut încărca șablonul. Verifică conexiunea.');
+        this.statusMessage.set(this.i18n.t('wk.loadErr'));
       },
     });
   }
@@ -699,9 +686,7 @@ export class ActiveWorkoutComponent implements OnInit {
       this.offlineStore.clearDraft();
       this.timer.reset();
       this.draft.set(null);
-      this.statusMessage.set(
-        'Semnal slab / lipsă conexiune: sesiunea a fost salvată în siguranță în buffer-ul local și va putea fi sincronizată imediat la revenirea semnalului.'
-      );
+      this.statusMessage.set(this.i18n.t('wk.offlineSavedMsg'));
       this.router.navigate(['/dashboard']);
       return;
     }
@@ -723,7 +708,7 @@ export class ActiveWorkoutComponent implements OnInit {
           this.timer.reset();
           this.router.navigate(['/dashboard']);
         } else {
-          this.statusMessage.set(err?.error?.detail ?? 'Eroare la salvarea sesiunii. Datele rămân salvate local.');
+          this.statusMessage.set(err?.error?.detail ?? this.i18n.t('wk.saveErr'));
         }
       },
     });

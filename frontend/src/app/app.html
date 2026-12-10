@@ -20,20 +20,39 @@
                 : auth.userRole() === 'Trainer'
                   ? 'chip-ice'
                   : 'chip-iron'">
-              {{ auth.userRole() }}
+              {{ i18n.roleLabel(auth.userRole()) }}
             </span>
           </div>
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex items-center gap-1.5 shrink-0">
           @if (!offlineStore.isOnline()) {
-            <span class="chip chip-ember">Offline · Local</span>
+            <span class="chip chip-ember">{{ i18n.t('nav.offlineLocal') }}</span>
           }
+
+          <!-- RO / EN Switcher -->
+          <div class="inline-flex p-0.5 rounded-lg bg-iron-900 border border-iron-700" role="group" aria-label="Language">
+            <button
+              type="button"
+              (click)="i18n.setLang('ro')"
+              class="px-2 py-1 rounded-md font-display font-bold text-[11px] uppercase tracking-wider transition"
+              [class]="i18n.lang() === 'ro' ? 'bg-volt text-iron-950' : 'text-iron-400 hover:text-white'">
+              RO
+            </button>
+            <button
+              type="button"
+              (click)="i18n.setLang('en')"
+              class="px-2 py-1 rounded-md font-display font-bold text-[11px] uppercase tracking-wider transition"
+              [class]="i18n.lang() === 'en' ? 'bg-volt text-iron-950' : 'text-iron-400 hover:text-white'">
+              EN
+            </button>
+          </div>
+
           <button
             type="button"
             (click)="auth.logout()"
-            class="btn btn-ghost px-3 py-1.5 text-xs">
-            Ieșire
+            class="btn btn-ghost px-2.5 py-1.5 text-xs">
+            {{ i18n.t('nav.logout') }}
           </button>
         </div>
       </div>
@@ -56,7 +75,7 @@
               <rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" />
               <rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" />
             </svg>
-            <span class="font-display font-bold uppercase text-[10px] tracking-wider">Acasă</span>
+            <span class="font-display font-bold uppercase text-[10px] tracking-wider">{{ i18n.t('nav.home') }}</span>
           </a>
 
           <a
@@ -66,7 +85,7 @@
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
               <path d="M6.5 6.5h11M6.5 17.5h11M3.5 9.5v5M20.5 9.5v5M7 7v10M17 7v10" />
             </svg>
-            <span class="font-display font-extrabold uppercase text-[10px] tracking-wider">Sală</span>
+            <span class="font-display font-extrabold uppercase text-[10px] tracking-wider">{{ i18n.t('nav.gym') }}</span>
           </a>
 
           <a
@@ -77,7 +96,7 @@
               <path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0V4Z" />
               <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />
             </svg>
-            <span class="font-display font-bold uppercase text-[10px] tracking-wider">Arena</span>
+            <span class="font-display font-bold uppercase text-[10px] tracking-wider">{{ i18n.t('nav.arena') }}</span>
           </a>
 
           <a
@@ -87,7 +106,7 @@
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
               <polygon points="12 2 20.5 7 20.5 17 12 22 3.5 17 3.5 7" />
             </svg>
-            <span class="font-display font-bold uppercase text-[10px] tracking-wider">Radar</span>
+            <span class="font-display font-bold uppercase text-[10px] tracking-wider">{{ i18n.t('nav.radar') }}</span>
           </a>
         } @else if (auth.userRole() === 'Trainer') {
           <a
@@ -98,7 +117,7 @@
               <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" />
               <path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />
             </svg>
-            <span class="font-display font-bold uppercase text-[10px] tracking-wider">Sportivii Mei</span>
+            <span class="font-display font-bold uppercase text-[10px] tracking-wider">{{ i18n.t('nav.myAthletes') }}</span>
           </a>
         } @else if (auth.userRole() === 'Admin') {
           <a
@@ -108,7 +127,7 @@
             <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
               <path d="M12 20V10M18 20V4M6 20v-4" />
             </svg>
-            <span class="font-display font-bold uppercase text-[10px] tracking-wider">Calibrare Biomecanică</span>
+            <span class="font-display font-bold uppercase text-[10px] tracking-wider">{{ i18n.t('nav.calibration') }}</span>
           </a>
         }
       </div>

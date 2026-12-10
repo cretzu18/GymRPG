@@ -1,6 +1,7 @@
-import { Component, Input, computed, signal } from '@angular/core';
+import { Component, Input, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ExerciseMuscleMappingDto } from '../../core/models/gymrpg.models';
+import { I18nService } from '../../core/services/i18n.service';
 
 @Component({
   selector: 'app-muscle-heatmap',
@@ -44,7 +45,7 @@ import { ExerciseMuscleMappingDto } from '../../core/models/gymrpg.models';
             <path d="M43 165 L55 165 L53 202 L45 202 Z" [attr.class]="zoneClass('legs')" />
             <path d="M77 165 L65 165 L67 202 L75 202 Z" [attr.class]="zoneClass('legs')" />
           </svg>
-          <span class="eyebrow text-[9px] mt-0.5">Față</span>
+          <span class="eyebrow text-[9px] mt-0.5">{{ i18n.t('svg.front') }}</span>
         </div>
 
         <!-- SPATE (Posterior: Umeri, Trapez/Dorsali, Triceps, Fesieri/Biceps femural) -->
@@ -76,7 +77,7 @@ import { ExerciseMuscleMappingDto } from '../../core/models/gymrpg.models';
             <path d="M43 166 L55 166 L53 202 L45 202 Z" [attr.class]="zoneClass('legs')" />
             <path d="M77 166 L65 166 L67 202 L75 202 Z" [attr.class]="zoneClass('legs')" />
           </svg>
-          <span class="eyebrow text-[9px] mt-0.5">Spate</span>
+          <span class="eyebrow text-[9px] mt-0.5">{{ i18n.t('svg.back') }}</span>
         </div>
       </div>
 
@@ -85,13 +86,13 @@ import { ExerciseMuscleMappingDto } from '../../core/models/gymrpg.models';
           @for (m of activePrimary(); track m.muscleGroupId) {
             <span class="chip chip-blood">
               <span class="w-1.5 h-1.5 rounded-full bg-blood shadow-[0_0_6px_#ff3b5c]"></span>
-              {{ m.name }} 100%
+              {{ i18n.muscleName(m.name) }} 100%
             </span>
           }
           @for (m of activeSecondary(); track m.muscleGroupId) {
             <span class="chip chip-ember">
               <span class="w-1.5 h-1.5 rounded-full bg-ember shadow-[0_0_6px_#ff6b2c]"></span>
-              {{ m.name }} 40%
+              {{ i18n.muscleName(m.name) }} 40%
             </span>
           }
         </div>
@@ -100,6 +101,7 @@ import { ExerciseMuscleMappingDto } from '../../core/models/gymrpg.models';
   `,
 })
 export class MuscleHeatmapComponent {
+  readonly i18n = inject(I18nService);
   private readonly _groups = signal<ExerciseMuscleMappingDto[]>([]);
 
   @Input() set muscleGroups(value: ExerciseMuscleMappingDto[] | null | undefined) {

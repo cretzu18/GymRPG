@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { OfflineWorkoutStore } from '../../core/services/offline-workout.store';
 import {
   DashboardDto,
@@ -37,18 +38,18 @@ import {
                       : d.user.visibilityMode === 'TrainersOnly'
                         ? 'chip-ice'
                         : 'chip-volt'">
-                    {{ d.activeStrategy === 'CompetitiveGamification' ? 'Arena Competitivă' : 'Self-Gamification' }}
+                    {{ d.activeStrategy === 'CompetitiveGamification' ? i18n.t('strategy.competitive') : i18n.t('strategy.self') }}
                   </span>
-                  <span class="chip chip-iron">{{ visibilityLabel(d.user.visibilityMode) }}</span>
+                  <span class="chip chip-iron">{{ i18n.visibilityLabel(d.user.visibilityMode) }}</span>
                 </div>
 
                 <h1 class="display text-3xl text-white mt-2.5 truncate">
                   {{ d.user.fullName }}
                 </h1>
                 <div class="flex items-center gap-2 mt-1 text-xs text-iron-400">
-                  <span>Nivel mediu <strong class="text-volt">L{{ d.averageLevel }}</strong></span>
+                  <span>{{ i18n.t('dash.avgLevel') }} <strong class="text-volt">L{{ d.averageLevel }}</strong></span>
                   <span>·</span>
-                  <span><strong class="text-white">{{ d.user.totalXp | number }}</strong> XP total</span>
+                  <span><strong class="text-white">{{ d.user.totalXp | number }}</strong> {{ i18n.t('dash.totalXp') }}</span>
                 </div>
               </div>
 
@@ -58,7 +59,7 @@ import {
                   <span class="inline-block animate-flicker text-lg leading-none">🔥</span>
                   <span class="num text-2xl text-ember">{{ d.user.currentStreak }}</span>
                 </div>
-                <div class="eyebrow text-[9px] text-ember-300 mt-0.5">Streak</div>
+                <div class="eyebrow text-[9px] text-ember-300 mt-0.5">{{ i18n.t('dash.streak') }}</div>
               </div>
             </div>
 
@@ -68,53 +69,51 @@ import {
                 <div class="num text-2xl" [class]="d.symmetryScore >= 85 ? 'text-volt' : 'text-gold'">
                   {{ d.symmetryScore }}%
                 </div>
-                <div class="eyebrow text-[9px] mt-1">Simetrie</div>
+                <div class="eyebrow text-[9px] mt-1">{{ i18n.t('dash.symmetry') }}</div>
               </div>
 
               <div class="card-inset p-2.5 text-center">
                 <div class="num text-2xl text-ice">{{ d.averageTimerCompliance }}%</div>
-                <div class="eyebrow text-[9px] mt-1">Cronometru</div>
+                <div class="eyebrow text-[9px] mt-1">{{ i18n.t('dash.timer') }}</div>
               </div>
 
               <div class="card-inset p-2.5 text-center">
                 @if (d.currentWeeklyRank) {
                   <div class="num text-2xl text-gold">#{{ d.currentWeeklyRank }}</div>
                   <div class="eyebrow text-[9px] mt-1">
-                    {{ d.pointsToNextRank ? '-' + d.pointsToNextRank + ' XP' : 'Lider #1' }}
+                    {{ d.pointsToNextRank ? '-' + d.pointsToNextRank + ' XP' : i18n.t('dash.leader1') }}
                   </div>
                 } @else {
                   <div class="num text-2xl text-white">{{ d.sessionsLast30Days }}</div>
-                  <div class="eyebrow text-[9px] mt-1">Sesiuni / 30z</div>
+                  <div class="eyebrow text-[9px] mt-1">{{ i18n.t('dash.sessions30d') }}</div>
                 }
               </div>
             </div>
           </div>
         </section>
 
-        <!-- Banner Draft Activ în localStorage (CNF4) -->
         @if (hasActiveDraft()) {
           <section class="p-3.5 rounded-2xl bg-volt/10 border border-volt/50 flex items-center justify-between gap-3">
             <div>
               <div class="font-display font-extrabold uppercase text-sm text-volt tracking-wide">
-                Antrenament activ salvat local
+                {{ i18n.t('dash.activeDraftTitle') }}
               </div>
-              <div class="text-xs text-iron-300">Reia instant sesiunea de unde ai rămas.</div>
+              <div class="text-xs text-iron-300">{{ i18n.t('dash.activeDraftDesc') }}</div>
             </div>
             <a routerLink="/workout" class="btn btn-volt px-4 py-2 text-xs shrink-0">
-              Reia →
+              {{ i18n.t('dash.resume') }}
             </a>
           </section>
         }
 
-        <!-- Banner Coadă Sincronizare Offline -->
         @if (offlineStore.pendingCount() > 0) {
           <section class="p-3.5 rounded-2xl bg-ember/15 border border-ember/50 flex items-center justify-between gap-3">
             <div>
               <div class="font-display font-extrabold uppercase text-sm text-ember-300 tracking-wide">
-                {{ offlineStore.pendingCount() }} sesiune(i) în așteptare offline
+                {{ i18n.t('dash.pendingTitle', { count: offlineStore.pendingCount() }) }}
               </div>
               <div class="text-xs text-iron-300">
-                {{ offlineStore.isOnline() ? 'Conexiunea a revenit. Trimite acum spre server!' : 'Se păstrează în siguranță până la revenirea semnalului.' }}
+                {{ offlineStore.isOnline() ? i18n.t('dash.pendingOnline') : i18n.t('dash.pendingOffline') }}
               </div>
             </div>
             <button
@@ -122,20 +121,20 @@ import {
               (click)="syncPending()"
               [disabled]="!offlineStore.isOnline() || syncing()"
               class="btn btn-ember px-3.5 py-2 text-xs shrink-0">
-              {{ syncing() ? 'Se trimite...' : 'Sincronizează' }}
+              {{ syncing() ? i18n.t('dash.syncing') : i18n.t('dash.syncNow') }}
             </button>
           </section>
         }
 
-        <!-- Șabloane de Antrenament (CF5 - Pornire 1-Tap) -->
+        <!-- Workout Templates -->
         <section>
           <div class="flex items-center justify-between mb-2.5 px-0.5">
-            <h2 class="eyebrow text-iron-300">Șabloane de Antrenament</h2>
+            <h2 class="eyebrow text-iron-300">{{ i18n.t('dash.templates') }}</h2>
             <button
               type="button"
               (click)="openTemplateModal()"
               class="font-display font-bold uppercase text-xs tracking-wider text-volt hover:text-volt-300">
-              + Șablon nou
+              {{ i18n.t('dash.newTemplate') }}
             </button>
           </div>
 
@@ -147,7 +146,7 @@ import {
                     <h3 class="display text-xl text-white truncate">{{ tpl.name }}</h3>
                     <p class="text-xs text-iron-400 mt-1 line-clamp-2">{{ tpl.description }}</p>
                   </div>
-                  <span class="chip chip-iron shrink-0">{{ tpl.exercises.length }} ex.</span>
+                  <span class="chip chip-iron shrink-0">{{ i18n.t('dash.exCount', { count: tpl.exercises.length }) }}</span>
                 </div>
 
                 <div class="flex flex-wrap gap-1.5 mt-3">
@@ -163,47 +162,46 @@ import {
                   type="button"
                   (click)="startTemplate(tpl.id)"
                   class="btn btn-volt btn-shine w-full py-3 mt-3.5 text-sm tracking-wider">
-                  ▶ ÎNCEPE ANTRENAMENTUL
+                  {{ i18n.t('dash.startWorkout') }}
                 </button>
               </div>
             }
           </div>
         </section>
 
-        <!-- Misiuni Personale (Self-Gamification) -->
+        <!-- Personal Quests -->
         <section>
           <div class="flex items-center justify-between mb-2.5 px-0.5">
-            <h2 class="eyebrow text-iron-300">Misiuni Personale (Quests)</h2>
+            <h2 class="eyebrow text-iron-300">{{ i18n.t('dash.quests') }}</h2>
             <button
               type="button"
               (click)="openQuestModal()"
               class="font-display font-bold uppercase text-xs tracking-wider text-ice hover:text-white">
-              + Misiune nouă
+              {{ i18n.t('dash.newQuest') }}
             </button>
           </div>
 
           <div class="space-y-2.5">
             @for (q of d.quests; track q.id) {
-              <div class="card p-3.5 transition"
-                [class]="q.isCompleted ? '!border-volt/50' : ''">
+              <div class="card p-3.5 transition" [class]="q.isCompleted ? '!border-volt/50' : ''">
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
                       <span class="text-sm font-bold text-white">{{ q.title }}</span>
                       @if (q.muscleGroupName) {
-                        <span class="chip chip-ice">{{ q.muscleGroupName }}</span>
+                        <span class="chip chip-ice">{{ i18n.muscleName(q.muscleGroupName) }}</span>
                       }
                     </div>
                     <p class="text-xs text-iron-400 mt-0.5">{{ q.description }}</p>
                   </div>
                   <span class="chip shrink-0" [class]="q.isCompleted ? 'chip-volt' : 'chip-gold'">
-                    {{ q.isCompleted ? '✓ Complet' : '+' + q.xpReward + ' XP' }}
+                    {{ q.isCompleted ? i18n.t('dash.completed') : '+' + q.xpReward + ' XP' }}
                   </span>
                 </div>
 
                 <div class="mt-3">
                   <div class="flex justify-between text-[11px] text-iron-400 mb-1.5">
-                    <span>Progres: <strong class="text-iron-200">{{ q.currentProgress }}</strong> / {{ q.targetValue }}</span>
+                    <span>{{ i18n.t('dash.progress') }}: <strong class="text-iron-200">{{ q.currentProgress }}</strong> / {{ q.targetValue }}</span>
                     <span class="num text-sm text-volt">{{ q.progressPercent }}%</span>
                   </div>
                   <div class="bar">
@@ -215,23 +213,23 @@ import {
           </div>
         </section>
 
-        <!-- Istoric Recent -->
+        <!-- Recent History -->
         @if (d.recentSessions.length > 0) {
           <section>
-            <h2 class="eyebrow text-iron-300 mb-2.5 px-0.5">Istoric Recent</h2>
+            <h2 class="eyebrow text-iron-300 mb-2.5 px-0.5">{{ i18n.t('dash.recentHistory') }}</h2>
             <div class="space-y-2">
               @for (s of d.recentSessions; track s.id) {
                 <div class="card p-3 flex items-center justify-between gap-3">
                   <div class="min-w-0">
                     <div class="text-sm font-bold text-white truncate">{{ s.name }}</div>
                     <div class="text-[11px] text-iron-400 mt-0.5">
-                      {{ s.completedAtUtc | date: 'dd MMM, HH:mm' }} · ⏱ {{ s.timerCompliance }}% · {{ s.setsCount }} serii
+                      {{ s.completedAtUtc | date: 'dd MMM, HH:mm' }} · ⏱ {{ s.timerCompliance }}% · {{ s.setsCount }} {{ i18n.t('dash.sets') }}
                     </div>
                   </div>
                   <div class="text-right shrink-0">
                     <div class="num text-lg text-volt">+{{ s.xpEarned }} XP</div>
                     @if (s.prCount > 0) {
-                      <div class="text-[10px] font-bold text-ember-300">⚡ {{ s.prCount }} PR Overload</div>
+                      <div class="text-[10px] font-bold text-ember-300">⚡ {{ s.prCount }} {{ i18n.t('dash.prOverload') }}</div>
                     }
                   </div>
                 </div>
@@ -242,48 +240,48 @@ import {
       }
     </div>
 
-    <!-- Modal Creare Misiune Personală (S1 / S2) -->
+    <!-- Modal New Personal Quest -->
     @if (showQuestModal()) {
       <div class="backdrop">
         <div class="sheet space-y-4">
           <div class="flex items-center justify-between">
             <div>
-              <span class="eyebrow text-volt">Self-Gamification</span>
-              <h3 class="display text-2xl text-white mt-0.5">Misiune Personală Nouă</h3>
+              <span class="eyebrow text-volt">{{ i18n.t('dash.questModalTag') }}</span>
+              <h3 class="display text-2xl text-white mt-0.5">{{ i18n.t('dash.questModalTitle') }}</h3>
             </div>
             <button type="button" (click)="showQuestModal.set(false)" class="btn btn-ghost w-8 h-8 text-base">&times;</button>
           </div>
 
           <div class="space-y-3">
             <div>
-              <label class="field-label">Titlu misiune</label>
-              <input [(ngModel)]="questTitle" placeholder="ex. Crește volumul la Picioare cu 10%" class="field" />
+              <label class="field-label">{{ i18n.t('dash.questTitle') }}</label>
+              <input [(ngModel)]="questTitle" [placeholder]="i18n.t('dash.questTitlePh')" class="field" />
             </div>
             <div>
-              <label class="field-label">Descriere</label>
-              <input [(ngModel)]="questDesc" placeholder="Obiectiv stabilit după evaluarea pe Radar" class="field" />
+              <label class="field-label">{{ i18n.t('dash.desc') }}</label>
+              <input [(ngModel)]="questDesc" [placeholder]="i18n.t('dash.questDescPh')" class="field" />
             </div>
             <div class="grid grid-cols-2 gap-2.5">
               <div>
-                <label class="field-label">Tip obiectiv</label>
+                <label class="field-label">{{ i18n.t('dash.questType') }}</label>
                 <select [(ngModel)]="questType" class="field">
-                  <option value="Volume">Volum (kg)</option>
-                  <option value="Timer">Cronometru (%)</option>
-                  <option value="Streak">Streak (sesiuni)</option>
+                  <option value="Volume">{{ i18n.t('dash.typeVolume') }}</option>
+                  <option value="Timer">{{ i18n.t('dash.typeTimer') }}</option>
+                  <option value="Streak">{{ i18n.t('dash.typeStreak') }}</option>
                 </select>
               </div>
               <div>
-                <label class="field-label">Țintă</label>
+                <label class="field-label">{{ i18n.t('dash.target') }}</label>
                 <input type="number" [(ngModel)]="questTarget" class="field" />
               </div>
             </div>
             @if (questType === 'Volume') {
               <div>
-                <label class="field-label">Grupă musculară țintă</label>
+                <label class="field-label">{{ i18n.t('dash.targetMuscle') }}</label>
                 <select [(ngModel)]="questMuscleGroupId" class="field">
-                  <option [ngValue]="null">Toate grupele</option>
+                  <option [ngValue]="null">{{ i18n.t('dash.allMuscles') }}</option>
                   @for (mg of muscleGroups(); track mg.id) {
-                    <option [ngValue]="mg.id">{{ mg.name }}</option>
+                    <option [ngValue]="mg.id">{{ i18n.muscleName(mg.name) }}</option>
                   }
                 </select>
               </div>
@@ -291,36 +289,36 @@ import {
           </div>
 
           <button type="button" (click)="saveQuest()" class="btn btn-volt w-full py-3 text-sm">
-            ✓ Salvează misiunea
+            {{ i18n.t('dash.saveQuest') }}
           </button>
         </div>
       </div>
     }
 
-    <!-- Modal Creare Șablon Nou (CF5 / S2) -->
+    <!-- Modal New Template -->
     @if (showTemplateModal()) {
       <div class="backdrop">
         <div class="sheet space-y-4">
           <div class="flex items-center justify-between">
             <div>
-              <span class="eyebrow text-volt">Rutină Recurentă</span>
-              <h3 class="display text-2xl text-white mt-0.5">Creează Șablon Nou</h3>
+              <span class="eyebrow text-volt">{{ i18n.t('dash.tplModalTag') }}</span>
+              <h3 class="display text-2xl text-white mt-0.5">{{ i18n.t('dash.tplModalTitle') }}</h3>
             </div>
             <button type="button" (click)="showTemplateModal.set(false)" class="btn btn-ghost w-8 h-8 text-base">&times;</button>
           </div>
 
           <div class="space-y-3">
             <div>
-              <label class="field-label">Nume șablon</label>
-              <input [(ngModel)]="tplName" placeholder="ex. Leg Day Intensiv" class="field" />
+              <label class="field-label">{{ i18n.t('dash.tplName') }}</label>
+              <input [(ngModel)]="tplName" [placeholder]="i18n.t('dash.tplNamePh')" class="field" />
             </div>
             <div>
-              <label class="field-label">Descriere</label>
-              <input [(ngModel)]="tplDesc" placeholder="Focus pe grupa neglijată pe Radar" class="field" />
+              <label class="field-label">{{ i18n.t('dash.desc') }}</label>
+              <input [(ngModel)]="tplDesc" [placeholder]="i18n.t('dash.tplDescPh')" class="field" />
             </div>
 
             <div>
-              <label class="field-label">Exerciții ({{ selectedExIds().size }} selectate)</label>
+              <label class="field-label">{{ i18n.t('dash.selectExercises', { count: selectedExIds().size }) }}</label>
               <div class="max-h-52 overflow-y-auto space-y-1.5 pr-1">
                 @for (ex of catalogExercises(); track ex.id) {
                   <button
@@ -343,7 +341,7 @@ import {
             (click)="saveTemplate()"
             [disabled]="!tplName.trim() || selectedExIds().size === 0"
             class="btn btn-volt w-full py-3 text-sm">
-            ✓ Salvează șablonul
+            {{ i18n.t('dash.saveTemplate') }}
           </button>
         </div>
       </div>
@@ -355,13 +353,13 @@ export class DashboardComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   readonly offlineStore = inject(OfflineWorkoutStore);
+  readonly i18n = inject(I18nService);
 
   readonly loading = signal(true);
   readonly data = signal<DashboardDto | null>(null);
   readonly hasActiveDraft = signal(false);
   readonly syncing = signal(false);
 
-  // Quest modal
   readonly showQuestModal = signal(false);
   readonly muscleGroups = signal<MuscleGroupDto[]>([]);
   questTitle = '';
@@ -370,7 +368,6 @@ export class DashboardComponent implements OnInit {
   questMuscleGroupId: number | null = 3;
   questTarget = 2500;
 
-  // Template modal
   readonly showTemplateModal = signal(false);
   readonly catalogExercises = signal<ExerciseDto[]>([]);
   readonly selectedExIds = signal<Set<string>>(new Set());
@@ -432,7 +429,7 @@ export class DashboardComponent implements OnInit {
     this.api
       .createPersonalQuest({
         title: this.questTitle.trim(),
-        description: this.questDesc.trim() || 'Misiune personalizată GymRPG',
+        description: this.questDesc.trim() || 'GymRPG Quest',
         type: this.questType,
         muscleGroupId: this.questType === 'Volume' ? this.questMuscleGroupId : null,
         targetValue: Number(this.questTarget) || 1000,
@@ -473,23 +470,12 @@ export class DashboardComponent implements OnInit {
     this.api
       .createTemplate({
         name: this.tplName.trim(),
-        description: this.tplDesc.trim() || 'Șablon personalizat',
+        description: this.tplDesc.trim() || 'Custom template',
         exercises,
       })
       .subscribe(() => {
         this.showTemplateModal.set(false);
         this.loadDashboard();
       });
-  }
-
-  visibilityLabel(mode: string): string {
-    switch (mode) {
-      case 'Public':
-        return 'Profil Public';
-      case 'TrainersOnly':
-        return 'Antrenori Selectați';
-      default:
-        return 'Profil Privat';
-    }
   }
 }

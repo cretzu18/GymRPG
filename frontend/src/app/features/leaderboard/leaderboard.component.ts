@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { LeaderboardEntryDto, LeaderboardResponseDto } from '../../core/models/gymrpg.models';
 import { BadgeIconComponent } from '../../shared/components/badge-icon.component';
 
@@ -12,17 +13,14 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
   imports: [CommonModule, RouterLink, BadgeIconComponent],
   template: `
     <div class="space-y-5 pb-6 animate-[rise_0.4s_ease_both]">
-      <!-- Header Arena Competitivă -->
       <section class="card overflow-hidden">
         <div class="h-1 w-full bg-gradient-to-r from-gold via-ember to-volt"></div>
         <div class="p-4 grid-texture">
           <div class="flex items-start justify-between gap-3">
             <div>
-              <span class="chip chip-gold">🏆 Arena Competitivă</span>
-              <h1 class="display text-3xl text-white mt-2">Clasament Public</h1>
-              <p class="text-xs text-iron-400 mt-0.5">
-                Evoluția săptămânală de XP și indicele de simetrie musculară.
-              </p>
+              <span class="chip chip-gold">{{ i18n.t('lb.tag') }}</span>
+              <h1 class="display text-3xl text-white mt-2">{{ i18n.t('lb.title') }}</h1>
+              <p class="text-xs text-iron-400 mt-0.5">{{ i18n.t('lb.subtitle') }}</p>
             </div>
             <div class="w-11 h-11 hex bg-gold/15 border border-gold/40 flex items-center justify-center text-xl shrink-0">
               🏆
@@ -31,10 +29,10 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
 
           <div class="segment grid-cols-2 mt-4">
             <button type="button" (click)="switchSort('xp')" [class.on]="sortBy() === 'xp'">
-              ⚡ XP Săptămânal
+              {{ i18n.t('lb.tabXp') }}
             </button>
             <button type="button" (click)="switchSort('symmetry')" [class.on]="sortBy() === 'symmetry'">
-              ⚖️ Simetrie Radar
+              {{ i18n.t('lb.tabSym') }}
             </button>
           </div>
         </div>
@@ -46,16 +44,13 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
           <div class="h-56 skeleton"></div>
         </div>
       } @else if (data(); as lb) {
-        <!-- Status Card Utilizator Curent -->
         @if (!lb.currentUserIsPublic && auth.userRole() === 'Athlete') {
           <section class="card p-4 !border-volt/40 space-y-3">
             <div class="flex items-start gap-3">
               <div class="text-xl">🔒</div>
               <div>
-                <div class="display text-lg text-white">Profil în modul Self-Gamification</div>
-                <p class="text-xs text-iron-400 mt-0.5">
-                  Momentan ești exclus din clasamentele publice. Comută oricând pe profil Public pentru a intra în Arena Competitivă.
-                </p>
+                <div class="display text-lg text-white">{{ i18n.t('lb.privateTitle') }}</div>
+                <p class="text-xs text-iron-400 mt-0.5">{{ i18n.t('lb.privateDesc') }}</p>
               </div>
             </div>
             <button
@@ -63,7 +58,7 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
               (click)="switchToPublic()"
               [disabled]="switchingVisibility()"
               class="btn btn-gold btn-shine w-full py-3 text-xs">
-              {{ switchingVisibility() ? 'Se activează modul Public...' : '🏆 Comută pe Profil Public și intră în Arena' }}
+              {{ switchingVisibility() ? i18n.t('lb.switching') : i18n.t('lb.switchBtn') }}
             </button>
           </section>
         } @else if (lb.currentUserRank) {
@@ -75,36 +70,33 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
             <div class="flex items-center justify-between gap-3">
               <div>
                 <div class="flex items-center gap-2">
-                  <span class="eyebrow">Poziția ta actuală</span>
+                  <span class="eyebrow">{{ i18n.t('lb.yourRank') }}</span>
                   @if ((lb.currentUserRankDelta ?? 0) > 0) {
                     <span class="chip chip-volt">
-                      ▲ +{{ lb.currentUserRankDelta }} {{ lb.currentUserRankDelta === 1 ? 'loc' : 'locuri' }}
+                      ▲ +{{ lb.currentUserRankDelta }} {{ lb.currentUserRankDelta === 1 ? i18n.t('sum.spot') : i18n.t('sum.spots') }}
                     </span>
                   }
                 </div>
                 <div class="flex items-baseline gap-2.5 mt-1">
                   <span class="num text-4xl text-white">#{{ lb.currentUserRank }}</span>
                   @if (lb.currentUserRank <= 3) {
-                    <span class="chip chip-gold">Pe podium!</span>
+                    <span class="chip chip-gold">{{ i18n.t('lb.onPodium') }}</span>
                   } @else if (lb.pointsToNextRank && lb.nextRivalName) {
                     <span class="text-xs text-iron-300">
-                      Încă <strong class="text-volt">{{ lb.pointsToNextRank }} XP</strong> până la
-                      <strong class="text-white">#{{ lb.currentUserRank - 1 }}</strong> ({{ lb.nextRivalName.split(' ')[0] }})
+                      {{ i18n.t('lb.xpToNext', { xp: lb.pointsToNextRank, rank: lb.currentUserRank - 1, rival: lb.nextRivalName.split(' ')[0] }) }}
                     </span>
                   }
                 </div>
               </div>
               <a routerLink="/workout" class="btn btn-gold px-3.5 py-2.5 text-xs shrink-0">
-                ▶ Sală
+                {{ i18n.t('lb.trainNow') }}
               </a>
             </div>
           </section>
         }
 
-        <!-- Podium Top 3 -->
         @if (podium().length >= 3) {
           <section class="grid grid-cols-3 gap-2 items-end pt-2">
-            <!-- #2 Stânga -->
             @if (podium()[1]; as second) {
               <div
                 class="card p-3 text-center flex flex-col items-center"
@@ -120,14 +112,13 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
                 <div class="num text-lg text-ice mt-0.5">
                   {{ sortBy() === 'xp' ? (second.weeklyXp | number) : second.symmetryScore + '%' }}
                 </div>
-                <div class="eyebrow text-[8px]">{{ sortBy() === 'xp' ? 'XP / 7z' : 'Sym' }}</div>
+                <div class="eyebrow text-[8px]">{{ sortBy() === 'xp' ? i18n.t('sum.weeklyXp') : 'Sym' }}</div>
                 @if (second.rankDelta > 0) {
                   <span class="chip chip-volt mt-1.5 text-[9px]">▲ +{{ second.rankDelta }}</span>
                 }
               </div>
             }
 
-            <!-- #1 Centru (Cel mai înalt) -->
             @if (podium()[0]; as first) {
               <div
                 class="card p-3.5 pb-5 text-center flex flex-col items-center !border-gold/70 shadow-[0_0_28px_rgba(255,200,61,0.18)]"
@@ -143,7 +134,7 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
                 <div class="num text-2xl text-gold mt-0.5">
                   {{ sortBy() === 'xp' ? (first.weeklyXp | number) : first.symmetryScore + '%' }}
                 </div>
-                <div class="eyebrow text-[8px]">{{ sortBy() === 'xp' ? 'XP / 7z' : 'Sym' }}</div>
+                <div class="eyebrow text-[8px]">{{ sortBy() === 'xp' ? i18n.t('sum.weeklyXp') : 'Sym' }}</div>
                 @if (first.equippedBadge) {
                   <div class="mt-2">
                     <app-badge-icon [badge]="first.equippedBadge" size="sm"></app-badge-icon>
@@ -152,7 +143,6 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
               </div>
             }
 
-            <!-- #3 Dreapta -->
             @if (podium()[2]; as third) {
               <div
                 class="card p-3 text-center flex flex-col items-center"
@@ -168,7 +158,7 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
                 <div class="num text-lg text-ember-300 mt-0.5">
                   {{ sortBy() === 'xp' ? (third.weeklyXp | number) : third.symmetryScore + '%' }}
                 </div>
-                <div class="eyebrow text-[8px]">{{ sortBy() === 'xp' ? 'XP / 7z' : 'Sym' }}</div>
+                <div class="eyebrow text-[8px]">{{ sortBy() === 'xp' ? i18n.t('sum.weeklyXp') : 'Sym' }}</div>
                 @if (third.rankDelta > 0) {
                   <span class="chip chip-volt mt-1.5 text-[9px]">▲ +{{ third.rankDelta }}</span>
                 }
@@ -177,20 +167,16 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
           </section>
         }
 
-        <!-- Clasament Complet -->
         <section class="space-y-2">
           <div class="flex items-center justify-between px-1">
-            <span class="eyebrow text-iron-300">Sportivi Publici ({{ lb.entries.length }})</span>
-            <span class="eyebrow">{{ sortBy() === 'xp' ? 'Ultimele 7 zile' : 'Indice Sym(U)' }}</span>
+            <span class="eyebrow text-iron-300">{{ i18n.t('lb.publicAthletes', { count: lb.entries.length }) }}</span>
+            <span class="eyebrow">{{ sortBy() === 'xp' ? i18n.t('lb.last7d') : i18n.t('lb.symMetric') }}</span>
           </div>
 
           @for (entry of lb.entries; track entry.userId) {
             <div
               class="card p-3 flex items-center gap-3 transition"
-              [class]="entry.isCurrentUser
-                ? '!border-volt/80 shadow-[0_0_18px_rgba(200,255,61,0.16)]'
-                : ''">
-              <!-- Rank + Delta -->
+              [class]="entry.isCurrentUser ? '!border-volt/80 shadow-[0_0_18px_rgba(200,255,61,0.16)]' : ''">
               <div class="w-10 text-center shrink-0">
                 <div class="num text-xl"
                   [class]="entry.rank === 1 ? 'text-gold' : entry.rank === 2 ? 'text-iron-200' : entry.rank === 3 ? 'text-ember' : 'text-iron-400'">
@@ -203,7 +189,6 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
                 }
               </div>
 
-              <!-- Avatar Hexagonal -->
               <div class="relative w-10 h-10 shrink-0 flex items-center justify-center">
                 <div class="absolute inset-0 hex" [class]="avatarOuterClass(entry.avatarTier)"></div>
                 <div class="absolute inset-[2px] hex bg-iron-950 flex items-center justify-center">
@@ -211,12 +196,11 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
                 </div>
               </div>
 
-              <!-- Detalii Sportiv -->
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5">
                   <span class="text-sm font-bold text-white truncate">{{ entry.fullName }}</span>
                   @if (entry.isCurrentUser) {
-                    <span class="chip chip-volt !py-0 text-[9px]">TU</span>
+                    <span class="chip chip-volt !py-0 text-[9px]">{{ i18n.t('lb.you') }}</span>
                   }
                 </div>
                 <div class="flex items-center gap-2 text-[11px] text-iron-400 mt-0.5">
@@ -234,11 +218,10 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
                 </div>
               }
 
-              <!-- Scor -->
               <div class="text-right shrink-0 min-w-[64px]">
                 @if (sortBy() === 'xp') {
                   <div class="num text-xl text-gold">{{ entry.weeklyXp | number }}</div>
-                  <div class="eyebrow text-[8px]">XP / 7z</div>
+                  <div class="eyebrow text-[8px]">{{ i18n.t('sum.weeklyXp') }}</div>
                 } @else {
                   <div class="num text-xl text-volt">{{ entry.symmetryScore }}%</div>
                   <div class="text-[10px] text-iron-400">{{ entry.weeklyXp | number }} XP</div>
@@ -254,6 +237,7 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
 export class LeaderboardComponent implements OnInit {
   private readonly api = inject(ApiService);
   readonly auth = inject(AuthService);
+  readonly i18n = inject(I18nService);
 
   readonly loading = signal(true);
   readonly switchingVisibility = signal(false);

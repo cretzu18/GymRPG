@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { ProfileDetailDto, ProfileVisibility } from '../../core/models/gymrpg.models';
 import { RadarChartComponent } from '../../shared/components/radar-chart.component';
 import { BadgeIconComponent } from '../../shared/components/badge-icon.component';
@@ -18,7 +19,6 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
           <div class="h-72 skeleton"></div>
         </div>
       } @else if (profile(); as p) {
-        <!-- Card Avatar Hexagonal + Ramă Cromatică -->
         <section class="card p-4 grid-texture flex items-center gap-4">
           <div class="relative w-16 h-16 shrink-0 flex items-center justify-center">
             <div class="absolute inset-0 hex" [class]="avatarOuterClass(p.user.avatarTier)"></div>
@@ -43,60 +43,50 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
               @{{ p.user.username }} · <strong class="text-volt">{{ p.user.totalXp | number }} XP</strong>
             </p>
             <div class="flex items-center gap-3 mt-1.5 text-xs">
-              <span class="text-ember-300 font-bold">🔥 Streak {{ p.user.currentStreak }}</span>
-              <span class="text-iron-400">Record: {{ p.user.bestStreak }}</span>
+              <span class="text-ember-300 font-bold">🔥 {{ i18n.t('dash.streak') }} {{ p.user.currentStreak }}</span>
+              <span class="text-iron-400">{{ i18n.t('prof.bestStreak') }}: {{ p.user.bestStreak }}</span>
             </div>
           </div>
         </section>
 
-        <!-- Selector Confidențialitate în 3 Moduri (Secțiunea 3.2) -->
+        <!-- Privacy & Strategy -->
         <section class="card p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <h2 class="eyebrow text-iron-300">Confidențialitate & Strategie</h2>
+            <h2 class="eyebrow text-iron-300">{{ i18n.t('prof.privacyTitle') }}</h2>
             <span class="chip" [class]="p.activeStrategy === 'CompetitiveGamification' ? 'chip-gold' : 'chip-volt'">
-              {{ p.activeStrategy === 'CompetitiveGamification' ? 'Mod Competitiv' : 'Self-Gamification' }}
+              {{ p.activeStrategy === 'CompetitiveGamification' ? i18n.t('strategy.competitive') : i18n.t('strategy.self') }}
             </span>
           </div>
 
           <div class="segment grid-cols-3">
-            <button
-              type="button"
-              (click)="setVisibility('Private')"
-              [class.on]="p.user.visibilityMode === 'Private'">
-              🔒 Privat
+            <button type="button" (click)="setVisibility('Private')" [class.on]="p.user.visibilityMode === 'Private'">
+              {{ i18n.t('prof.privShort') }}
             </button>
-            <button
-              type="button"
-              (click)="setVisibility('TrainersOnly')"
-              [class.on]="p.user.visibilityMode === 'TrainersOnly'">
-              🎯 Antrenori
+            <button type="button" (click)="setVisibility('TrainersOnly')" [class.on]="p.user.visibilityMode === 'TrainersOnly'">
+              {{ i18n.t('prof.trainersShort') }}
             </button>
-            <button
-              type="button"
-              (click)="setVisibility('Public')"
-              [class.on]="p.user.visibilityMode === 'Public'">
-              🏆 Public
+            <button type="button" (click)="setVisibility('Public')" [class.on]="p.user.visibilityMode === 'Public'">
+              {{ i18n.t('prof.pubShort') }}
             </button>
           </div>
 
           <p class="text-xs text-iron-400 leading-relaxed">
             @switch (p.user.visibilityMode) {
               @case ('Private') {
-                Profilul și Diagrama Radar sunt vizibile exclusiv pentru tine. Ești exclus din clasamentele publice.
+                {{ i18n.t('prof.descPrivate') }}
               }
               @case ('TrainersOnly') {
-                Profilul rămâne ascuns față de comunitate, dar antrenorii selectați mai jos pot analiza Diagrama Radar și cronometrul.
+                {{ i18n.t('prof.descTrainers') }}
               }
               @case ('Public') {
-                Profilul participă în Clasamentul Săptămânal de XP și Simetrie Musculară din Arena Competitivă.
+                {{ i18n.t('prof.descPublic') }}
               }
             }
           </p>
 
-          <!-- Whitelist Antrenori Selectați (Scenariul 2) -->
           @if (p.availableTrainers.length > 0 && p.user.visibilityMode !== 'Public') {
             <div class="pt-3 border-t border-iron-800 space-y-2">
-              <div class="eyebrow text-ice">Acces explicit antrenori (Whitelist)</div>
+              <div class="eyebrow text-ice">{{ i18n.t('prof.whitelistTitle') }}</div>
               @for (tr of p.availableTrainers; track tr.id) {
                 <div class="card-inset p-3 flex items-center justify-between gap-2">
                   <div class="min-w-0">
@@ -104,18 +94,12 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
                     <div class="text-[11px] text-iron-400 truncate">{{ tr.email }}</div>
                   </div>
                   @if (tr.isAuthorized) {
-                    <button
-                      type="button"
-                      (click)="revokeTrainer(tr.id)"
-                      class="btn btn-danger px-3 py-1.5 text-xs shrink-0">
-                      Revocă
+                    <button type="button" (click)="revokeTrainer(tr.id)" class="btn btn-danger px-3 py-1.5 text-xs shrink-0">
+                      {{ i18n.t('prof.revoke') }}
                     </button>
                   } @else {
-                    <button
-                      type="button"
-                      (click)="grantTrainer(tr.id)"
-                      class="btn btn-volt px-3 py-1.5 text-xs shrink-0">
-                      Acordă acces
+                    <button type="button" (click)="grantTrainer(tr.id)" class="btn btn-volt px-3 py-1.5 text-xs shrink-0">
+                      {{ i18n.t('prof.grant') }}
                     </button>
                   }
                 </div>
@@ -124,27 +108,27 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
           }
         </section>
 
-        <!-- Diagrama Radar 6 Axe (CF7: Nivel Curent vs. Acum 30 de Zile) -->
+        <!-- Radar Chart -->
         <section class="card p-4 space-y-3.5">
           <div class="flex items-start justify-between gap-2">
             <div>
-              <h2 class="eyebrow text-iron-300">Diagrama Radar (6 Grupe)</h2>
-              <p class="text-xs text-iron-400 mt-0.5">Auto-competiție: Nivel curent vs. acum 30 de zile</p>
+              <h2 class="eyebrow text-iron-300">{{ i18n.t('prof.radarTitle') }}</h2>
+              <p class="text-xs text-iron-400 mt-0.5">{{ i18n.t('prof.radarSubtitle') }}</p>
             </div>
             <div class="text-right shrink-0">
               <div class="num text-3xl"
                 [class]="p.symmetryScore >= 90 ? 'text-gold' : p.symmetryScore >= 80 ? 'text-volt' : 'text-ember'">
                 {{ p.symmetryScore }}%
               </div>
-              <div class="eyebrow text-[9px]">Simetrie Sym(U)</div>
+              <div class="eyebrow text-[9px]">{{ i18n.t('prof.symIndex') }}</div>
             </div>
           </div>
 
           <app-radar-chart [axes]="p.radarAxes" [symmetryScore]="p.symmetryScore"></app-radar-chart>
 
           <div class="card-inset p-3 flex items-center justify-between text-xs">
-            <span class="text-iron-400">Grupă prioritară de recuperat:</span>
-            <span class="chip chip-ember">{{ p.weakestMuscleGroup }}</span>
+            <span class="text-iron-400">{{ i18n.t('prof.priorityMuscle') }}</span>
+            <span class="chip chip-ember">{{ i18n.muscleName(p.weakestMuscleGroup) }}</span>
           </div>
 
           <div class="grid grid-cols-2 gap-2">
@@ -152,7 +136,7 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
               <div class="card-inset p-2.5 flex items-center justify-between gap-2"
                 [class]="ax.name === p.weakestMuscleGroup ? '!border-ember/50' : ''">
                 <div class="min-w-0">
-                  <div class="text-xs font-bold text-white truncate">{{ ax.name }}</div>
+                  <div class="text-xs font-bold text-white truncate">{{ i18n.muscleName(ax.name) }}</div>
                   <div class="text-[10px] text-iron-400">{{ ax.totalXp | number }} XP</div>
                 </div>
                 <span class="num text-xl" [class]="ax.name === p.weakestMuscleGroup ? 'text-ember' : 'text-volt'">
@@ -163,10 +147,10 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
           </div>
         </section>
 
-        <!-- Vitrina de Insigne Simbolice -->
+        <!-- Symbolic Badges -->
         <section class="card p-4 space-y-3">
           <div class="flex items-center justify-between">
-            <h2 class="eyebrow text-iron-300">Vitrina de Insigne</h2>
+            <h2 class="eyebrow text-iron-300">{{ i18n.t('prof.badgesTitle') }}</h2>
             <span class="chip chip-volt">
               {{ p.unlockedBadges.length }} / {{ p.unlockedBadges.length + p.lockedBadges.length }}
             </span>
@@ -183,13 +167,10 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
                     <div class="text-[11px] text-iron-400">{{ b.description }}</div>
                   </div>
                   @if (b.isEquipped) {
-                    <span class="chip chip-gold shrink-0">Echipată</span>
+                    <span class="chip chip-gold shrink-0">{{ i18n.t('prof.equipped') }}</span>
                   } @else {
-                    <button
-                      type="button"
-                      (click)="equipBadge(b.badgeId)"
-                      class="btn btn-ghost px-2.5 py-1.5 text-[11px] shrink-0">
-                      Echipează
+                    <button type="button" (click)="equipBadge(b.badgeId)" class="btn btn-ghost px-2.5 py-1.5 text-[11px] shrink-0">
+                      {{ i18n.t('prof.equip') }}
                     </button>
                   }
                 </div>
@@ -199,7 +180,7 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
 
           @if (p.lockedBadges.length > 0) {
             <div class="pt-2.5 border-t border-iron-800 space-y-2">
-              <div class="eyebrow">De deblocat</div>
+              <div class="eyebrow">{{ i18n.t('prof.toUnlock') }}</div>
               @for (b of p.lockedBadges; track b.badgeId) {
                 <div class="card-inset p-2.5 flex items-center gap-3 opacity-75">
                   <app-badge-icon [badge]="b" [locked]="true" size="sm"></app-badge-icon>
@@ -219,6 +200,7 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
 export class ProfileComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
+  readonly i18n = inject(I18nService);
 
   readonly loading = signal(true);
   readonly profile = signal<ProfileDetailDto | null>(null);

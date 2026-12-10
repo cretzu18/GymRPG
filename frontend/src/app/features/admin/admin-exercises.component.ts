@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
+import { I18nService } from '../../core/services/i18n.service';
 import {
   AdminExerciseAnalyticsDto,
   ExerciseMuscleMappingDto,
@@ -16,19 +17,16 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
   imports: [CommonModule, FormsModule, MuscleHeatmapComponent],
   template: `
     <div class="space-y-4 pb-6 animate-[rise_0.4s_ease_both]">
-      <!-- Header Admin -->
       <section class="card overflow-hidden">
         <div class="h-1 w-full hazard-ember"></div>
         <div class="p-4 grid-texture flex items-start justify-between gap-2">
           <div>
-            <span class="chip chip-ember">⚙️ Administrator Biomecanic</span>
-            <h1 class="display text-3xl text-white mt-2">Calibrare Catalog</h1>
-            <p class="text-xs text-iron-400 mt-0.5">
-              Detectează dezechilibrele XP și calibrează coeficienții Ci, pauzele și zonele SVG.
-            </p>
+            <span class="chip chip-ember">{{ i18n.t('adm.tag') }}</span>
+            <h1 class="display text-3xl text-white mt-2">{{ i18n.t('adm.title') }}</h1>
+            <p class="text-xs text-iron-400 mt-0.5">{{ i18n.t('adm.subtitle') }}</p>
           </div>
           <button type="button" (click)="openCreateModal()" class="btn btn-volt px-3.5 py-2 text-xs shrink-0">
-            + Exercițiu
+            {{ i18n.t('adm.addEx') }}
           </button>
         </div>
       </section>
@@ -46,13 +44,12 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
           <div class="h-28 skeleton"></div>
         </div>
       } @else {
-        <!-- Alertă Anomalii XP ("DE CE" intervine Adminul - Scenariul 4!) -->
         @if (anomalies().length > 0) {
           <section class="card overflow-hidden !border-blood/60">
             <div class="h-1 w-full hazard-ember"></div>
             <div class="p-4 space-y-2.5 bg-blood/5">
               <div class="flex items-center gap-2">
-                <span class="chip chip-blood">⚠ Anomalii Balansare XP ({{ anomalies().length }})</span>
+                <span class="chip chip-blood">{{ i18n.t('adm.anomaliesTitle', { count: anomalies().length }) }}</span>
               </div>
 
               @for (anom of anomalies(); track anom.id) {
@@ -63,14 +60,11 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
                   </div>
                   <div class="flex items-center justify-between gap-2 pt-1">
                     <div class="text-xs text-iron-400">
-                      XP med: <strong class="text-blood">{{ anom.avgXpPerSession }}</strong> vs. Media grupei:
-                      <strong class="text-white">{{ anom.primaryGroupAvgXp }}</strong>
+                      {{ i18n.t('adm.avgXp') }}: <strong class="text-blood">{{ anom.avgXpPerSession }}</strong> vs.
+                      {{ i18n.t('adm.groupAvg') }}: <strong class="text-white">{{ anom.primaryGroupAvgXp }}</strong>
                     </div>
-                    <button
-                      type="button"
-                      (click)="openEditModal(anom)"
-                      class="btn btn-ember px-3.5 py-2 text-xs shrink-0">
-                      🔧 Calibrează
+                    <button type="button" (click)="openEditModal(anom)" class="btn btn-ember px-3.5 py-2 text-xs shrink-0">
+                      {{ i18n.t('adm.calibrateNow') }}
                     </button>
                   </div>
                 </div>
@@ -79,7 +73,7 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
           </section>
         }
 
-        <!-- Filtre pe Grupă Musculară -->
+        <!-- Muscle Filter -->
         <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
           <button
             type="button"
@@ -88,7 +82,7 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
             [class]="selectedMuscleFilter() === null
               ? 'bg-volt text-iron-950 border-volt'
               : 'bg-iron-900 border-iron-800 text-iron-400 hover:text-white'">
-            Toate ({{ exercises().length }})
+            {{ i18n.t('adm.all', { count: exercises().length }) }}
           </button>
           @for (mg of muscleGroups(); track mg.id) {
             <button
@@ -98,39 +92,35 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
               [class]="selectedMuscleFilter() === mg.id
                 ? 'bg-volt text-iron-950 border-volt'
                 : 'bg-iron-900 border-iron-800 text-iron-400 hover:text-white'">
-              {{ mg.name }}
+              {{ i18n.muscleName(mg.name) }}
             </button>
           }
         </div>
 
-        <!-- Lista Exercițiilor + Metrici Balansare -->
+        <!-- Exercise List -->
         <div class="space-y-2.5">
           @for (ex of filteredExercises(); track ex.id) {
             <div
               class="card p-3.5 space-y-3 transition"
-              [class]="ex.isXpAnomaly
-                ? '!border-blood/60'
-                : !ex.isActive
-                  ? 'opacity-55'
-                  : ''">
+              [class]="ex.isXpAnomaly ? '!border-blood/60' : !ex.isActive ? 'opacity-55' : ''">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                   <div class="flex items-center gap-1.5 flex-wrap">
                     <h3 class="text-sm font-bold text-white">{{ ex.name }}</h3>
                     @if (ex.isXpAnomaly) {
-                      <span class="chip chip-blood">⚠ Anomalie XP</span>
+                      <span class="chip chip-blood">{{ i18n.t('adm.anomalyChip') }}</span>
                     }
                     @if (ex.isTimed) {
-                      <span class="chip chip-ice">Cronometrat</span>
+                      <span class="chip chip-ice">{{ i18n.t('adm.timed') }}</span>
                     }
                     @if (!ex.isActive) {
-                      <span class="chip chip-iron">Inactiv</span>
+                      <span class="chip chip-iron">{{ i18n.t('adm.inactive') }}</span>
                     }
                   </div>
                   <div class="flex flex-wrap gap-1.5 mt-1.5">
                     @for (m of ex.muscleGroups; track m.muscleGroupId) {
                       <span class="chip" [class]="m.isPrimary ? 'chip-blood' : 'chip-ember'">
-                        {{ m.name }} {{ m.isPrimary ? '100%' : '40%' }}
+                        {{ i18n.muscleName(m.name) }} {{ m.isPrimary ? '100%' : '40%' }}
                       </span>
                     }
                   </div>
@@ -138,7 +128,7 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
 
                 <div class="flex gap-1.5 shrink-0">
                   <button type="button" (click)="openEditModal(ex)" class="btn btn-ghost !text-volt px-3 py-1.5 text-[11px]">
-                    Calibrează
+                    {{ i18n.t('adm.calibrate') }}
                   </button>
                   <button type="button" (click)="deleteExercise(ex)" class="btn btn-danger px-2.5 py-1.5 text-[11px]">
                     ✕
@@ -149,21 +139,21 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
               <div class="grid grid-cols-4 gap-1.5 text-center">
                 <div class="card-inset p-2">
                   <div class="num text-lg text-volt">{{ ex.effortCoeff | number: '1.2-2' }}</div>
-                  <div class="eyebrow text-[8px]">Coef. Ci</div>
+                  <div class="eyebrow text-[8px]">{{ i18n.t('adm.coeff') }}</div>
                 </div>
                 <div class="card-inset p-2">
                   <div class="num text-lg text-ice">{{ ex.defaultRestSec }}s</div>
-                  <div class="eyebrow text-[8px]">Pauză</div>
+                  <div class="eyebrow text-[8px]">{{ i18n.t('adm.rest') }}</div>
                 </div>
                 <div class="card-inset p-2">
                   <div class="num text-lg text-white">{{ ex.sessionsCount }}</div>
-                  <div class="eyebrow text-[8px]">Sesiuni</div>
+                  <div class="eyebrow text-[8px]">{{ i18n.t('adm.sessions') }}</div>
                 </div>
                 <div class="card-inset p-2">
                   <div class="num text-lg" [class]="ex.isXpAnomaly ? 'text-blood' : 'text-gold'">
                     {{ ex.avgXpPerSession }}
                   </div>
-                  <div class="eyebrow text-[8px]">XP Med.</div>
+                  <div class="eyebrow text-[8px]">{{ i18n.t('adm.avgXp') }}</div>
                 </div>
               </div>
             </div>
@@ -172,15 +162,15 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
       }
     </div>
 
-    <!-- Modal Calibrare & Previzualizare Live (SVG + Simulator XP — Scenariul 4) -->
+    <!-- Calibration Modal -->
     @if (showModal()) {
       <div class="backdrop">
         <div class="sheet !border-ember/50 space-y-4">
           <div class="flex items-start justify-between gap-2">
             <div>
-              <span class="eyebrow text-ember">Calibrare Biomecanică</span>
+              <span class="eyebrow text-ember">{{ i18n.t('adm.modalTag') }}</span>
               <h3 class="display text-2xl text-white mt-0.5">
-                {{ editingId() ? 'Editează Exercițiu' : 'Exercițiu Nou' }}
+                {{ editingId() ? i18n.t('adm.modalEdit') : i18n.t('adm.modalCreate') }}
               </h3>
             </div>
             <button type="button" (click)="showModal.set(false)" class="btn btn-ghost w-8 h-8 text-base">&times;</button>
@@ -192,34 +182,33 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
             </div>
           }
 
-          <!-- Previzualizare LIVE: Silueta SVG + Simulator XP -->
           <div class="card-inset p-3.5 space-y-3">
-            <div class="eyebrow text-volt text-center">Previzualizare Live Harta SVG</div>
+            <div class="eyebrow text-volt text-center">{{ i18n.t('adm.liveSvg') }}</div>
             <app-muscle-heatmap [muscleGroups]="previewMuscleMappings()" [compact]="true" [showLegend]="true"></app-muscle-heatmap>
 
             <div class="pt-3 border-t border-iron-800 space-y-2.5">
               <div class="flex items-center justify-between text-xs">
-                <span class="font-display font-bold uppercase tracking-wider text-iron-300">⚡ Simulator XP (Set etalon)</span>
+                <span class="font-display font-bold uppercase tracking-wider text-iron-300">{{ i18n.t('adm.simTitle') }}</span>
                 <span class="text-[11px] text-iron-400">
-                  {{ formIsTimed ? simExecSec + 's' : simWeight + ' kg × ' + simReps }} (+10% timer)
+                  {{ formIsTimed ? simExecSec + 's' : simWeight + ' kg × ' + simReps }} (+10%)
                 </span>
               </div>
 
               <div class="grid grid-cols-2 gap-2">
                 @if (!formIsTimed) {
                   <div>
-                    <label class="field-label text-[10px]">Greutate test (kg)</label>
+                    <label class="field-label text-[10px]">{{ i18n.t('adm.testWeight') }}</label>
                     <input type="number" [(ngModel)]="simWeight" (ngModelChange)="refreshXpPreview()"
                       class="field !py-1.5 text-center num text-lg" />
                   </div>
                   <div>
-                    <label class="field-label text-[10px]">Repetări test</label>
+                    <label class="field-label text-[10px]">{{ i18n.t('adm.testReps') }}</label>
                     <input type="number" [(ngModel)]="simReps" (ngModelChange)="refreshXpPreview()"
                       class="field !py-1.5 text-center num text-lg" />
                   </div>
                 } @else {
                   <div class="col-span-2">
-                    <label class="field-label text-[10px]">Durată test (secunde)</label>
+                    <label class="field-label text-[10px]">{{ i18n.t('adm.testDuration') }}</label>
                     <input type="number" [(ngModel)]="simExecSec" (ngModelChange)="refreshXpPreview()"
                       class="field !py-1.5 text-center num text-lg" />
                   </div>
@@ -230,22 +219,22 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
                 <div class="grid grid-cols-3 gap-1.5 text-center pt-1">
                   <div class="p-2 rounded-xl bg-iron-900 border border-iron-800">
                     <div class="num text-lg text-blood">+{{ pr.primaryMuscleXp }}</div>
-                    <div class="eyebrow text-[8px]">Principal</div>
+                    <div class="eyebrow text-[8px]">{{ i18n.t('adm.primary') }}</div>
                   </div>
                   <div class="p-2 rounded-xl bg-iron-900 border border-iron-800">
                     <div class="num text-lg text-ember">+{{ pr.secondaryMuscleXpEach }}</div>
-                    <div class="eyebrow text-[8px]">/ Secundar</div>
+                    <div class="eyebrow text-[8px]">{{ i18n.t('adm.perSecondary') }}</div>
                   </div>
                   <div class="p-2 rounded-xl bg-volt/10 border border-volt/40">
                     <div class="num text-lg text-volt">+{{ pr.totalXpAllMuscles }}</div>
-                    <div class="eyebrow text-[8px] text-volt">Total Set</div>
+                    <div class="eyebrow text-[8px] text-volt">{{ i18n.t('adm.totalSet') }}</div>
                   </div>
                 </div>
                 @if (initialPreviewResult(); as initPr) {
                   @if (initPr.primaryMuscleXp !== pr.primaryMuscleXp) {
                     <div class="text-xs text-center font-bold"
                       [class]="pr.primaryMuscleXp < initPr.primaryMuscleXp ? 'text-volt' : 'text-gold'">
-                      Impact principal: {{ initPr.primaryMuscleXp }} XP → {{ pr.primaryMuscleXp }} XP
+                      {{ i18n.t('adm.impact') }}: {{ initPr.primaryMuscleXp }} XP → {{ pr.primaryMuscleXp }} XP
                       ({{ xpDiffPercent(initPr.primaryMuscleXp, pr.primaryMuscleXp) }})
                     </div>
                   }
@@ -254,22 +243,20 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
             </div>
           </div>
 
-          <!-- Formular Biomecanic -->
           <div class="space-y-3">
             <div>
-              <label class="field-label">Nume exercițiu</label>
+              <label class="field-label">{{ i18n.t('adm.exName') }}</label>
               <input [(ngModel)]="formName" placeholder="ex. Bulgarian Split Squat" class="field" />
             </div>
 
             <div>
-              <label class="field-label">Descriere biomecanică</label>
-              <input [(ngModel)]="formDesc" placeholder="Descriere scurtă" class="field" />
+              <label class="field-label">{{ i18n.t('adm.exDesc') }}</label>
+              <input [(ngModel)]="formDesc" [placeholder]="i18n.t('adm.exDescPh')" class="field" />
             </div>
 
-            <!-- Slider Coeficient Ci [0.80 - 1.50] -->
             <div class="card-inset p-3 space-y-2">
               <div class="flex items-center justify-between">
-                <label class="field-label !mb-0">Coeficient de efort Ci (0.80 – 1.50)</label>
+                <label class="field-label !mb-0">{{ i18n.t('adm.coeffRange') }}</label>
                 <span class="num text-2xl text-volt">{{ formEffortCoeff | number: '1.2-2' }}</span>
               </div>
               <input
@@ -281,36 +268,36 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
                 (ngModelChange)="refreshXpPreview()"
                 class="w-full range-volt" />
               <div class="flex justify-between text-[10px] text-iron-500">
-                <span>0.80 Izolare</span>
-                <span>1.00 Standard</span>
-                <span>1.50 Compus max</span>
+                <span>{{ i18n.t('adm.isoLight') }}</span>
+                <span>{{ i18n.t('adm.standard') }}</span>
+                <span>{{ i18n.t('adm.compoundMax') }}</span>
               </div>
             </div>
 
             <div class="grid grid-cols-2 gap-2.5">
               <div>
-                <label class="field-label">Pauză (secunde)</label>
+                <label class="field-label">{{ i18n.t('adm.restSec') }}</label>
                 <input type="number" min="15" max="300" step="5" [(ngModel)]="formRestSec" class="field" />
               </div>
               <div class="flex items-end">
                 <label class="flex items-center gap-2 p-2.5 w-full rounded-xl bg-iron-950 border border-iron-700 text-xs text-iron-300 cursor-pointer">
                   <input type="checkbox" [(ngModel)]="formIsTimed" (ngModelChange)="refreshXpPreview()" class="accent-volt" />
-                  <span>Izometric (timp)</span>
+                  <span>{{ i18n.t('adm.isometric') }}</span>
                 </label>
               </div>
             </div>
 
             <div>
-              <label class="field-label">Grupă Principală (100% XP — Roșu)</label>
+              <label class="field-label">{{ i18n.t('adm.primaryMuscle') }}</label>
               <select [(ngModel)]="formPrimaryMgId" (ngModelChange)="onPrimaryChanged()" class="field">
                 @for (mg of muscleGroups(); track mg.id) {
-                  <option [ngValue]="mg.id">{{ mg.name }}</option>
+                  <option [ngValue]="mg.id">{{ i18n.muscleName(mg.name) }}</option>
                 }
               </select>
             </div>
 
             <div>
-              <label class="field-label">Grupe Secundare (40% XP — Portocaliu)</label>
+              <label class="field-label">{{ i18n.t('adm.secondaryMuscles') }}</label>
               <div class="grid grid-cols-3 gap-1.5">
                 @for (mg of muscleGroups(); track mg.id) {
                   <button
@@ -321,7 +308,7 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
                     [class]="formSecondaryMgIds().has(mg.id)
                       ? 'bg-ember/20 border-ember text-ember-300'
                       : 'bg-iron-950 border-iron-800 text-iron-400'">
-                    {{ mg.name }}
+                    {{ i18n.muscleName(mg.name) }}
                   </button>
                 }
               </div>
@@ -329,7 +316,7 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
           </div>
 
           <button type="button" (click)="saveExercise()" [disabled]="saving()" class="btn btn-volt btn-shine w-full py-3.5 text-sm">
-            {{ saving() ? 'Se salvează...' : editingId() ? '✓ Salvează calibrarea' : '+ Adaugă în catalog' }}
+            {{ saving() ? i18n.t('adm.saving') : editingId() ? i18n.t('adm.saveEdit') : i18n.t('adm.saveCreate') }}
           </button>
         </div>
       </div>
@@ -338,6 +325,7 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
 })
 export class AdminExercisesComponent implements OnInit {
   private readonly api = inject(ApiService);
+  readonly i18n = inject(I18nService);
 
   readonly loading = signal(true);
   readonly saving = signal(false);
@@ -346,7 +334,6 @@ export class AdminExercisesComponent implements OnInit {
   readonly selectedMuscleFilter = signal<number | null>(null);
   readonly toastMsg = signal('');
 
-  // Modal state
   readonly showModal = signal(false);
   readonly editingId = signal<string | null>(null);
   readonly formError = signal('');
@@ -362,7 +349,6 @@ export class AdminExercisesComponent implements OnInit {
   formSvgMapKey = 'custom_exercise';
   formPrimaryMgId = 3;
 
-  // Simulator inputs
   simWeight = 100;
   simReps = 10;
   simExecSec = 60;
@@ -535,21 +521,21 @@ export class AdminExercisesComponent implements OnInit {
         this.showModal.set(false);
         this.toastMsg.set(
           id
-            ? `„${saved.name}” calibrat (Ci=${saved.effortCoeff}, pauză=${saved.defaultRestSec}s). Sesiunile istorice rămân intacte.`
-            : `Exercițiul „${saved.name}” a fost adăugat în catalog și este disponibil sportivilor.`
+            ? this.i18n.t('adm.toastUpdated', { name: saved.name, ci: saved.effortCoeff, rest: saved.defaultRestSec })
+            : this.i18n.t('adm.toastCreated', { name: saved.name })
         );
         this.loadExercises();
       },
       error: (err) => {
         this.saving.set(false);
-        this.formError.set(err?.error?.detail ?? 'Eroare la salvarea exercițiului.');
+        this.formError.set(err?.error?.detail ?? 'Error saving exercise.');
       },
     });
   }
 
   deleteExercise(ex: AdminExerciseAnalyticsDto): void {
     this.api.deleteExercise(ex.id).subscribe(() => {
-      this.toastMsg.set(`Exercițiul „${ex.name}” a fost dezactivat/șters.`);
+      this.toastMsg.set(this.i18n.t('adm.toastDeleted', { name: ex.name }));
       this.loadExercises();
     });
   }

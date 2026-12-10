@@ -7,6 +7,8 @@ import {
   OnDestroy,
   SimpleChanges,
   ViewChild,
+  effect,
+  inject,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
@@ -20,6 +22,7 @@ import {
   Tooltip,
 } from 'chart.js';
 import { RadarAxisDto } from '../../core/models/gymrpg.models';
+import { I18nService } from '../../core/services/i18n.service';
 
 Chart.register(RadarController, RadialLinearScale, PointElement, LineElement, Filler, Tooltip, Legend);
 
@@ -34,18 +37,31 @@ Chart.register(RadarController, RadialLinearScale, PointElement, LineElement, Fi
   `,
 })
 export class RadarChartComponent implements AfterViewInit, OnChanges, OnDestroy {
+  private readonly i18n = inject(I18nService);
+
   @ViewChild('radarCanvas', { static: true }) canvasRef!: ElementRef<HTMLCanvasElement>;
   @Input() axes: RadarAxisDto[] = [];
   @Input() symmetryScore = 0;
 
   private chart?: Chart<'radar'>;
+  private viewReady = false;
+
+  constructor() {
+    effect(() => {
+      this.i18n.lang();
+      if (this.viewReady) {
+        this.renderChart();
+      }
+    });
+  }
 
   ngAfterViewInit(): void {
+    this.viewReady = true;
     this.renderChart();
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (this.chart && (changes['axes'] || changes['symmetryScore'])) {
+    if (this.viewReady && (changes['axes'] || changes['symmetryScore'])) {
       this.renderChart();
     }
   }
@@ -65,10 +81,10 @@ export class RadarChartComponent implements AfterViewInit, OnChanges, OnDestroy 
     this.chart = new Chart(this.canvasRef.nativeElement, {
       type: 'radar',
       data: {
-        labels: this.axes.map((a) => `${a.name.toUpperCase()} · L${a.level}`),
+        labels: this.axes.map((a) => `${this.i18n.muscleName(a.name).toUpperCase()} · L${a.level}`),
         datasets: [
           {
-            label: 'Nivel Curent',
+            label: this.i18n.t('radar.current'),
             data: this.axes.map((a) => a.currentScore),
             borderColor: currentBorder,
             backgroundColor: currentBg,
@@ -79,7 +95,7 @@ export class RadarChartComponent implements AfterViewInit, OnChanges, OnDestroy 
             borderWidth: 2.5,
           },
           {
-            label: 'Acum 30 zile',
+            label: this.i18n.t('radar.days30'),
             data: this.axes.map((a) => a.score30DaysAgo),
             borderColor: '#848d9a',
             backgroundColor: 'rgba(132, 141, 154, 0.08)',
