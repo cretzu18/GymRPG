@@ -8,7 +8,7 @@ namespace GymRPG.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[Authorize(Roles = "Athlete")]
 public class WorkoutsController : ControllerBase
 {
     private readonly IWorkoutService _workoutService;

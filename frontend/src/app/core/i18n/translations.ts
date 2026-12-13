@@ -23,6 +23,15 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'strategy.self': 'Self-Gamification',
     'access.whitelist': 'Acces explicit (Whitelist)',
     'access.public': 'Profil Public',
+    'tier.GoldSpartanAura': 'Spartan de Aur',
+    'tier.SilverAthlete': 'Sportiv de Argint',
+    'tier.NoviceBorder': 'Novice',
+
+    // Common
+    'common.loadError': 'Nu s-au putut încărca datele. Verifică conexiunea și încearcă din nou.',
+    'common.retry': '↻ Încearcă din nou',
+    'common.saveError': 'Nu s-au putut salva modificările. Încearcă din nou.',
+    'common.discard': 'Renunță',
 
     // Login
     'login.subtitle': 'Progressive Overload · Hartă Live · Radar RPG',
@@ -42,6 +51,9 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'login.ctaRegister': 'CREEAZĂ CONT RPG',
     'login.ctaLogin': 'INTRĂ ÎN SALĂ →',
     'login.errorFallback': 'Autentificare eșuată. Verifică datele introduse.',
+    'login.missingFields': 'Completează toate câmpurile obligatorii.',
+    'login.invalidEmail': 'Introdu o adresă de email validă.',
+    'login.shortPassword': 'Parola trebuie să aibă cel puțin 6 caractere.',
     'login.quickDemo': 'Acces Rapid Demo',
     'login.demoPass': 'Parolă: Demo123!',
     'login.demoS1': 'S1/S2 Privat',
@@ -66,6 +78,8 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'dash.pendingOffline': 'Se păstrează în siguranță până la revenirea semnalului.',
     'dash.syncing': 'Se trimite...',
     'dash.syncNow': 'Sincronizează',
+    'dash.syncErr': 'Sincronizarea a eșuat. Poți reîncerca sau elimina sesiunea blocată.',
+    'dash.discardPending': 'Elimină',
     'dash.templates': 'Șabloane de Antrenament',
     'dash.newTemplate': '+ Șablon nou',
     'dash.exCount': '{count} ex.',
@@ -217,6 +231,9 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'tr.questsTitle': 'Misiuni Setate de Sportiv',
     'tr.historyTitle': 'Istoric Real Sesiuni (Ultimele 30 zile)',
     'tr.noSessions': 'Nicio sesiune înregistrată în ultimele 30 de zile.',
+    'tr.loadErr': 'Nu s-a putut încărca lista sportivilor.',
+    'tr.diagErr': 'Nu s-a putut încărca diagnosticul sportivului.',
+    'tr.loadingDetail': 'Se încarcă diagnosticul...',
 
     // Admin
     'adm.tag': '⚙️ Administrator Biomecanic',
@@ -248,6 +265,7 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'adm.totalSet': 'Total Set',
     'adm.impact': 'Impact principal',
     'adm.exName': 'Nume exercițiu',
+    'adm.exNamePh': 'ex. Bulgarian Split Squat',
     'adm.exDesc': 'Descriere biomecanică',
     'adm.exDescPh': 'Descriere scurtă',
     'adm.coeffRange': 'Coeficient de efort Ci (0.80 – 1.50)',
@@ -264,6 +282,9 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'adm.toastUpdated': '„{name}” calibrat (Ci={ci}, pauză={rest}s). Sesiunile istorice rămân intacte.',
     'adm.toastCreated': 'Exercițiul „{name}” a fost adăugat în catalog și este disponibil sportivilor.',
     'adm.toastDeleted': 'Exercițiul „{name}” a fost dezactivat/șters.',
+    'adm.saveErr': 'Eroare la salvarea exercițiului.',
+    'adm.deleteErr': 'Nu s-a putut șterge/dezactiva exercițiul.',
+    'adm.deleteConfirm': 'Sigur vrei să dezactivezi/ștergi exercițiul „{name}”?',
 
     // Shared
     'svg.front': 'Față',
@@ -294,6 +315,15 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'strategy.self': 'Self-Gamification',
     'access.whitelist': 'Explicit Access (Whitelist)',
     'access.public': 'Public Profile',
+    'tier.GoldSpartanAura': 'Gold Spartan',
+    'tier.SilverAthlete': 'Silver Athlete',
+    'tier.NoviceBorder': 'Novice',
+
+    // Common
+    'common.loadError': 'Could not load data. Check your connection and try again.',
+    'common.retry': '↻ Try Again',
+    'common.saveError': 'Could not save changes. Please try again.',
+    'common.discard': 'Discard',
 
     // Login
     'login.subtitle': 'Progressive Overload · Live Heatmap · RPG Radar',
@@ -313,6 +343,9 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'login.ctaRegister': 'CREATE RPG ACCOUNT',
     'login.ctaLogin': 'ENTER THE GYM →',
     'login.errorFallback': 'Authentication failed. Check your credentials.',
+    'login.missingFields': 'Please fill in all required fields.',
+    'login.invalidEmail': 'Please enter a valid email address.',
+    'login.shortPassword': 'Password must be at least 6 characters.',
     'login.quickDemo': 'Quick Demo Accounts',
     'login.demoPass': 'Password: Demo123!',
     'login.demoS1': 'S1/S2 Private',
@@ -337,6 +370,8 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'dash.pendingOffline': 'Safely buffered locally until signal returns.',
     'dash.syncing': 'Syncing...',
     'dash.syncNow': 'Sync Now',
+    'dash.syncErr': 'Sync failed. You can retry or discard the stuck session.',
+    'dash.discardPending': 'Discard',
     'dash.templates': 'Workout Templates',
     'dash.newTemplate': '+ New Template',
     'dash.exCount': '{count} ex.',
@@ -488,6 +523,9 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'tr.questsTitle': 'Athlete Personal Quests',
     'tr.historyTitle': 'Real Session History (Last 30 days)',
     'tr.noSessions': 'No sessions logged in the last 30 days.',
+    'tr.loadErr': 'Error loading athletes.',
+    'tr.diagErr': 'Error loading athlete diagnostic.',
+    'tr.loadingDetail': 'Loading diagnostic...',
 
     // Admin
     'adm.tag': '⚙️ Biomechanics Admin',
@@ -519,6 +557,7 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'adm.totalSet': 'Total Set',
     'adm.impact': 'Primary impact',
     'adm.exName': 'Exercise Name',
+    'adm.exNamePh': 'e.g. Bulgarian Split Squat',
     'adm.exDesc': 'Biomechanical Description',
     'adm.exDescPh': 'Short description',
     'adm.coeffRange': 'Effort Coefficient Ci (0.80 – 1.50)',
@@ -535,6 +574,9 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'adm.toastUpdated': '“{name}” calibrated (Ci={ci}, rest={rest}s). Historical sessions remain intact.',
     'adm.toastCreated': 'Exercise “{name}” was added to the catalog and is available to athletes.',
     'adm.toastDeleted': 'Exercise “{name}” was deactivated/deleted.',
+    'adm.saveErr': 'Error saving exercise.',
+    'adm.deleteErr': 'Could not delete/deactivate exercise.',
+    'adm.deleteConfirm': 'Are you sure you want to deactivate/delete “{name}”?',
 
     // Shared
     'svg.front': 'Front',

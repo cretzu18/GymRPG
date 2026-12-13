@@ -10,6 +10,7 @@ export interface ActiveSetRow {
   completed: boolean;
   previousWeightKg?: number;
   previousReps?: number;
+  previousExecutionSec?: number;
   previousVolume?: number;
 }
 
@@ -37,25 +38,47 @@ export interface ActiveWorkoutDraft {
   lastSavedAtIso: string;
 }
 
+interface PendingWorkoutItem {
+  userId: string;
+  payload: CompleteWorkoutRequest;
+}
+
 const ACTIVE_DRAFT_KEY = 'gymrpg_active_workout_draft_v1';
-const PENDING_SYNC_KEY = 'gymrpg_pending_sync_workouts_v1';
+const PENDING_SYNC_KEY = 'gymrpg_pending_sync_workouts_v2';
+const LEGACY_PENDING_SYNC_KEY = 'gymrpg_pending_sync_workouts_v1';
 
 /**
  * Gestionează reziliența Offline-First în sala de fitness (CNF4).
  * Persista sincron fiecare serie în localStorage și menține o coadă de sincronizare
- * pentru sesiunile finalizate fără semnal.
+ * izolată per userId pentru sesiunile finalizate fără semnal.
  */
 @Injectable({ providedIn: 'root' })
 export class OfflineWorkoutStore {
+  private currentUserId: string | null = null;
+
   readonly isOnline = signal<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
-  readonly pendingCount = signal<number>(this.getPendingSubmissions().length);
+  readonly pendingCount = signal<number>(0);
   readonly lastSavedAt = signal<string | null>(null);
 
   constructor() {
+    if (typeof localStorage !== 'undefined') {
+      // Curăță formatul vechi fără userId pentru a preveni scurgerea între conturi
+      localStorage.removeItem(LEGACY_PENDING_SYNC_KEY);
+    }
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => this.isOnline.set(true));
       window.addEventListener('offline', () => this.isOnline.set(false));
     }
+  }
+
+  setCurrentUser(userId: string | null): void {
+    this.currentUserId = userId;
+    if (!userId) {
+      this.pendingCount.set(0);
+      this.lastSavedAt.set(null);
+      return;
+    }
+    this.pendingCount.set(this.getPendingSubmissions(userId).length);
   }
 
   saveDraft(draft: ActiveWorkoutDraft): void {
@@ -85,26 +108,44 @@ export class OfflineWorkoutStore {
     this.lastSavedAt.set(null);
   }
 
-  enqueuePendingSubmission(payload: CompleteWorkoutRequest): void {
-    const queue = this.getPendingSubmissions();
-    queue.push(payload);
-    localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify(queue));
-    this.pendingCount.set(queue.length);
+  enqueuePendingSubmission(userId: string, payload: CompleteWorkoutRequest): void {
+    const all = this.readAllPending();
+    all.push({ userId, payload });
+    this.writeAllPending(all);
+    this.pendingCount.set(all.filter((x) => x.userId === (this.currentUserId ?? userId)).length);
   }
 
-  getPendingSubmissions(): CompleteWorkoutRequest[] {
+  getPendingSubmissions(userId: string): CompleteWorkoutRequest[] {
+    if (!userId) return [];
+    return this.readAllPending()
+      .filter((item) => item.userId === userId)
+      .map((item) => item.payload);
+  }
+
+  shiftPendingSubmission(userId: string): void {
+    const all = this.readAllPending();
+    const idx = all.findIndex((item) => item.userId === userId);
+    if (idx >= 0) {
+      all.splice(idx, 1);
+      this.writeAllPending(all);
+    }
+    this.pendingCount.set(all.filter((x) => x.userId === (this.currentUserId ?? userId)).length);
+  }
+
+  private readAllPending(): PendingWorkoutItem[] {
     try {
       const raw = localStorage.getItem(PENDING_SYNC_KEY);
-      return raw ? (JSON.parse(raw) as CompleteWorkoutRequest[]) : [];
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as PendingWorkoutItem[];
+      return Array.isArray(parsed)
+        ? parsed.filter((x) => typeof x?.userId === 'string' && x.userId.length > 0 && !!x.payload)
+        : [];
     } catch {
       return [];
     }
   }
 
-  shiftPendingSubmission(): void {
-    const queue = this.getPendingSubmissions();
-    queue.shift();
-    localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify(queue));
-    this.pendingCount.set(queue.length);
+  private writeAllPending(items: PendingWorkoutItem[]): void {
+    localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify(items));
   }
 }

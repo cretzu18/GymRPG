@@ -37,15 +37,19 @@ public class GymRpgQueries : IGymRpgQueries
                 .ThenInclude(em => em.MuscleGroup)
             .FirstOrDefaultAsync(e => e.Id == exerciseId, ct);
 
-    public Task<List<Exercise>> GetExercisesByIdsWithMusclesAsync(IEnumerable<Guid> exerciseIds, CancellationToken ct = default)
+    public Task<List<Exercise>> GetExercisesByIdsWithMusclesAsync(IEnumerable<Guid> exerciseIds, bool activeOnly = false, CancellationToken ct = default)
     {
         var idSet = exerciseIds.Distinct().ToList();
-        return _db.Exercises
+        var query = _db.Exercises
             .AsNoTracking()
             .Include(e => e.ExerciseMuscleGroups)
                 .ThenInclude(em => em.MuscleGroup)
-            .Where(e => idSet.Contains(e.Id))
-            .ToListAsync(ct);
+            .Where(e => idSet.Contains(e.Id));
+
+        if (activeOnly)
+            query = query.Where(e => e.IsActive);
+
+        return query.ToListAsync(ct);
     }
 
     public Task<List<WorkoutTemplate>> GetUserTemplatesWithExercisesAsync(Guid userId, CancellationToken ct = default)
@@ -77,26 +81,54 @@ public class GymRpgQueries : IGymRpgQueries
         if (ids.Count == 0)
             return new Dictionary<Guid, List<WorkoutSet>>();
 
-        var recentSets = await _db.WorkoutSets
+        var latestEntries = await _db.WorkoutSets
             .AsNoTracking()
-            .Include(s => s.Session)
             .Where(s => s.Session.UserId == userId && ids.Contains(s.ExerciseId))
             .OrderByDescending(s => s.Session.CompletedAtUtc)
-            .ThenBy(s => s.SetOrder)
+            .Select(s => new { s.ExerciseId, s.SessionId })
+            .ToListAsync(ct);
+
+        var latestSessionByExercise = new Dictionary<Guid, Guid>();
+        foreach (var entry in latestEntries)
+        {
+            if (!latestSessionByExercise.ContainsKey(entry.ExerciseId))
+                latestSessionByExercise[entry.ExerciseId] = entry.SessionId;
+        }
+
+        if (latestSessionByExercise.Count == 0)
+            return new Dictionary<Guid, List<WorkoutSet>>();
+
+        var latestSessionIds = latestSessionByExercise.Values.Distinct().ToList();
+        var matchedSets = await _db.WorkoutSets
+            .AsNoTracking()
+            .Where(s => latestSessionIds.Contains(s.SessionId) && ids.Contains(s.ExerciseId))
+            .OrderBy(s => s.SetOrder)
             .ToListAsync(ct);
 
         var result = new Dictionary<Guid, List<WorkoutSet>>();
-        foreach (var group in recentSets.GroupBy(s => s.ExerciseId))
+        foreach (var set in matchedSets)
         {
-            var latestSessionId = group.First().SessionId;
-            result[group.Key] = group
-                .Where(s => s.SessionId == latestSessionId)
-                .OrderBy(s => s.SetOrder)
-                .ToList();
+            if (latestSessionByExercise.TryGetValue(set.ExerciseId, out var targetSessionId) && set.SessionId == targetSessionId)
+            {
+                if (!result.TryGetValue(set.ExerciseId, out var list))
+                {
+                    list = new List<WorkoutSet>();
+                    result[set.ExerciseId] = list;
+                }
+                list.Add(set);
+            }
         }
 
         return result;
     }
+
+    public Task<DateTime?> GetLatestSessionCompletedAtUtcAsync(Guid userId, CancellationToken ct = default)
+        => _db.WorkoutSessions
+            .AsNoTracking()
+            .Where(s => s.UserId == userId)
+            .OrderByDescending(s => s.CompletedAtUtc)
+            .Select(s => (DateTime?)s.CompletedAtUtc)
+            .FirstOrDefaultAsync(ct);
 
     public Task<User?> GetUserWithFullProfileAsync(Guid userId, CancellationToken ct = default)
         => _db.Users
@@ -135,9 +167,37 @@ public class GymRpgQueries : IGymRpgQueries
         query = query.OrderByDescending(s => s.CompletedAtUtc);
 
         if (take.HasValue)
-            query = query.Take(take.Value);
+            query = query.Take(Math.Max(1, take.Value));
 
         return query.ToListAsync(ct);
+    }
+
+    public async Task<Dictionary<Guid, AthleteSessionSummary>> GetAthleteSessionSummariesAsync(
+        IEnumerable<Guid> athleteIds,
+        DateTime since30dUtc,
+        CancellationToken ct = default)
+    {
+        var ids = athleteIds.Distinct().ToList();
+        if (ids.Count == 0)
+            return new Dictionary<Guid, AthleteSessionSummary>();
+
+        var rows = await _db.WorkoutSessions
+            .AsNoTracking()
+            .Where(s => ids.Contains(s.UserId))
+            .Select(s => new { s.UserId, s.CompletedAtUtc, s.TimerCompliance })
+            .ToListAsync(ct);
+
+        return rows
+            .GroupBy(r => r.UserId)
+            .ToDictionary(
+                g => g.Key,
+                g =>
+                {
+                    var last30 = g.Where(x => x.CompletedAtUtc >= since30dUtc).ToList();
+                    double avgCompliance = last30.Count > 0 ? Math.Round(last30.Average(x => x.TimerCompliance), 1) : 0.0;
+                    DateTime lastWorkout = g.Max(x => x.CompletedAtUtc);
+                    return new AthleteSessionSummary(g.Key, last30.Count, avgCompliance, lastWorkout);
+                });
     }
 
     public Task<List<PersonalQuest>> GetUserQuestsWithMusclesAsync(Guid userId, bool track = false, CancellationToken ct = default)
@@ -202,16 +262,18 @@ public class GymRpgQueries : IGymRpgQueries
                 (u.VisibilityMode == ProfileVisibility.Public ||
                  (u.VisibilityMode == ProfileVisibility.TrainersOnly && whitelistedIds.Contains(u.Id))));
 
+        var athletes = await query.OrderBy(u => u.FullName).ToListAsync(ct);
+
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = search.Trim().ToLowerInvariant();
-            query = query.Where(u =>
-                u.Username.ToLower().Contains(term) ||
-                u.FullName.ToLower().Contains(term) ||
-                u.Email.ToLower().Contains(term));
+            var term = search.Trim();
+            athletes = athletes
+                .Where(u =>
+                    u.Username.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                    u.FullName.Contains(term, StringComparison.OrdinalIgnoreCase))
+                .ToList();
         }
 
-        var athletes = await query.OrderBy(u => u.FullName).ToListAsync(ct);
         return athletes.Select(a => (a, whitelistedIds.Contains(a.Id))).ToList();
     }
 
@@ -268,18 +330,24 @@ public class GymRpgQueries : IGymRpgQueries
 
     public async Task<List<ExerciseUsageAggregate>> GetExerciseUsageAggregatesAsync(CancellationToken ct = default)
     {
-        var raw = await _db.WorkoutSets
+        var bySession = await _db.WorkoutSets
             .AsNoTracking()
-            .Select(s => new { s.ExerciseId, s.SessionId, s.XpAwardedSnapshot })
+            .GroupBy(s => new { s.ExerciseId, s.SessionId })
+            .Select(g => new
+            {
+                g.Key.ExerciseId,
+                SetsCount = g.Count(),
+                TotalXp = g.Sum(x => x.XpAwardedSnapshot)
+            })
             .ToListAsync(ct);
 
-        return raw
+        return bySession
             .GroupBy(s => s.ExerciseId)
             .Select(g => new ExerciseUsageAggregate(
                 g.Key,
-                g.Select(x => x.SessionId).Distinct().Count(),
                 g.Count(),
-                Math.Round(g.Sum(x => x.XpAwardedSnapshot), 2)))
+                g.Sum(x => x.SetsCount),
+                Math.Round(g.Sum(x => x.TotalXp), 2)))
             .ToList();
     }
 }

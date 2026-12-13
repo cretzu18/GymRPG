@@ -27,6 +27,12 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
   imports: [CommonModule, FormsModule, MuscleHeatmapComponent, WorkoutSummaryModalComponent],
   template: `
     <div class="space-y-4 pb-6 animate-[rise_0.35s_ease_both]">
+      @if (statusMessage()) {
+        <div class="p-3.5 rounded-xl bg-ember/15 border border-ember/50 text-ember-300 text-xs font-medium">
+          {{ statusMessage() }}
+        </div>
+      }
+
       @if (loading()) {
         <div class="space-y-3">
           <div class="h-44 skeleton"></div>
@@ -121,7 +127,7 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                       }
                     </span>
                     <span class="text-[10px] text-iron-400 mt-0.5">
-                      {{ i18n.t('wk.targetRest', { sec: curEx.restSec }) }}
+                      {{ i18n.t('wk.targetRest', { sec: timer.mode() === 'rest' ? timer.targetRestSec() : curEx.restSec }) }}
                     </span>
                   </div>
                 </div>
@@ -213,7 +219,7 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                         <span class="text-xs text-iron-400">
                           {{ i18n.t('wk.previous') }}:
                           <strong class="text-iron-200">
-                            {{ curEx.isTimed ? row.previousReps + 's' : row.previousWeightKg + ' kg × ' + row.previousReps }}
+                            {{ curEx.isTimed ? (row.previousExecutionSec ?? row.previousReps) + 's' : row.previousWeightKg + ' kg × ' + row.previousReps }}
                           </strong>
                         </span>
                       } @else {
@@ -293,12 +299,6 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
           </section>
         }
 
-        @if (statusMessage()) {
-          <div class="p-3.5 rounded-xl bg-ember/15 border border-ember/50 text-ember-300 text-xs font-medium">
-            {{ statusMessage() }}
-          </div>
-        }
-
         <button
           type="button"
           (click)="finishWorkout()"
@@ -372,6 +372,7 @@ export class ActiveWorkoutComponent implements OnInit {
   readonly showSwapModal = signal(false);
   readonly swapLoading = signal(false);
   readonly swapAlternatives = signal<ExerciseDto[]>([]);
+  private readonly loggedSetKeys = new Set<string>();
 
   readonly currentExercise = computed<ActiveExerciseItem | null>(() => {
     const d = this.draft();
@@ -396,11 +397,12 @@ export class ActiveWorkoutComponent implements OnInit {
         acc +
         ex.sets
           .filter((s) => s.completed)
-          .reduce(
-            (sum, s) =>
-              sum + (ex.isTimed ? s.executionSec * (s.weightKg > 0 ? s.weightKg : 50) : s.weightKg * s.reps),
-            0
-          ),
+          .reduce((sum, s) => {
+            const safeWeight = Math.max(0, Number(s.weightKg) || 0);
+            const safeReps = Math.max(0, Number(s.reps) || 0);
+            const safeExec = Math.max(0, Number(s.executionSec) || 0);
+            return sum + (ex.isTimed ? safeExec * Math.max(50, safeWeight) : safeWeight * safeReps);
+          }, 0),
       0
     )
   );
@@ -461,19 +463,22 @@ export class ActiveWorkoutComponent implements OnInit {
       next: (prep) => {
         const exercises: ActiveExerciseItem[] = prep.exercises.map((ex) => {
           const rows: ActiveSetRow[] = [];
-          const count = Math.max(ex.targetSets, ex.previousSets.length || 3);
+          const count = Math.max(ex.targetSets, ex.previousSets.length, 1);
+          const fallbackLast = ex.previousSets[ex.previousSets.length - 1];
           for (let i = 1; i <= count; i++) {
-            const prev = ex.previousSets.find((p) => p.setOrder === i) ?? ex.previousSets[ex.previousSets.length - 1];
+            const exactPrev = ex.previousSets.find((p) => p.setOrder === i);
+            const prefill = exactPrev ?? fallbackLast;
             rows.push({
               setOrder: i,
-              weightKg: prev ? prev.weightKg : ex.isTimed ? 50 : 40,
-              reps: prev ? prev.reps : ex.targetReps,
-              executionSec: prev && ex.isTimed ? prev.executionSec : ex.isTimed ? 60 : 32,
+              weightKg: prefill ? prefill.weightKg : ex.isTimed ? 50 : 40,
+              reps: prefill ? prefill.reps : ex.isTimed ? 1 : ex.targetReps,
+              executionSec: prefill && ex.isTimed ? prefill.executionSec : ex.isTimed ? (ex.targetReps || 60) : 32,
               restTakenSec: ex.restSec,
               completed: false,
-              previousWeightKg: prev?.weightKg,
-              previousReps: prev?.reps,
-              previousVolume: prev?.volume,
+              previousWeightKg: exactPrev?.weightKg,
+              previousReps: exactPrev?.reps,
+              previousExecutionSec: exactPrev?.executionSec,
+              previousVolume: exactPrev?.volume,
             });
           }
           return {
@@ -500,6 +505,7 @@ export class ActiveWorkoutComponent implements OnInit {
           lastSavedAtIso: new Date().toISOString(),
         };
 
+        this.loggedSetKeys.clear();
         this.timer.reset();
         this.draft.set(newDraft);
         this.offlineStore.saveDraft(newDraft);
@@ -508,6 +514,12 @@ export class ActiveWorkoutComponent implements OnInit {
       error: () => {
         this.loading.set(false);
         this.statusMessage.set(this.i18n.t('wk.loadErr'));
+        if (this.templates().length === 0) {
+          this.api.getTemplates().subscribe({
+            next: (tpls) => this.templates.set(tpls),
+            error: () => {},
+          });
+        }
       },
     });
   }
@@ -526,13 +538,17 @@ export class ActiveWorkoutComponent implements OnInit {
 
   isOverloadPr(ex: ActiveExerciseItem, row: ActiveSetRow): boolean {
     if (!row.previousVolume || row.previousVolume <= 0) return false;
-    const currentVol = ex.isTimed ? row.executionSec * (row.weightKg > 0 ? row.weightKg : 50) : row.weightKg * row.reps;
+    const safeWeight = Math.max(0, Number(row.weightKg) || 0);
+    const safeReps = Math.max(0, Number(row.reps) || 0);
+    const safeExec = Math.max(0, Number(row.executionSec) || 0);
+    const currentVol = ex.isTimed ? safeExec * Math.max(50, safeWeight) : safeWeight * safeReps;
     return currentVol > row.previousVolume;
   }
 
   stepValue(row: ActiveSetRow, field: 'weightKg' | 'reps' | 'executionSec', delta: number): void {
     const min = field === 'weightKg' ? 0 : field === 'reps' ? 1 : 5;
-    row[field] = Math.max(min, Number(((Number(row[field]) || 0) + delta).toFixed(2)));
+    const next = Math.max(min, Number(((Number(row[field]) || 0) + delta).toFixed(2)));
+    row[field] = field === 'weightKg' ? next : Math.round(next);
     this.onSetFieldChanged();
   }
 
@@ -549,12 +565,14 @@ export class ActiveWorkoutComponent implements OnInit {
     if (!row) return;
 
     row.completed = !row.completed;
-    if (row.completed) {
+    const setKey = `${ex.exerciseId}:${row.setOrder}`;
+    if (row.completed && !this.loggedSetKeys.has(setKey)) {
       const measured = this.timer.finishSetAndStartRest(ex.restSec);
       if (!ex.isTimed) {
         row.executionSec = measured.executionSec;
       }
       row.restTakenSec = setIdx === 0 ? ex.restSec : measured.restTakenSec;
+      this.loggedSetKeys.add(setKey);
     }
 
     const d = this.draft();
@@ -566,16 +584,19 @@ export class ActiveWorkoutComponent implements OnInit {
 
   addSetRow(ex: ActiveExerciseItem): void {
     const last = ex.sets[ex.sets.length - 1];
+    const nextOrder = ex.sets.length + 1;
+    const exactPrev = ex.previousSets.find((p) => p.setOrder === nextOrder);
     ex.sets.push({
-      setOrder: ex.sets.length + 1,
-      weightKg: last?.weightKg ?? 40,
-      reps: last?.reps ?? 10,
+      setOrder: nextOrder,
+      weightKg: last?.weightKg ?? (ex.isTimed ? 50 : 40),
+      reps: last?.reps ?? (ex.isTimed ? 1 : 10),
       executionSec: last?.executionSec ?? (ex.isTimed ? 60 : 32),
       restTakenSec: ex.restSec,
       completed: false,
-      previousWeightKg: last?.previousWeightKg,
-      previousReps: last?.previousReps,
-      previousVolume: last?.previousVolume,
+      previousWeightKg: exactPrev?.weightKg,
+      previousReps: exactPrev?.reps,
+      previousExecutionSec: exactPrev?.executionSec,
+      previousVolume: exactPrev?.volume,
     });
     this.onSetFieldChanged();
   }
@@ -615,18 +636,22 @@ export class ActiveWorkoutComponent implements OnInit {
     const d = this.draft();
     if (!d) return;
 
+    const fallbackLast = prevSets[prevSets.length - 1];
+    const modeChanged = alt.isTimed !== oldEx.isTimed;
     const newSets: ActiveSetRow[] = oldEx.sets.map((s, i) => {
-      const prev = prevSets.find((p) => p.setOrder === i + 1) ?? prevSets[prevSets.length - 1];
+      const exactPrev = prevSets.find((p) => p.setOrder === i + 1);
+      const prefill = exactPrev ?? fallbackLast;
       return {
         setOrder: i + 1,
-        weightKg: prev ? prev.weightKg : s.weightKg,
-        reps: prev ? prev.reps : s.reps,
-        executionSec: prev && alt.isTimed ? prev.executionSec : alt.isTimed ? 60 : 32,
+        weightKg: prefill ? prefill.weightKg : modeChanged ? (alt.isTimed ? 50 : 40) : s.weightKg,
+        reps: prefill ? prefill.reps : modeChanged ? (alt.isTimed ? 1 : 10) : s.reps,
+        executionSec: prefill && alt.isTimed ? prefill.executionSec : alt.isTimed ? 60 : 32,
         restTakenSec: alt.defaultRestSec,
         completed: false,
-        previousWeightKg: prev?.weightKg,
-        previousReps: prev?.reps,
-        previousVolume: prev?.volume,
+        previousWeightKg: exactPrev?.weightKg,
+        previousReps: exactPrev?.reps,
+        previousExecutionSec: exactPrev?.executionSec,
+        previousVolume: exactPrev?.volume,
       };
     });
 
@@ -658,14 +683,20 @@ export class ActiveWorkoutComponent implements OnInit {
     const completedSets = d.exercises.flatMap((ex) =>
       ex.sets
         .filter((s) => s.completed)
-        .map((s) => ({
-          exerciseId: ex.exerciseId,
-          setOrder: s.setOrder,
-          weightKg: Number(s.weightKg) || 0,
-          reps: ex.isTimed ? 1 : Math.max(1, Number(s.reps) || 1),
-          executionSec: Math.max(5, Number(s.executionSec) || 30),
-          restTakenSec: Math.max(10, Number(s.restTakenSec) || ex.restSec),
-        }))
+        .map((s) => {
+          const parsedWeight = Number(s.weightKg);
+          const parsedReps = Number(s.reps);
+          const parsedExec = Number(s.executionSec);
+          const parsedRest = Number(s.restTakenSec);
+          return {
+            exerciseId: ex.exerciseId,
+            setOrder: s.setOrder,
+            weightKg: Number.isFinite(parsedWeight) ? Math.max(0, parsedWeight) : 0,
+            reps: ex.isTimed ? 1 : Math.max(1, Math.round(Number.isFinite(parsedReps) ? parsedReps : 1)),
+            executionSec: Math.max(1, Math.round(Number.isFinite(parsedExec) ? parsedExec : ex.isTimed ? 60 : 30)),
+            restTakenSec: Math.max(0, Math.round(Number.isFinite(parsedRest) ? parsedRest : ex.restSec)),
+          };
+        })
     );
 
     if (completedSets.length === 0) return;
@@ -682,12 +713,11 @@ export class ActiveWorkoutComponent implements OnInit {
     };
 
     if (!this.offlineStore.isOnline()) {
-      this.offlineStore.enqueuePendingSubmission(payload);
+      this.offlineStore.enqueuePendingSubmission(d.userId, payload);
       this.offlineStore.clearDraft();
       this.timer.reset();
       this.draft.set(null);
-      this.statusMessage.set(this.i18n.t('wk.offlineSavedMsg'));
-      this.router.navigate(['/dashboard']);
+      this.router.navigate(['/dashboard'], { state: { offlineSaved: true } });
       return;
     }
 
@@ -703,10 +733,11 @@ export class ActiveWorkoutComponent implements OnInit {
       error: (err) => {
         this.submitting.set(false);
         if (err?.status === 0) {
-          this.offlineStore.enqueuePendingSubmission(payload);
+          this.offlineStore.enqueuePendingSubmission(d.userId, payload);
           this.offlineStore.clearDraft();
           this.timer.reset();
-          this.router.navigate(['/dashboard']);
+          this.draft.set(null);
+          this.router.navigate(['/dashboard'], { state: { offlineSaved: true } });
         } else {
           this.statusMessage.set(err?.error?.detail ?? this.i18n.t('wk.saveErr'));
         }

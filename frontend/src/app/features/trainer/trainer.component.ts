@@ -16,6 +16,13 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
   imports: [CommonModule, FormsModule, RadarChartComponent],
   template: `
     <div class="space-y-4 pb-6 animate-[rise_0.4s_ease_both]">
+      @if (errorMsg()) {
+        <div class="p-3.5 rounded-2xl bg-blood/15 border border-blood/50 text-rose-200 text-xs font-medium flex items-center justify-between gap-2">
+          <span>🚫 {{ errorMsg() }}</span>
+          <button type="button" (click)="errorMsg.set('')" class="text-rose-200 font-bold text-base">&times;</button>
+        </div>
+      }
+
       @if (!selectedDetail()) {
         <section class="card overflow-hidden">
           <div class="h-1 w-full bg-gradient-to-r from-ice via-volt to-ice"></div>
@@ -50,12 +57,6 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
             </div>
           </div>
         </section>
-
-        @if (errorMsg()) {
-          <div class="p-3.5 rounded-2xl bg-blood/15 border border-blood/50 text-rose-200 text-xs font-medium">
-            🚫 {{ errorMsg() }}
-          </div>
-        }
 
         @if (loadingList()) {
           <div class="space-y-3">
@@ -120,8 +121,12 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
           <button type="button" (click)="selectedDetail.set(null)" class="btn btn-ghost px-3 py-1.5 text-xs">
             {{ i18n.t('tr.backToList') }}
           </button>
-          <button type="button" (click)="openDiagnostic(det.athleteId)" class="btn btn-ghost !text-volt px-3 py-1.5 text-xs">
-            {{ i18n.t('tr.refresh') }}
+          <button
+            type="button"
+            [disabled]="loadingDetail()"
+            (click)="openDiagnostic(det.athleteId)"
+            class="btn btn-ghost !text-volt px-3 py-1.5 text-xs">
+            {{ loadingDetail() ? i18n.t('tr.loadingDetail') : i18n.t('tr.refresh') }}
           </button>
         </div>
 
@@ -215,7 +220,7 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
                 <div class="min-w-0">
                   <div class="font-bold text-white truncate">{{ s.name }}</div>
                   <div class="text-[11px] text-iron-400 mt-0.5">
-                    {{ s.completedAtUtc | date: 'dd MMM yyyy, HH:mm' }} · {{ s.setsCount }} {{ i18n.t('dash.sets') }} · Sym {{ s.symmetrySnapshot }}%
+                    {{ s.completedAtUtc | date: 'dd MMM yyyy, HH:mm' : undefined : i18n.dateLocale() }} · {{ s.setsCount }} {{ i18n.t('dash.sets') }} · Sym {{ s.symmetrySnapshot }}%
                   </div>
                 </div>
                 <div class="text-right shrink-0">
@@ -276,7 +281,7 @@ export class TrainerComponent implements OnInit {
       },
       error: (err) => {
         this.loadingList.set(false);
-        this.errorMsg.set(err?.error?.detail ?? 'Error loading athletes.');
+        this.errorMsg.set(err?.error?.detail ?? this.i18n.t('tr.loadErr'));
       },
     });
   }
@@ -291,10 +296,14 @@ export class TrainerComponent implements OnInit {
       },
       error: (err) => {
         this.loadingDetail.set(false);
+        if (err?.status === 403 || err?.status === 404) {
+          this.selectedDetail.set(null);
+          this.loadAthletes();
+        }
         this.errorMsg.set(
           err?.status === 403
             ? err?.error?.detail ?? 'HTTP 403 Forbidden'
-            : err?.error?.detail ?? 'Error loading diagnostic.'
+            : err?.error?.detail ?? this.i18n.t('tr.diagErr')
         );
       },
     });

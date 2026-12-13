@@ -63,6 +63,21 @@ export class I18nService {
     return this.t('access.public');
   }
 
+  avatarTierLabel(tier: string): string {
+    switch (tier) {
+      case 'GoldSpartanAura':
+        return this.t('tier.GoldSpartanAura');
+      case 'SilverAthlete':
+        return this.t('tier.SilverAthlete');
+      default:
+        return this.t('tier.NoviceBorder');
+    }
+  }
+
+  dateLocale(): string {
+    return this._lang() === 'ro' ? 'ro' : 'en-US';
+  }
+
   private loadInitialLang(): AppLang {
     try {
       const stored = localStorage.getItem(LANG_KEY);

@@ -1,6 +1,8 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, catchError, debounceTime, forkJoin, of, switchMap } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import { I18nService } from '../../core/services/i18n.service';
 import {
@@ -30,6 +32,13 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
           </button>
         </div>
       </section>
+
+      @if (errorMsg()) {
+        <div class="p-3 rounded-2xl bg-blood/15 border border-blood/50 text-rose-200 text-xs flex items-center justify-between gap-2 font-medium">
+          <span>🚫 {{ errorMsg() }}</span>
+          <button type="button" (click)="errorMsg.set('')" class="text-rose-200 font-bold text-base">&times;</button>
+        </div>
+      }
 
       @if (toastMsg()) {
         <div class="p-3 rounded-2xl bg-volt/15 border border-volt/50 text-volt-300 text-xs flex items-center justify-between gap-2 font-medium">
@@ -130,9 +139,15 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
                   <button type="button" (click)="openEditModal(ex)" class="btn btn-ghost !text-volt px-3 py-1.5 text-[11px]">
                     {{ i18n.t('adm.calibrate') }}
                   </button>
-                  <button type="button" (click)="deleteExercise(ex)" class="btn btn-danger px-2.5 py-1.5 text-[11px]">
-                    ✕
-                  </button>
+                  @if (ex.isActive) {
+                    <button
+                      type="button"
+                      [disabled]="deletingId() === ex.id"
+                      (click)="deleteExercise(ex)"
+                      class="btn btn-danger px-2.5 py-1.5 text-[11px]">
+                      ✕
+                    </button>
+                  }
                 </div>
               </div>
 
@@ -198,18 +213,18 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
                 @if (!formIsTimed) {
                   <div>
                     <label class="field-label text-[10px]">{{ i18n.t('adm.testWeight') }}</label>
-                    <input type="number" [(ngModel)]="simWeight" (ngModelChange)="refreshXpPreview()"
+                    <input type="number" min="0" [(ngModel)]="simWeight" (ngModelChange)="refreshXpPreview(true)"
                       class="field !py-1.5 text-center num text-lg" />
                   </div>
                   <div>
                     <label class="field-label text-[10px]">{{ i18n.t('adm.testReps') }}</label>
-                    <input type="number" [(ngModel)]="simReps" (ngModelChange)="refreshXpPreview()"
+                    <input type="number" min="1" [(ngModel)]="simReps" (ngModelChange)="refreshXpPreview(true)"
                       class="field !py-1.5 text-center num text-lg" />
                   </div>
                 } @else {
                   <div class="col-span-2">
                     <label class="field-label text-[10px]">{{ i18n.t('adm.testDuration') }}</label>
-                    <input type="number" [(ngModel)]="simExecSec" (ngModelChange)="refreshXpPreview()"
+                    <input type="number" min="1" [(ngModel)]="simExecSec" (ngModelChange)="refreshXpPreview(true)"
                       class="field !py-1.5 text-center num text-lg" />
                   </div>
                 }
@@ -246,7 +261,7 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
           <div class="space-y-3">
             <div>
               <label class="field-label">{{ i18n.t('adm.exName') }}</label>
-              <input [(ngModel)]="formName" placeholder="ex. Bulgarian Split Squat" class="field" />
+              <input [(ngModel)]="formName" [placeholder]="i18n.t('adm.exNamePh')" class="field" />
             </div>
 
             <div>
@@ -281,7 +296,7 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
               </div>
               <div class="flex items-end">
                 <label class="flex items-center gap-2 p-2.5 w-full rounded-xl bg-iron-950 border border-iron-700 text-xs text-iron-300 cursor-pointer">
-                  <input type="checkbox" [(ngModel)]="formIsTimed" (ngModelChange)="refreshXpPreview()" class="accent-volt" />
+                  <input type="checkbox" [(ngModel)]="formIsTimed" (ngModelChange)="refreshXpPreview(true)" class="accent-volt" />
                   <span>{{ i18n.t('adm.isometric') }}</span>
                 </label>
               </div>
@@ -289,7 +304,7 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
 
             <div>
               <label class="field-label">{{ i18n.t('adm.primaryMuscle') }}</label>
-              <select [(ngModel)]="formPrimaryMgId" (ngModelChange)="onPrimaryChanged()" class="field">
+              <select [ngModel]="formPrimaryMgId()" (ngModelChange)="onPrimaryChanged($event)" class="field">
                 @for (mg of muscleGroups(); track mg.id) {
                   <option [ngValue]="mg.id">{{ i18n.muscleName(mg.name) }}</option>
                 }
@@ -302,7 +317,7 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
                 @for (mg of muscleGroups(); track mg.id) {
                   <button
                     type="button"
-                    [disabled]="mg.id === formPrimaryMgId"
+                    [disabled]="mg.id === formPrimaryMgId()"
                     (click)="toggleSecondary(mg.id)"
                     class="py-2 px-2 rounded-xl border font-display font-bold uppercase text-xs tracking-wide transition disabled:opacity-25"
                     [class]="formSecondaryMgIds().has(mg.id)
@@ -325,18 +340,26 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
 })
 export class AdminExercisesComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly i18n = inject(I18nService);
+
+  private readonly previewTrigger$ = new Subject<{ updateBaseline: boolean }>();
+  private initialEffortCoeff: number | null = null;
+  private initialSecondaryCount = 0;
 
   readonly loading = signal(true);
   readonly saving = signal(false);
+  readonly deletingId = signal<string | null>(null);
   readonly exercises = signal<AdminExerciseAnalyticsDto[]>([]);
   readonly muscleGroups = signal<MuscleGroupDto[]>([]);
   readonly selectedMuscleFilter = signal<number | null>(null);
   readonly toastMsg = signal('');
+  readonly errorMsg = signal('');
 
   readonly showModal = signal(false);
   readonly editingId = signal<string | null>(null);
   readonly formError = signal('');
+  readonly formPrimaryMgId = signal<number>(3);
   readonly formSecondaryMgIds = signal<Set<number>>(new Set());
   readonly previewResult = signal<XpPreviewResponse | null>(null);
   readonly initialPreviewResult = signal<XpPreviewResponse | null>(null);
@@ -347,7 +370,6 @@ export class AdminExercisesComponent implements OnInit {
   formRestSec = 75;
   formIsTimed = false;
   formSvgMapKey = 'custom_exercise';
-  formPrimaryMgId = 3;
 
   simWeight = 100;
   simReps = 10;
@@ -364,8 +386,9 @@ export class AdminExercisesComponent implements OnInit {
 
   readonly previewMuscleMappings = computed<ExerciseMuscleMappingDto[]>(() => {
     const groups = this.muscleGroups();
+    const primaryId = this.formPrimaryMgId();
     const result: ExerciseMuscleMappingDto[] = [];
-    const primary = groups.find((g) => g.id === this.formPrimaryMgId);
+    const primary = groups.find((g) => g.id === primaryId);
     if (primary) {
       result.push({
         muscleGroupId: primary.id,
@@ -377,7 +400,7 @@ export class AdminExercisesComponent implements OnInit {
       });
     }
     for (const secId of this.formSecondaryMgIds()) {
-      if (secId === this.formPrimaryMgId) continue;
+      if (secId === primaryId) continue;
       const sec = groups.find((g) => g.id === secId);
       if (sec) {
         result.push({
@@ -394,23 +417,83 @@ export class AdminExercisesComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.api.getMuscleGroups().subscribe((mgs) => this.muscleGroups.set(mgs));
+    this.previewTrigger$
+      .pipe(
+        debounceTime(120),
+        switchMap(({ updateBaseline }) => {
+          const coeff = Number(this.formEffortCoeff);
+          if (!Number.isFinite(coeff) || coeff < 0.8 || coeff > 1.5) return of(null);
+
+          const safeWeight = Math.max(0, Number(this.simWeight) || 0);
+          const safeReps = Math.max(1, Math.round(Number(this.simReps) || 1));
+          const safeExec = Math.max(1, Math.round(Number(this.simExecSec) || 60));
+
+          const currentReq = this.api
+            .previewXp({
+              effortCoeff: coeff,
+              weightKg: safeWeight,
+              reps: safeReps,
+              isTimed: this.formIsTimed,
+              executionSec: safeExec,
+              secondaryMuscleCount: this.formSecondaryMgIds().size,
+              includeOverloadBonus: false,
+              includeTimerBonus: true,
+            })
+            .pipe(catchError(() => of(null)));
+
+          if (updateBaseline && this.editingId() && this.initialEffortCoeff !== null) {
+            const baselineReq = this.api
+              .previewXp({
+                effortCoeff: this.initialEffortCoeff,
+                weightKg: safeWeight,
+                reps: safeReps,
+                isTimed: this.formIsTimed,
+                executionSec: safeExec,
+                secondaryMuscleCount: this.initialSecondaryCount,
+                includeOverloadBonus: false,
+                includeTimerBonus: true,
+              })
+              .pipe(catchError(() => of(null)));
+
+            return forkJoin({ current: currentReq, baseline: baselineReq });
+          }
+
+          return forkJoin({ current: currentReq, baseline: of(undefined) });
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((res) => {
+        if (!res) return;
+        if (res.current) this.previewResult.set(res.current);
+        if (res.baseline !== undefined) this.initialPreviewResult.set(res.baseline);
+      });
+
+    this.api.getMuscleGroups().subscribe({
+      next: (mgs) => this.muscleGroups.set(mgs),
+      error: () => {},
+    });
     this.loadExercises();
   }
 
   loadExercises(): void {
     this.loading.set(true);
+    this.errorMsg.set('');
     this.api.getAdminExercises().subscribe({
       next: (list) => {
         this.exercises.set(list);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (err) => {
+        this.loading.set(false);
+        this.errorMsg.set(err?.error?.detail ?? this.i18n.t('common.loadError'));
+      },
     });
   }
 
   openCreateModal(): void {
     this.editingId.set(null);
+    this.initialEffortCoeff = null;
+    this.initialSecondaryCount = 0;
     this.formError.set('');
     this.formName = '';
     this.formDesc = '';
@@ -418,14 +501,14 @@ export class AdminExercisesComponent implements OnInit {
     this.formRestSec = 75;
     this.formIsTimed = false;
     this.formSvgMapKey = 'custom_exercise';
-    this.formPrimaryMgId = 3;
+    this.formPrimaryMgId.set(3);
     this.formSecondaryMgIds.set(new Set([6]));
     this.simWeight = 100;
     this.simReps = 10;
     this.simExecSec = 60;
     this.initialPreviewResult.set(null);
     this.showModal.set(true);
-    this.refreshXpPreview();
+    this.refreshXpPreview(false);
   }
 
   openEditModal(ex: AdminExerciseAnalyticsDto): void {
@@ -439,62 +522,39 @@ export class AdminExercisesComponent implements OnInit {
     this.formSvgMapKey = ex.svgMapKey;
 
     const primary = ex.muscleGroups.find((m) => m.isPrimary);
-    this.formPrimaryMgId = primary?.muscleGroupId ?? 1;
-    this.formSecondaryMgIds.set(new Set(ex.muscleGroups.filter((m) => !m.isPrimary).map((m) => m.muscleGroupId)));
+    const secondaries = ex.muscleGroups.filter((m) => !m.isPrimary).map((m) => m.muscleGroupId);
+    this.formPrimaryMgId.set(primary?.muscleGroupId ?? 1);
+    this.formSecondaryMgIds.set(new Set(secondaries));
+
+    this.initialEffortCoeff = ex.effortCoeff;
+    this.initialSecondaryCount = secondaries.length;
 
     this.simWeight = ex.svgMapKey === 'legs_press' ? 200 : 100;
     this.simReps = 10;
     this.simExecSec = 60;
     this.showModal.set(true);
-
-    this.api
-      .previewXp({
-        effortCoeff: ex.effortCoeff,
-        weightKg: this.simWeight,
-        reps: this.simReps,
-        isTimed: this.formIsTimed,
-        executionSec: this.simExecSec,
-        secondaryMuscleCount: this.formSecondaryMgIds().size,
-        includeOverloadBonus: false,
-        includeTimerBonus: true,
-      })
-      .subscribe((res) => {
-        this.initialPreviewResult.set(res);
-        this.previewResult.set(res);
-      });
+    this.refreshXpPreview(true);
   }
 
-  onPrimaryChanged(): void {
+  onPrimaryChanged(primaryId: number): void {
+    this.formPrimaryMgId.set(Number(primaryId));
     const copy = new Set(this.formSecondaryMgIds());
-    copy.delete(this.formPrimaryMgId);
+    copy.delete(this.formPrimaryMgId());
     this.formSecondaryMgIds.set(copy);
-    this.refreshXpPreview();
+    this.refreshXpPreview(false);
   }
 
   toggleSecondary(mgId: number): void {
-    if (mgId === this.formPrimaryMgId) return;
+    if (mgId === this.formPrimaryMgId()) return;
     const copy = new Set(this.formSecondaryMgIds());
     if (copy.has(mgId)) copy.delete(mgId);
     else copy.add(mgId);
     this.formSecondaryMgIds.set(copy);
-    this.refreshXpPreview();
+    this.refreshXpPreview(false);
   }
 
-  refreshXpPreview(): void {
-    const coeff = Number(this.formEffortCoeff);
-    if (coeff < 0.8 || coeff > 1.5) return;
-    this.api
-      .previewXp({
-        effortCoeff: coeff,
-        weightKg: Number(this.simWeight) || 100,
-        reps: Number(this.simReps) || 10,
-        isTimed: this.formIsTimed,
-        executionSec: Number(this.simExecSec) || 60,
-        secondaryMuscleCount: this.formSecondaryMgIds().size,
-        includeOverloadBonus: false,
-        includeTimerBonus: true,
-      })
-      .subscribe((res) => this.previewResult.set(res));
+  refreshXpPreview(updateBaseline = false): void {
+    this.previewTrigger$.next({ updateBaseline });
   }
 
   saveExercise(): void {
@@ -505,10 +565,10 @@ export class AdminExercisesComponent implements OnInit {
       name: this.formName.trim(),
       description: this.formDesc.trim(),
       effortCoeff: Number(this.formEffortCoeff),
-      defaultRestSec: Number(this.formRestSec),
+      defaultRestSec: Math.round(Number(this.formRestSec) || 75),
       isTimed: this.formIsTimed,
       svgMapKey: this.formSvgMapKey,
-      primaryMuscleGroupId: Number(this.formPrimaryMgId),
+      primaryMuscleGroupId: this.formPrimaryMgId(),
       secondaryMuscleGroupIds: Array.from(this.formSecondaryMgIds()),
     };
 
@@ -528,15 +588,29 @@ export class AdminExercisesComponent implements OnInit {
       },
       error: (err) => {
         this.saving.set(false);
-        this.formError.set(err?.error?.detail ?? 'Error saving exercise.');
+        this.formError.set(err?.error?.detail ?? this.i18n.t('adm.saveErr'));
       },
     });
   }
 
   deleteExercise(ex: AdminExerciseAnalyticsDto): void {
-    this.api.deleteExercise(ex.id).subscribe(() => {
-      this.toastMsg.set(this.i18n.t('adm.toastDeleted', { name: ex.name }));
-      this.loadExercises();
+    if (this.deletingId() || !ex.isActive) return;
+    if (typeof window !== 'undefined' && !window.confirm(this.i18n.t('adm.deleteConfirm', { name: ex.name }))) {
+      return;
+    }
+
+    this.deletingId.set(ex.id);
+    this.errorMsg.set('');
+    this.api.deleteExercise(ex.id).subscribe({
+      next: () => {
+        this.deletingId.set(null);
+        this.toastMsg.set(this.i18n.t('adm.toastDeleted', { name: ex.name }));
+        this.loadExercises();
+      },
+      error: (err) => {
+        this.deletingId.set(null);
+        this.errorMsg.set(err?.error?.detail ?? this.i18n.t('adm.deleteErr'));
+      },
     });
   }
 

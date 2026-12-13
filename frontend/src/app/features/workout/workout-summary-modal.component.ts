@@ -101,7 +101,7 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
               <h3 class="eyebrow text-gold mb-2">{{ i18n.t('sum.rewardsTitle') }}</h3>
               @if (summary.avatarTierUpgraded) {
                 <div class="mb-2 px-3 py-2 rounded-xl bg-gold/15 border border-gold/50 text-xs text-gold font-bold">
-                  {{ i18n.t('sum.avatarUpgraded', { tier: summary.avatarTier }) }}
+                  {{ i18n.t('sum.avatarUpgraded', { tier: i18n.avatarTierLabel(summary.avatarTier) }) }}
                 </div>
               }
               <div class="space-y-2">

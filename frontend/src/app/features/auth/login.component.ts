@@ -115,8 +115,9 @@ import { UserRole } from '../../core/models/gymrpg.models';
               <div class="grid grid-cols-2 gap-2">
                 <button
                   type="button"
+                  [disabled]="loading()"
                   (click)="quickLogin('sportiv.privat@gymrpg.ro')"
-                  class="card-inset p-2.5 text-left hover:border-volt/60 transition group">
+                  class="card-inset p-2.5 text-left hover:border-volt/60 transition group disabled:opacity-50">
                   <div class="flex items-center justify-between">
                     <span class="font-display font-bold uppercase text-xs text-volt">{{ i18n.t('login.demoS1') }}</span>
                     <span class="text-iron-500 group-hover:text-volt text-xs">→</span>
@@ -126,8 +127,9 @@ import { UserRole } from '../../core/models/gymrpg.models';
 
                 <button
                   type="button"
+                  [disabled]="loading()"
                   (click)="quickLogin('antrenor@gymrpg.ro')"
-                  class="card-inset p-2.5 text-left hover:border-ice/60 transition group">
+                  class="card-inset p-2.5 text-left hover:border-ice/60 transition group disabled:opacity-50">
                   <div class="flex items-center justify-between">
                     <span class="font-display font-bold uppercase text-xs text-ice">{{ i18n.t('login.demoS2') }}</span>
                     <span class="text-iron-500 group-hover:text-ice text-xs">→</span>
@@ -137,8 +139,9 @@ import { UserRole } from '../../core/models/gymrpg.models';
 
                 <button
                   type="button"
+                  [disabled]="loading()"
                   (click)="quickLogin('sportiv.public@gymrpg.ro')"
-                  class="card-inset p-2.5 text-left hover:border-gold/60 transition group">
+                  class="card-inset p-2.5 text-left hover:border-gold/60 transition group disabled:opacity-50">
                   <div class="flex items-center justify-between">
                     <span class="font-display font-bold uppercase text-xs text-gold">{{ i18n.t('login.demoS3') }}</span>
                     <span class="text-iron-500 group-hover:text-gold text-xs">→</span>
@@ -148,8 +151,9 @@ import { UserRole } from '../../core/models/gymrpg.models';
 
                 <button
                   type="button"
+                  [disabled]="loading()"
                   (click)="quickLogin('admin@gymrpg.ro')"
-                  class="card-inset p-2.5 text-left hover:border-ember/60 transition group">
+                  class="card-inset p-2.5 text-left hover:border-ember/60 transition group disabled:opacity-50">
                   <div class="flex items-center justify-between">
                     <span class="font-display font-bold uppercase text-xs text-ember">{{ i18n.t('login.demoS4') }}</span>
                     <span class="text-iron-500 group-hover:text-ember text-xs">→</span>
@@ -160,8 +164,9 @@ import { UserRole } from '../../core/models/gymrpg.models';
 
               <button
                 type="button"
+                [disabled]="loading()"
                 (click)="quickLogin('antrenor2@gymrpg.ro')"
-                class="mt-2 w-full py-2 px-3 rounded-xl bg-iron-950 border border-iron-800 hover:border-blood/50 text-[11px] text-iron-400 hover:text-iron-200 transition">
+                class="mt-2 w-full py-2 px-3 rounded-xl bg-iron-950 border border-iron-800 hover:border-blood/50 text-[11px] text-iron-400 hover:text-iron-200 transition disabled:opacity-50">
                 {{ i18n.t('login.demo403') }}
               </button>
             </div>
@@ -188,24 +193,45 @@ export class LoginComponent {
   role: UserRole = 'Athlete';
 
   quickLogin(accountEmail: string): void {
+    if (this.loading()) return;
     this.emailOrUsername = accountEmail;
     this.password = 'Demo123!';
     this.submit();
   }
 
   submit(): void {
+    if (this.loading()) return;
     this.errorMsg.set('');
+
+    if (this.isRegister()) {
+      if (!this.fullName.trim() || !this.username.trim() || !this.email.trim() || !this.password) {
+        this.errorMsg.set(this.i18n.t('login.missingFields'));
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email.trim())) {
+        this.errorMsg.set(this.i18n.t('login.invalidEmail'));
+        return;
+      }
+      if (this.password.length < 6) {
+        this.errorMsg.set(this.i18n.t('login.shortPassword'));
+        return;
+      }
+    } else if (!this.emailOrUsername.trim() || !this.password) {
+      this.errorMsg.set(this.i18n.t('login.missingFields'));
+      return;
+    }
+
     this.loading.set(true);
 
     const obs = this.isRegister()
       ? this.auth.register({
-          username: this.username,
-          email: this.email,
-          fullName: this.fullName,
+          username: this.username.trim(),
+          email: this.email.trim(),
+          fullName: this.fullName.trim(),
           password: this.password,
           role: this.role,
         })
-      : this.auth.login(this.emailOrUsername, this.password);
+      : this.auth.login(this.emailOrUsername.trim(), this.password);
 
     obs.subscribe({
       next: (res) => {

@@ -36,12 +36,14 @@ public class TrainerService : ITrainerService
     {
         var visible = await _queries.GetAthletesVisibleToTrainerAsync(trainerId, search, ct);
         var since30d = DateTime.UtcNow.AddDays(-30);
+        var summariesByUserId = await _queries.GetAthleteSessionSummariesAsync(visible.Select(v => v.Athlete.Id), since30d, ct);
         var list = new List<TrainerAthleteListItemDto>(visible.Count);
 
         foreach (var (athlete, isWhitelisted) in visible)
         {
-            var sessions = await _queries.GetUserSessionsWithSetsAsync(athlete.Id, since30d, ct: ct);
-            double avgCompliance = sessions.Count > 0 ? Math.Round(sessions.Average(s => s.TimerCompliance), 1) : 0.0;
+            summariesByUserId.TryGetValue(athlete.Id, out var summary);
+            int sessionsLast30d = summary?.SessionsLast30Days ?? 0;
+            double avgCompliance = summary?.AverageTimerCompliance ?? 0.0;
             double symmetry = _xpService.CalculateSymmetryIndex(athlete.MuscleProgress.Select(p => p.Level).ToList());
             string weakest = athlete.MuscleProgress.OrderBy(p => p.Level).ThenBy(p => p.TotalXp).FirstOrDefault()?.MuscleGroup?.Name ?? "N/A";
 
@@ -53,11 +55,11 @@ public class TrainerService : ITrainerService
                 isWhitelisted ? "Acces explicit (Whitelist)" : "Profil Public",
                 athlete.CurrentStreak,
                 athlete.TotalXp,
-                sessions.Count,
+                sessionsLast30d,
                 avgCompliance,
                 symmetry,
                 weakest,
-                sessions.FirstOrDefault()?.CompletedAtUtc));
+                summary?.LastWorkoutAtUtc));
         }
 
         return list
@@ -109,7 +111,7 @@ public class TrainerService : ITrainerService
             weakest,
             diagnosticNote,
             radarAxes,
-            quests.Select(DomainMappers.MapQuest).ToList(),
+            quests.Where(q => !q.IsCompleted).Select(DomainMappers.MapQuest).ToList(),
             sessions30d.Take(10).Select(DomainMappers.MapSessionHistory).ToList());
     }
 

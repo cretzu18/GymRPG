@@ -8,7 +8,7 @@ export interface PersistedTimerState {
   startedAtMs: number;
   targetRestSec: number;
   lastExecutionSec: number;
-  lastRestTakenSec: number;
+  lastRestTakenSec: number | null;
 }
 
 const TIMER_STORAGE_KEY = 'gymrpg_active_timer_v1';
@@ -27,7 +27,7 @@ export class TimerService {
   readonly targetRestSec = signal<number>(75);
   readonly elapsedSec = signal<number>(0);
   readonly lastExecutionSec = signal<number>(30);
-  readonly lastRestTakenSec = signal<number>(75);
+  readonly lastRestTakenSec = signal<number | null>(null);
 
   readonly remainingRestSec = computed(() => {
     if (this.mode() !== 'rest') return this.targetRestSec();
@@ -78,19 +78,20 @@ export class TimerService {
    */
   finishSetAndStartRest(targetRestSec: number): { executionSec: number; restTakenSec: number } {
     const measuredExec =
-      this.mode() === 'execution' && this.elapsedSec() > 0
-        ? this.elapsedSec()
+      this.mode() === 'execution'
+        ? Math.max(1, this.elapsedSec())
         : 32;
 
+    const recordedRest = this.lastRestTakenSec();
     const measuredRest =
-      this.mode() === 'rest' && this.elapsedSec() > 0
+      this.mode() === 'rest'
         ? this.elapsedSec()
-        : this.lastRestTakenSec() > 0
-          ? this.lastRestTakenSec()
+        : recordedRest !== null
+          ? recordedRest
           : targetRestSec;
 
     this.lastExecutionSec.set(measuredExec);
-    this.lastRestTakenSec.set(targetRestSec);
+    this.lastRestTakenSec.set(null);
     this.targetRestSec.set(targetRestSec);
     this.mode.set('rest');
     this.startedAtMs.set(Date.now());
@@ -116,7 +117,7 @@ export class TimerService {
     this.startedAtMs.set(0);
     this.elapsedSec.set(0);
     this.lastExecutionSec.set(30);
-    this.lastRestTakenSec.set(75);
+    this.lastRestTakenSec.set(null);
     this.stopTicking();
     localStorage.removeItem(TIMER_STORAGE_KEY);
   }
@@ -163,7 +164,7 @@ export class TimerService {
       const state = JSON.parse(raw) as PersistedTimerState;
       this.targetRestSec.set(state.targetRestSec || 75);
       this.lastExecutionSec.set(state.lastExecutionSec || 30);
-      this.lastRestTakenSec.set(state.lastRestTakenSec || 75);
+      this.lastRestTakenSec.set(typeof state.lastRestTakenSec === 'number' ? state.lastRestTakenSec : null);
       if (state.mode !== 'idle' && state.startedAtMs > 0) {
         const diffSec = Math.max(0, Math.floor((Date.now() - state.startedAtMs) / 1000));
         if (diffSec < 3600) {
@@ -171,6 +172,8 @@ export class TimerService {
           this.startedAtMs.set(state.startedAtMs);
           this.elapsedSec.set(diffSec);
           this.ensureTicking();
+        } else {
+          localStorage.removeItem(TIMER_STORAGE_KEY);
         }
       }
     } catch {

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using GymRPG.Application.DTOs.Exercises;
 using GymRPG.Application.DTOs.Gamification;
 using GymRPG.Application.DTOs.Workouts;
@@ -27,6 +28,7 @@ public interface IWorkoutService
 
 public class WorkoutService : IWorkoutService
 {
+    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> UserCompletionLocks = new();
     private readonly IUnitOfWork _uow;
     private readonly IGymRpgQueries _queries;
     private readonly IXpCalculationService _xpService;
@@ -86,19 +88,25 @@ public class WorkoutService : IWorkoutService
     {
         if (string.IsNullOrWhiteSpace(request.Name))
             throw new ValidationException("Numele șablonului este obligatoriu.");
+        var name = request.Name.Trim();
+        var description = request.Description?.Trim() ?? string.Empty;
+        if (name.Length > 120)
+            throw new ValidationException("Numele șablonului nu poate depăși 120 de caractere.");
+        if (description.Length > 400)
+            throw new ValidationException("Descrierea șablonului nu poate depăși 400 de caractere.");
         if (request.Exercises is null || request.Exercises.Count == 0)
             throw new ValidationException("Șablonul trebuie să conțină cel puțin un exercițiu.");
 
         var exerciseIds = request.Exercises.Select(e => e.ExerciseId).Distinct().ToList();
-        var existing = await _queries.GetExercisesByIdsWithMusclesAsync(exerciseIds, ct);
+        var existing = await _queries.GetExercisesByIdsWithMusclesAsync(exerciseIds, activeOnly: true, ct);
         if (existing.Count != exerciseIds.Count)
-            throw new ValidationException("Unul sau mai multe exerciții selectate nu există.");
+            throw new ValidationException("Unul sau mai multe exerciții selectate nu există sau sunt dezactivate.");
 
         var template = new WorkoutTemplate
         {
             UserId = userId,
-            Name = request.Name.Trim(),
-            Description = request.Description?.Trim() ?? string.Empty,
+            Name = name,
+            Description = description,
             CreatedAtUtc = DateTime.UtcNow
         };
 
@@ -157,9 +165,7 @@ public class WorkoutService : IWorkoutService
                         s.WeightKg,
                         s.Reps,
                         s.ExecutionSec,
-                        te.Exercise.IsTimed
-                            ? Math.Round(s.ExecutionSec * (s.WeightKg > 0 ? s.WeightKg : XpCalculationService.TimedEquivalentWeightKg), 1)
-                            : Math.Round(s.WeightKg * s.Reps, 1))).ToList()
+                        Math.Round(XpCalculationService.CalculateRawVolume(te.Exercise.IsTimed, s.WeightKg, s.Reps, s.ExecutionSec), 1))).ToList()
                     : new List<PreviousSetDto>();
 
                 return new PreparedTemplateExerciseDto(
@@ -195,9 +201,7 @@ public class WorkoutService : IWorkoutService
             s.WeightKg,
             s.Reps,
             s.ExecutionSec,
-            exercise.IsTimed
-                ? Math.Round(s.ExecutionSec * (s.WeightKg > 0 ? s.WeightKg : XpCalculationService.TimedEquivalentWeightKg), 1)
-                : Math.Round(s.WeightKg * s.Reps, 1))).ToList();
+            Math.Round(XpCalculationService.CalculateRawVolume(exercise.IsTimed, s.WeightKg, s.Reps, s.ExecutionSec), 1))).ToList();
     }
 
     public async Task<WorkoutSummaryDto> CompleteWorkoutAsync(Guid userId, CompleteWorkoutRequest request, CancellationToken ct = default)
@@ -205,247 +209,313 @@ public class WorkoutService : IWorkoutService
         if (request.Sets is null || request.Sets.Count == 0)
             throw new ValidationException("Sesiunea de antrenament trebuie să conțină cel puțin o serie bifată.");
 
-        var user = await _uow.Users.GetByIdAsync(userId, ct)
-            ?? throw new NotFoundException(nameof(User), userId);
+        var sessionName = string.IsNullOrWhiteSpace(request.Name) ? "Sesiune de antrenament" : request.Name.Trim();
+        if (sessionName.Length > 120)
+            throw new ValidationException("Numele sesiunii nu poate depăși 120 de caractere.");
 
-        var exerciseIds = request.Sets.Select(s => s.ExerciseId).Distinct().ToList();
-        var exercises = await _queries.GetExercisesByIdsWithMusclesAsync(exerciseIds, ct);
-        if (exercises.Count != exerciseIds.Count)
-            throw new ValidationException("Unul sau mai multe exerciții din sesiune nu există în catalog.");
-
-        var exercisesById = exercises.ToDictionary(e => e.Id);
-        var lastSetsByExercise = await _queries.GetLastSetsForExercisesAsync(userId, exerciseIds, ct);
-
-        var previousSetVolumes = new Dictionary<(Guid, int), double>();
-        foreach (var (exId, prevSets) in lastSetsByExercise)
+        var seenSetKeys = new HashSet<(Guid ExerciseId, int SetOrder)>();
+        foreach (var s in request.Sets)
         {
-            var ex = exercisesById[exId];
-            foreach (var s in prevSets)
-            {
-                double vol = ex.IsTimed
-                    ? s.ExecutionSec * (s.WeightKg > 0 ? s.WeightKg : XpCalculationService.TimedEquivalentWeightKg)
-                    : s.WeightKg * s.Reps;
-                previousSetVolumes[(exId, s.SetOrder)] = vol;
-            }
+            if (s.SetOrder < 1 || s.SetOrder > 50)
+                throw new ValidationException("Numărul seriei (SetOrder) trebuie să fie între 1 și 50.");
+            if (!seenSetKeys.Add((s.ExerciseId, s.SetOrder)))
+                throw new ValidationException("Sesiunea conține serii duplicate pentru același exercițiu și același număr de serie.");
+            if (!double.IsFinite(s.WeightKg) || s.WeightKg < 0 || s.WeightKg > 1000)
+                throw new ValidationException("Greutatea unei serii trebuie să fie între 0 și 1000 kg.");
+            if (s.Reps < 0 || s.Reps > 500)
+                throw new ValidationException("Numărul de repetări trebuie să fie între 0 și 500.");
+            if (s.ExecutionSec < 0 || s.ExecutionSec > 3600)
+                throw new ValidationException("Durata de execuție trebuie să fie între 0 și 3600 secunde.");
+            if (s.RestTakenSec < 0 || s.RestTakenSec > 3600)
+                throw new ValidationException("Durata pauzei trebuie să fie între 0 și 3600 secunde.");
         }
 
-        var calcInputs = request.Sets
-            .Select(s => new SetCalculationInput(s.ExerciseId, s.SetOrder, s.WeightKg, s.Reps, s.ExecutionSec, s.RestTakenSec))
-            .ToList();
-
-        var xpResult = _xpService.CalculateSessionXp(calcInputs, exercisesById, previousSetVolumes);
-
-        // Pentru profilurile PUBLIC calculăm poziția în clasamentul săptămânal ÎNAINTE de sesiune (Scenariul 3)
-        var weekStartUtc = DateTime.UtcNow.AddDays(-7);
-        int? rankBefore = null;
-        Dictionary<Guid, int>? publicWeeklyXpMap = null;
-        List<User>? publicAthletes = null;
-
-        if (user.VisibilityMode == ProfileVisibility.Public)
+        var userLock = UserCompletionLocks.GetOrAdd(userId, _ => new SemaphoreSlim(1, 1));
+        await userLock.WaitAsync(ct);
+        try
         {
-            publicAthletes = await _queries.GetPublicAthletesWithProgressAndBadgesAsync(ct);
-            publicWeeklyXpMap = await _queries.GetWeeklyXpByUserIdsAsync(publicAthletes.Select(a => a.Id), weekStartUtc, ct);
-            var rankedBefore = publicAthletes
-                .OrderByDescending(a => publicWeeklyXpMap.GetValueOrDefault(a.Id, 0))
-                .ThenByDescending(a => a.TotalXp)
-                .Select((a, idx) => new { a.Id, Rank = idx + 1 })
-                .ToList();
-            rankBefore = rankedBefore.FirstOrDefault(r => r.Id == user.Id)?.Rank;
-        }
-
-        var muscleProgressList = await _queries.GetUserMuscleProgressAsync(userId, track: true, ct);
-        var activeQuests = await _queries.GetUserQuestsWithMusclesAsync(userId, track: true, ct);
-        var allBadges = await _queries.GetAllBadgesAsync(ct);
-        var ownedBadgeIds = (await _queries.GetUserBadgesAsync(userId, ct)).Select(ub => ub.BadgeId).ToHashSet();
-
-        return await _uow.ExecuteInTransactionAsync(async token =>
-        {
-            var previousAvatarTier = user.AvatarTier;
-
-            // 1. Actualizare UserMuscleProgress pe cele 6 axe
-            var muscleDeltas = new List<MuscleXpDeltaDto>();
-            foreach (var mp in muscleProgressList.OrderBy(p => p.MuscleGroupId))
+            return await _uow.ExecuteInTransactionAsync(async token =>
             {
-                int deltaXp = xpResult.DeltaXpByMuscleGroup.GetValueOrDefault(mp.MuscleGroupId, 0);
-                int prevLevel = mp.Level;
+                var user = await _uow.Users.GetByIdAsync(userId, token)
+                    ?? throw new NotFoundException(nameof(User), userId);
 
-                mp.TotalXp += deltaXp;
-                mp.Level = _xpService.CalculateLevel(mp.TotalXp);
-                mp.RadarScore = _xpService.CalculateRadarScore(mp.Level);
-                mp.UpdatedAtUtc = DateTime.UtcNow;
+                var exerciseIds = request.Sets.Select(s => s.ExerciseId).Distinct().ToList();
+                var exercises = await _queries.GetExercisesByIdsWithMusclesAsync(exerciseIds, activeOnly: true, token);
+                if (exercises.Count != exerciseIds.Count)
+                    throw new ValidationException("Unul sau mai multe exerciții din sesiune nu există sau sunt dezactivate.");
 
-                muscleDeltas.Add(new MuscleXpDeltaDto(
-                    mp.MuscleGroupId,
-                    mp.MuscleGroup.Code,
-                    mp.MuscleGroup.Name,
-                    mp.MuscleGroup.SvgZoneCode,
-                    deltaXp,
-                    prevLevel,
-                    mp.Level,
-                    mp.TotalXp,
-                    mp.RadarScore,
-                    mp.Level > prevLevel));
-            }
-
-            double newSymmetry = _xpService.CalculateSymmetryIndex(muscleProgressList.Select(p => p.Level).ToList());
-
-            // 2. Creare WorkoutSession + WorkoutSets (cu XpAwardedSnapshot pentru integritate istorică S4)
-            var startedAtUtc = request.StartedAtUtc == default
-                ? DateTime.UtcNow.AddSeconds(-Math.Max(60, request.ActiveDurationSec))
-                : request.StartedAtUtc.Kind == DateTimeKind.Unspecified
-                    ? DateTime.SpecifyKind(request.StartedAtUtc, DateTimeKind.Utc)
-                    : request.StartedAtUtc.ToUniversalTime();
-
-            var session = new WorkoutSession
-            {
-                UserId = user.Id,
-                TemplateId = request.TemplateId,
-                Name = string.IsNullOrWhiteSpace(request.Name) ? "Sesiune de antrenament" : request.Name.Trim(),
-                StartedAtUtc = startedAtUtc,
-                CompletedAtUtc = DateTime.UtcNow,
-                ActiveDurationSec = Math.Max(60, request.ActiveDurationSec),
-                TimerCompliance = xpResult.TimerCompliancePercent,
-                XpEarned = xpResult.TotalSessionXp,
-                SymmetrySnapshot = newSymmetry,
-                RankBefore = rankBefore
-            };
-
-            for (int i = 0; i < request.Sets.Count; i++)
-            {
-                var reqSet = request.Sets[i];
-                var calcSet = xpResult.Sets[i];
-                session.Sets.Add(new WorkoutSet
+                var exercisesById = exercises.ToDictionary(e => e.Id);
+                foreach (var s in request.Sets)
                 {
-                    SessionId = session.Id,
-                    ExerciseId = reqSet.ExerciseId,
-                    SetOrder = reqSet.SetOrder,
-                    WeightKg = reqSet.WeightKg,
-                    Reps = reqSet.Reps,
-                    ExecutionSec = reqSet.ExecutionSec,
-                    RestTakenSec = reqSet.RestTakenSec,
-                    IsPrOverload = calcSet.IsPrOverload,
-                    IsTimerCompliant = calcSet.IsTimerCompliant,
-                    XpAwardedSnapshot = calcSet.XpAwarded
-                });
-            }
+                    var ex = exercisesById[s.ExerciseId];
+                    if (ex.IsTimed && s.ExecutionSec < 1)
+                        throw new ValidationException($"Exercițiul cronometrat '{ex.Name}' necesită o durată de cel puțin 1 secundă.");
+                    if (!ex.IsTimed && s.Reps < 1)
+                        throw new ValidationException($"Exercițiul '{ex.Name}' necesită cel puțin 1 repetare.");
+                }
 
-            // 3. Calcul poziție DUPĂ sesiune pentru profil PUBLIC (Scenariul 3)
-            int? rankAfter = null;
-            int weeklyXpAfter = 0;
-            int? symmetryRankAfter = null;
-            int? pointsToNextRank = null;
-            string? nextRivalName = null;
-
-            if (user.VisibilityMode == ProfileVisibility.Public && publicAthletes is not null && publicWeeklyXpMap is not null)
-            {
-                weeklyXpAfter = publicWeeklyXpMap.GetValueOrDefault(user.Id, 0) + xpResult.TotalSessionXp;
-                publicWeeklyXpMap[user.Id] = weeklyXpAfter;
-
-                var rankedAfter = publicAthletes
-                    .Select(a => new
-                    {
-                        a.Id,
-                        a.FullName,
-                        WeeklyXp = publicWeeklyXpMap.GetValueOrDefault(a.Id, 0),
-                        TotalXp = a.Id == user.Id ? user.TotalXp + xpResult.TotalSessionXp : a.TotalXp,
-                        Symmetry = a.Id == user.Id
-                            ? newSymmetry
-                            : _xpService.CalculateSymmetryIndex(a.MuscleProgress.Select(p => p.Level).ToList())
-                    })
-                    .OrderByDescending(x => x.WeeklyXp)
-                    .ThenByDescending(x => x.TotalXp)
-                    .ToList();
-
-                int userIndex = rankedAfter.FindIndex(x => x.Id == user.Id);
-                if (userIndex >= 0)
+                Guid? validatedTemplateId = null;
+                Dictionary<Guid, int>? targetRestByExerciseId = null;
+                if (request.TemplateId.HasValue)
                 {
-                    rankAfter = userIndex + 1;
-                    if (userIndex > 0)
+                    var template = await _queries.GetTemplateWithExercisesAsync(request.TemplateId.Value, token);
+                    if (template is not null)
                     {
-                        var rivalAbove = rankedAfter[userIndex - 1];
-                        pointsToNextRank = Math.Max(0, rivalAbove.WeeklyXp - weeklyXpAfter + 1);
-                        nextRivalName = rivalAbove.FullName;
+                        if (template.UserId != userId)
+                            throw new ForbiddenAccessException("Nu aveți acces la acest șablon de antrenament.");
+                        validatedTemplateId = template.Id;
+                        targetRestByExerciseId = new Dictionary<Guid, int>();
+                        foreach (var te in template.Exercises)
+                        {
+                            targetRestByExerciseId[te.ExerciseId] = te.RestSec > 0 ? te.RestSec : te.Exercise.DefaultRestSec;
+                        }
                     }
                 }
 
-                var symRanked = rankedAfter
-                    .OrderByDescending(x => x.Symmetry)
-                    .ThenByDescending(x => x.WeeklyXp)
+                var lastSetsByExercise = await _queries.GetLastSetsForExercisesAsync(userId, exerciseIds, token);
+                var lastSessionCompletedAtUtc = await _queries.GetLatestSessionCompletedAtUtcAsync(userId, token);
+
+                var previousSetVolumes = new Dictionary<(Guid, int), double>();
+                foreach (var (exId, prevSets) in lastSetsByExercise)
+                {
+                    var ex = exercisesById[exId];
+                    foreach (var s in prevSets)
+                    {
+                        double vol = XpCalculationService.CalculateRawVolume(ex.IsTimed, s.WeightKg, s.Reps, s.ExecutionSec);
+                        previousSetVolumes[(exId, s.SetOrder)] = vol;
+                    }
+                }
+
+                var calcInputs = request.Sets
+                    .Select(s => new SetCalculationInput(s.ExerciseId, s.SetOrder, s.WeightKg, s.Reps, s.ExecutionSec, s.RestTakenSec))
                     .ToList();
-                int symIdx = symRanked.FindIndex(x => x.Id == user.Id);
-                if (symIdx >= 0) symmetryRankAfter = symIdx + 1;
 
-                session.RankAfter = rankAfter;
-            }
+                var xpResult = _xpService.CalculateSessionXp(calcInputs, exercisesById, previousSetVolumes, targetRestByExerciseId);
 
-            // 4. Delegare polimorfică către strategia de gamificare (Self vs. Competitive)
-            var strategy = _strategyResolver.Resolve(user.VisibilityMode);
-            var strategyResult = strategy.Apply(new GamificationContext(
-                user,
-                session,
-                xpResult.SessionVolumeByPrimaryMuscle,
-                newSymmetry,
-                activeQuests,
-                rankBefore,
-                rankAfter,
-                weeklyXpAfter,
-                symmetryRankAfter,
-                pointsToNextRank,
-                nextRivalName));
+                // Pentru profilurile PUBLIC calculăm poziția în clasamentul săptămânal ÎNAINTE de sesiune (Scenariul 3)
+                var completedAtUtc = DateTime.UtcNow;
+                var weekStartUtc = completedAtUtc.AddDays(-7);
+                int? rankBefore = null;
+                Dictionary<Guid, int>? publicWeeklyXpMap = null;
+                List<User>? publicAthletes = null;
 
-            user.TotalXp += xpResult.TotalSessionXp + strategyResult.QuestBonusXp;
-            user.AvatarTier = _rewardService.EvaluateAvatarTier(user);
+                if (user.VisibilityMode == ProfileVisibility.Public)
+                {
+                    publicAthletes = await _queries.GetPublicAthletesWithProgressAndBadgesAsync(token);
+                    publicWeeklyXpMap = await _queries.GetWeeklyXpByUserIdsAsync(publicAthletes.Select(a => a.Id), weekStartUtc, token);
+                    var rankedBefore = publicAthletes
+                        .OrderByDescending(a => publicWeeklyXpMap.GetValueOrDefault(a.Id, 0))
+                        .ThenByDescending(a => a.TotalXp)
+                        .Select((a, idx) => new { a.Id, Rank = idx + 1 })
+                        .ToList();
+                    rankBefore = rankedBefore.FirstOrDefault(r => r.Id == user.Id)?.Rank;
+                }
 
-            // 5. Evaluare și persistare insigne simbolice noi
-            var newlyUnlocked = _rewardService.EvaluateNewBadges(
-                user,
-                xpResult.TimerCompliancePercent,
-                xpResult.SessionVolumeByPrimaryMuscle,
-                newSymmetry,
-                allBadges,
-                ownedBadgeIds);
+                var muscleProgressList = await _queries.GetUserMuscleProgressAsync(userId, track: true, token);
+                var activeQuests = await _queries.GetUserQuestsWithMusclesAsync(userId, track: true, token);
+                var allBadges = await _queries.GetAllBadgesAsync(token);
+                var ownedBadgeIds = (await _queries.GetUserBadgesAsync(userId, token)).Select(ub => ub.BadgeId).ToHashSet();
 
-            var unlockedDtos = new List<UnlockedBadgeDto>();
-            foreach (var badge in newlyUnlocked)
-            {
-                var ub = new UserBadge
+                var previousAvatarTier = user.AvatarTier;
+
+                // 1. Actualizare UserMuscleProgress pe cele 6 axe
+                var muscleDeltas = new List<MuscleXpDeltaDto>();
+                foreach (var mp in muscleProgressList.OrderBy(p => p.MuscleGroupId))
+                {
+                    int deltaXp = xpResult.DeltaXpByMuscleGroup.GetValueOrDefault(mp.MuscleGroupId, 0);
+                    int prevLevel = mp.Level;
+
+                    mp.TotalXp += deltaXp;
+                    mp.Level = _xpService.CalculateLevel(mp.TotalXp);
+                    mp.RadarScore = _xpService.CalculateRadarScore(mp.Level);
+                    mp.UpdatedAtUtc = completedAtUtc;
+
+                    muscleDeltas.Add(new MuscleXpDeltaDto(
+                        mp.MuscleGroupId,
+                        mp.MuscleGroup.Code,
+                        mp.MuscleGroup.Name,
+                        mp.MuscleGroup.SvgZoneCode,
+                        deltaXp,
+                        prevLevel,
+                        mp.Level,
+                        mp.TotalXp,
+                        mp.RadarScore,
+                        mp.Level > prevLevel));
+                }
+
+                double newSymmetry = _xpService.CalculateSymmetryIndex(muscleProgressList.Select(p => p.Level).ToList());
+
+                // 2. Creare WorkoutSession + WorkoutSets (cu XpAwardedSnapshot pentru integritate istorică S4)
+                var startedAtUtc = request.StartedAtUtc == default
+                    ? completedAtUtc.AddSeconds(-Math.Max(60, request.ActiveDurationSec))
+                    : request.StartedAtUtc.Kind == DateTimeKind.Unspecified
+                        ? DateTime.SpecifyKind(request.StartedAtUtc, DateTimeKind.Utc)
+                        : request.StartedAtUtc.ToUniversalTime();
+
+                var session = new WorkoutSession
                 {
                     UserId = user.Id,
-                    BadgeId = badge.Id,
-                    UnlockedAtUtc = DateTime.UtcNow,
-                    IsEquipped = ownedBadgeIds.Count == 0 && unlockedDtos.Count == 0
+                    TemplateId = validatedTemplateId,
+                    Name = sessionName,
+                    StartedAtUtc = startedAtUtc,
+                    CompletedAtUtc = completedAtUtc,
+                    ActiveDurationSec = Math.Max(60, request.ActiveDurationSec),
+                    TimerCompliance = xpResult.TimerCompliancePercent,
+                    XpEarned = xpResult.TotalSessionXp,
+                    SymmetrySnapshot = newSymmetry,
+                    RankBefore = rankBefore
                 };
-                await _uow.UserBadges.AddAsync(ub, token);
-                unlockedDtos.Add(DomainMappers.MapBadge(badge, ub.IsEquipped, ub.UnlockedAtUtc));
-            }
 
-            await _uow.WorkoutSessions.AddAsync(session, token);
-            _uow.Users.Update(user);
-            await _uow.SaveChangesAsync(token);
+                for (int i = 0; i < request.Sets.Count; i++)
+                {
+                    var reqSet = request.Sets[i];
+                    var calcSet = xpResult.Sets[i];
+                    session.Sets.Add(new WorkoutSet
+                    {
+                        SessionId = session.Id,
+                        ExerciseId = reqSet.ExerciseId,
+                        SetOrder = reqSet.SetOrder,
+                        WeightKg = reqSet.WeightKg,
+                        Reps = reqSet.Reps,
+                        ExecutionSec = reqSet.ExecutionSec,
+                        RestTakenSec = reqSet.RestTakenSec,
+                        IsPrOverload = calcSet.IsPrOverload,
+                        IsTimerCompliant = calcSet.IsTimerCompliant,
+                        XpAwardedSnapshot = calcSet.XpAwarded
+                    });
+                }
 
-            return new WorkoutSummaryDto(
-                session.Id,
-                session.Name,
-                xpResult.TotalSessionXp,
-                strategyResult.QuestBonusXp,
-                user.TotalXp,
-                user.CurrentStreak,
-                user.AvatarTier.ToString(),
-                user.AvatarTier > previousAvatarTier,
-                xpResult.TimerCompliancePercent,
-                xpResult.OverloadPrCount,
-                newSymmetry,
-                strategyResult.StrategyName,
-                muscleDeltas,
-                strategyResult.CompletedQuests,
-                unlockedDtos,
-                strategyResult.LeaderboardShift);
-        }, ct);
+                // 3. Calcul poziție DUPĂ sesiune pentru profil PUBLIC (incluzând QuestBonusXp la tie-breaker)
+                int? rankAfter = null;
+                int weeklyXpAfter = 0;
+                int? symmetryRankAfter = null;
+                int? pointsToNextRank = null;
+                string? nextRivalName = null;
+
+                if (user.VisibilityMode == ProfileVisibility.Public && publicAthletes is not null && publicWeeklyXpMap is not null)
+                {
+                    int projectedQuestBonusXp = SelfGamificationStrategy.PreviewQuestBonusXp(
+                        user.CurrentStreak,
+                        lastSessionCompletedAtUtc,
+                        completedAtUtc,
+                        activeQuests,
+                        xpResult.TimerCompliancePercent,
+                        xpResult.SessionVolumeByPrimaryMuscle);
+
+                    weeklyXpAfter = publicWeeklyXpMap.GetValueOrDefault(user.Id, 0) + xpResult.TotalSessionXp;
+                    publicWeeklyXpMap[user.Id] = weeklyXpAfter;
+
+                    var rankedAfter = publicAthletes
+                        .Select(a => new
+                        {
+                            a.Id,
+                            a.FullName,
+                            WeeklyXp = publicWeeklyXpMap.GetValueOrDefault(a.Id, 0),
+                            TotalXp = a.Id == user.Id ? user.TotalXp + xpResult.TotalSessionXp + projectedQuestBonusXp : a.TotalXp,
+                            Symmetry = a.Id == user.Id
+                                ? newSymmetry
+                                : _xpService.CalculateSymmetryIndex(a.MuscleProgress.Select(p => p.Level).ToList())
+                        })
+                        .OrderByDescending(x => x.WeeklyXp)
+                        .ThenByDescending(x => x.TotalXp)
+                        .ToList();
+
+                    int userIndex = rankedAfter.FindIndex(x => x.Id == user.Id);
+                    if (userIndex >= 0)
+                    {
+                        rankAfter = userIndex + 1;
+                        if (userIndex > 0)
+                        {
+                            var rivalAbove = rankedAfter[userIndex - 1];
+                            pointsToNextRank = Math.Max(0, rivalAbove.WeeklyXp - weeklyXpAfter + 1);
+                            nextRivalName = rivalAbove.FullName;
+                        }
+                    }
+
+                    var symRanked = rankedAfter
+                        .OrderByDescending(x => x.Symmetry)
+                        .ThenByDescending(x => x.WeeklyXp)
+                        .ToList();
+                    int symIdx = symRanked.FindIndex(x => x.Id == user.Id);
+                    if (symIdx >= 0) symmetryRankAfter = symIdx + 1;
+
+                    session.RankAfter = rankAfter;
+                }
+
+                // 4. Delegare polimorfică către strategia de gamificare (Self vs. Competitive)
+                var strategy = _strategyResolver.Resolve(user.VisibilityMode);
+                var strategyResult = strategy.Apply(new GamificationContext(
+                    user,
+                    session,
+                    xpResult.SessionVolumeByPrimaryMuscle,
+                    newSymmetry,
+                    activeQuests,
+                    rankBefore,
+                    rankAfter,
+                    weeklyXpAfter,
+                    symmetryRankAfter,
+                    pointsToNextRank,
+                    nextRivalName,
+                    lastSessionCompletedAtUtc));
+
+                user.TotalXp += xpResult.TotalSessionXp + strategyResult.QuestBonusXp;
+                user.AvatarTier = _rewardService.EvaluateAvatarTier(user);
+
+                // 5. Evaluare și persistare insigne simbolice noi
+                var newlyUnlocked = _rewardService.EvaluateNewBadges(
+                    user,
+                    xpResult.TimerCompliancePercent,
+                    xpResult.SessionVolumeByPrimaryMuscle,
+                    newSymmetry,
+                    allBadges,
+                    ownedBadgeIds);
+
+                var unlockedDtos = new List<UnlockedBadgeDto>();
+                foreach (var badge in newlyUnlocked)
+                {
+                    var ub = new UserBadge
+                    {
+                        UserId = user.Id,
+                        BadgeId = badge.Id,
+                        UnlockedAtUtc = completedAtUtc,
+                        IsEquipped = ownedBadgeIds.Count == 0 && unlockedDtos.Count == 0
+                    };
+                    await _uow.UserBadges.AddAsync(ub, token);
+                    unlockedDtos.Add(DomainMappers.MapBadge(badge, ub.IsEquipped, ub.UnlockedAtUtc));
+                }
+
+                await _uow.WorkoutSessions.AddAsync(session, token);
+                _uow.Users.Update(user);
+                await _uow.SaveChangesAsync(token);
+
+                return new WorkoutSummaryDto(
+                    session.Id,
+                    session.Name,
+                    xpResult.TotalSessionXp,
+                    strategyResult.QuestBonusXp,
+                    user.TotalXp,
+                    user.CurrentStreak,
+                    user.AvatarTier.ToString(),
+                    user.AvatarTier > previousAvatarTier,
+                    xpResult.TimerCompliancePercent,
+                    xpResult.OverloadPrCount,
+                    newSymmetry,
+                    strategyResult.StrategyName,
+                    muscleDeltas,
+                    strategyResult.CompletedQuests,
+                    unlockedDtos,
+                    strategyResult.LeaderboardShift);
+            }, ct);
+        }
+        finally
+        {
+            userLock.Release();
+        }
     }
 
     public async Task<IReadOnlyList<WorkoutSessionHistoryDto>> GetWorkoutHistoryAsync(Guid userId, int take = 20, CancellationToken ct = default)
     {
-        var sessions = await _queries.GetUserSessionsWithSetsAsync(userId, take: take, ct: ct);
+        var sessions = await _queries.GetUserSessionsWithSetsAsync(userId, take: Math.Clamp(take, 1, 50), ct: ct);
         return sessions.Select(DomainMappers.MapSessionHistory).ToList();
     }
 }

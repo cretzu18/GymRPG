@@ -19,6 +19,59 @@ import {
   imports: [CommonModule, FormsModule, RouterLink],
   template: `
     <div class="space-y-5 pb-4 animate-[rise_0.4s_ease_both]">
+      @if (offlineNotice()) {
+        <div class="p-3.5 rounded-2xl bg-ember/15 border border-ember/50 text-ember-300 text-xs flex items-center justify-between gap-2 font-medium">
+          <span>{{ offlineNotice() }}</span>
+          <button type="button" (click)="offlineNotice.set('')" class="text-ember font-bold text-base">&times;</button>
+        </div>
+      }
+
+      @if (hasActiveDraft()) {
+        <section class="p-3.5 rounded-2xl bg-volt/10 border border-volt/50 flex items-center justify-between gap-3">
+          <div>
+            <div class="font-display font-extrabold uppercase text-sm text-volt tracking-wide">
+              {{ i18n.t('dash.activeDraftTitle') }}
+            </div>
+            <div class="text-xs text-iron-300">{{ i18n.t('dash.activeDraftDesc') }}</div>
+          </div>
+          <a routerLink="/workout" class="btn btn-volt px-4 py-2 text-xs shrink-0">
+            {{ i18n.t('dash.resume') }}
+          </a>
+        </section>
+      }
+
+      @if (offlineStore.pendingCount() > 0) {
+        <section class="p-3.5 rounded-2xl bg-ember/15 border border-ember/50 space-y-2.5">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <div class="font-display font-extrabold uppercase text-sm text-ember-300 tracking-wide">
+                {{ i18n.t('dash.pendingTitle', { count: offlineStore.pendingCount() }) }}
+              </div>
+              <div class="text-xs text-iron-300">
+                {{ offlineStore.isOnline() ? i18n.t('dash.pendingOnline') : i18n.t('dash.pendingOffline') }}
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                (click)="syncPending()"
+                [disabled]="!offlineStore.isOnline() || syncing()"
+                class="btn btn-ember px-3.5 py-2 text-xs">
+                {{ syncing() ? i18n.t('dash.syncing') : i18n.t('dash.syncNow') }}
+              </button>
+              @if (syncError()) {
+                <button type="button" (click)="discardFirstPending()" class="btn btn-danger px-2.5 py-2 text-xs">
+                  {{ i18n.t('dash.discardPending') }}
+                </button>
+              }
+            </div>
+          </div>
+          @if (syncError()) {
+            <div class="text-xs text-rose-200">{{ syncError() }}</div>
+          }
+        </section>
+      }
+
       @if (loading()) {
         <div class="space-y-4">
           <div class="h-44 skeleton"></div>
@@ -91,40 +144,6 @@ import {
             </div>
           </div>
         </section>
-
-        @if (hasActiveDraft()) {
-          <section class="p-3.5 rounded-2xl bg-volt/10 border border-volt/50 flex items-center justify-between gap-3">
-            <div>
-              <div class="font-display font-extrabold uppercase text-sm text-volt tracking-wide">
-                {{ i18n.t('dash.activeDraftTitle') }}
-              </div>
-              <div class="text-xs text-iron-300">{{ i18n.t('dash.activeDraftDesc') }}</div>
-            </div>
-            <a routerLink="/workout" class="btn btn-volt px-4 py-2 text-xs shrink-0">
-              {{ i18n.t('dash.resume') }}
-            </a>
-          </section>
-        }
-
-        @if (offlineStore.pendingCount() > 0) {
-          <section class="p-3.5 rounded-2xl bg-ember/15 border border-ember/50 flex items-center justify-between gap-3">
-            <div>
-              <div class="font-display font-extrabold uppercase text-sm text-ember-300 tracking-wide">
-                {{ i18n.t('dash.pendingTitle', { count: offlineStore.pendingCount() }) }}
-              </div>
-              <div class="text-xs text-iron-300">
-                {{ offlineStore.isOnline() ? i18n.t('dash.pendingOnline') : i18n.t('dash.pendingOffline') }}
-              </div>
-            </div>
-            <button
-              type="button"
-              (click)="syncPending()"
-              [disabled]="!offlineStore.isOnline() || syncing()"
-              class="btn btn-ember px-3.5 py-2 text-xs shrink-0">
-              {{ syncing() ? i18n.t('dash.syncing') : i18n.t('dash.syncNow') }}
-            </button>
-          </section>
-        }
 
         <!-- Workout Templates -->
         <section>
@@ -223,7 +242,7 @@ import {
                   <div class="min-w-0">
                     <div class="text-sm font-bold text-white truncate">{{ s.name }}</div>
                     <div class="text-[11px] text-iron-400 mt-0.5">
-                      {{ s.completedAtUtc | date: 'dd MMM, HH:mm' }} · ⏱ {{ s.timerCompliance }}% · {{ s.setsCount }} {{ i18n.t('dash.sets') }}
+                      {{ s.completedAtUtc | date: 'dd MMM, HH:mm' : undefined : i18n.dateLocale() }} · ⏱ {{ s.timerCompliance }}% · {{ s.setsCount }} {{ i18n.t('dash.sets') }}
                     </div>
                   </div>
                   <div class="text-right shrink-0">
@@ -237,6 +256,14 @@ import {
             </div>
           </section>
         }
+      } @else {
+        <section class="card p-6 text-center space-y-3">
+          <div class="text-2xl">📡</div>
+          <p class="text-xs text-iron-300">{{ loadError() || i18n.t('common.loadError') }}</p>
+          <button type="button" (click)="loadDashboard()" class="btn btn-volt px-4 py-2 text-xs">
+            {{ i18n.t('common.retry') }}
+          </button>
+        </section>
       }
     </div>
 
@@ -252,6 +279,12 @@ import {
             <button type="button" (click)="showQuestModal.set(false)" class="btn btn-ghost w-8 h-8 text-base">&times;</button>
           </div>
 
+          @if (questError()) {
+            <div class="p-2.5 rounded-xl bg-blood/15 border border-blood/50 text-rose-200 text-xs">
+              {{ questError() }}
+            </div>
+          }
+
           <div class="space-y-3">
             <div>
               <label class="field-label">{{ i18n.t('dash.questTitle') }}</label>
@@ -264,7 +297,7 @@ import {
             <div class="grid grid-cols-2 gap-2.5">
               <div>
                 <label class="field-label">{{ i18n.t('dash.questType') }}</label>
-                <select [(ngModel)]="questType" class="field">
+                <select [(ngModel)]="questType" (ngModelChange)="onQuestTypeChange()" class="field">
                   <option value="Volume">{{ i18n.t('dash.typeVolume') }}</option>
                   <option value="Timer">{{ i18n.t('dash.typeTimer') }}</option>
                   <option value="Streak">{{ i18n.t('dash.typeStreak') }}</option>
@@ -272,7 +305,7 @@ import {
               </div>
               <div>
                 <label class="field-label">{{ i18n.t('dash.target') }}</label>
-                <input type="number" [(ngModel)]="questTarget" class="field" />
+                <input type="number" min="1" [(ngModel)]="questTarget" class="field" />
               </div>
             </div>
             @if (questType === 'Volume') {
@@ -288,7 +321,11 @@ import {
             }
           </div>
 
-          <button type="button" (click)="saveQuest()" class="btn btn-volt w-full py-3 text-sm">
+          <button
+            type="button"
+            (click)="saveQuest()"
+            [disabled]="savingQuest() || !questTitle.trim() || !(questTarget > 0)"
+            class="btn btn-volt w-full py-3 text-sm">
             {{ i18n.t('dash.saveQuest') }}
           </button>
         </div>
@@ -306,6 +343,12 @@ import {
             </div>
             <button type="button" (click)="showTemplateModal.set(false)" class="btn btn-ghost w-8 h-8 text-base">&times;</button>
           </div>
+
+          @if (tplError()) {
+            <div class="p-2.5 rounded-xl bg-blood/15 border border-blood/50 text-rose-200 text-xs">
+              {{ tplError() }}
+            </div>
+          }
 
           <div class="space-y-3">
             <div>
@@ -339,7 +382,7 @@ import {
           <button
             type="button"
             (click)="saveTemplate()"
-            [disabled]="!tplName.trim() || selectedExIds().size === 0"
+            [disabled]="savingTemplate() || !tplName.trim() || selectedExIds().size === 0"
             class="btn btn-volt w-full py-3 text-sm">
             {{ i18n.t('dash.saveTemplate') }}
           </button>
@@ -356,11 +399,16 @@ export class DashboardComponent implements OnInit {
   readonly i18n = inject(I18nService);
 
   readonly loading = signal(true);
+  readonly loadError = signal('');
+  readonly offlineNotice = signal('');
   readonly data = signal<DashboardDto | null>(null);
   readonly hasActiveDraft = signal(false);
   readonly syncing = signal(false);
+  readonly syncError = signal('');
 
   readonly showQuestModal = signal(false);
+  readonly savingQuest = signal(false);
+  readonly questError = signal('');
   readonly muscleGroups = signal<MuscleGroupDto[]>([]);
   questTitle = '';
   questDesc = '';
@@ -369,6 +417,8 @@ export class DashboardComponent implements OnInit {
   questTarget = 2500;
 
   readonly showTemplateModal = signal(false);
+  readonly savingTemplate = signal(false);
+  readonly tplError = signal('');
   readonly catalogExercises = signal<ExerciseDto[]>([]);
   readonly selectedExIds = signal<Set<string>>(new Set());
   tplName = '';
@@ -377,20 +427,28 @@ export class DashboardComponent implements OnInit {
   ngOnInit(): void {
     const uid = this.auth.currentUser()?.id;
     if (uid) {
+      this.offlineStore.setCurrentUser(uid);
       this.hasActiveDraft.set(!!this.offlineStore.loadDraft(uid));
+    }
+    if (typeof history !== 'undefined' && history.state?.offlineSaved) {
+      this.offlineNotice.set(this.i18n.t('wk.offlineSavedMsg'));
     }
     this.loadDashboard();
   }
 
   loadDashboard(): void {
     this.loading.set(true);
+    this.loadError.set('');
     this.api.getDashboard().subscribe({
       next: (res) => {
         this.data.set(res);
         this.auth.updateLocalUser(res.user);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (err) => {
+        this.loading.set(false);
+        this.loadError.set(err?.error?.detail ?? this.i18n.t('common.loadError'));
+      },
     });
   }
 
@@ -399,54 +457,100 @@ export class DashboardComponent implements OnInit {
   }
 
   syncPending(): void {
-    const pending = this.offlineStore.getPendingSubmissions();
+    const uid = this.auth.currentUser()?.id;
+    if (!uid) return;
+    const pending = this.offlineStore.getPendingSubmissions(uid);
     if (pending.length === 0) return;
     this.syncing.set(true);
+    this.syncError.set('');
     this.api.completeWorkout(pending[0]).subscribe({
       next: () => {
-        this.offlineStore.shiftPendingSubmission();
+        this.offlineStore.shiftPendingSubmission(uid);
         this.syncing.set(false);
-        this.loadDashboard();
+        if (this.offlineStore.pendingCount() > 0) {
+          this.syncPending();
+        } else {
+          this.loadDashboard();
+        }
       },
-      error: () => this.syncing.set(false),
+      error: (err) => {
+        this.syncing.set(false);
+        this.syncError.set(err?.error?.detail ?? this.i18n.t('dash.syncErr'));
+      },
     });
+  }
+
+  discardFirstPending(): void {
+    const uid = this.auth.currentUser()?.id;
+    if (!uid) return;
+    this.offlineStore.shiftPendingSubmission(uid);
+    this.syncError.set('');
   }
 
   openQuestModal(): void {
     if (this.muscleGroups().length === 0) {
-      this.api.getMuscleGroups().subscribe((mgs) => this.muscleGroups.set(mgs));
+      this.api.getMuscleGroups().subscribe({
+        next: (mgs) => this.muscleGroups.set(mgs),
+        error: () => {},
+      });
     }
     this.questTitle = '';
     this.questDesc = '';
     this.questType = 'Volume';
     this.questMuscleGroupId = 3;
     this.questTarget = 2500;
+    this.questError.set('');
     this.showQuestModal.set(true);
   }
 
+  onQuestTypeChange(): void {
+    if (this.questType === 'Timer') this.questTarget = 85;
+    else if (this.questType === 'Streak') this.questTarget = 4;
+    else this.questTarget = 2500;
+  }
+
   saveQuest(): void {
-    if (!this.questTitle.trim()) return;
+    if (this.savingQuest() || !this.questTitle.trim()) return;
+    const numericTarget = Number(this.questTarget);
+    if (!Number.isFinite(numericTarget) || numericTarget <= 0) {
+      this.questError.set(this.i18n.t('common.saveError'));
+      return;
+    }
+
+    this.savingQuest.set(true);
+    this.questError.set('');
     this.api
       .createPersonalQuest({
         title: this.questTitle.trim(),
         description: this.questDesc.trim() || 'GymRPG Quest',
         type: this.questType,
         muscleGroupId: this.questType === 'Volume' ? this.questMuscleGroupId : null,
-        targetValue: Number(this.questTarget) || 1000,
+        targetValue: numericTarget,
         xpReward: 250,
       })
-      .subscribe(() => {
-        this.showQuestModal.set(false);
-        this.loadDashboard();
+      .subscribe({
+        next: () => {
+          this.savingQuest.set(false);
+          this.showQuestModal.set(false);
+          this.loadDashboard();
+        },
+        error: (err) => {
+          this.savingQuest.set(false);
+          this.questError.set(err?.error?.detail ?? this.i18n.t('common.saveError'));
+        },
       });
   }
 
   openTemplateModal(): void {
     if (this.catalogExercises().length === 0) {
-      this.api.getExercises().subscribe((exs) => this.catalogExercises.set(exs));
+      this.api.getExercises().subscribe({
+        next: (exs) => this.catalogExercises.set(exs),
+        error: () => {},
+      });
     }
     this.tplName = '';
     this.tplDesc = '';
+    this.tplError.set('');
     this.selectedExIds.set(new Set());
     this.showTemplateModal.set(true);
   }
@@ -459,6 +563,8 @@ export class DashboardComponent implements OnInit {
   }
 
   saveTemplate(): void {
+    if (this.savingTemplate() || !this.tplName.trim() || this.selectedExIds().size === 0) return;
+
     const exMap = new Map(this.catalogExercises().map((e) => [e.id, e]));
     const exercises = Array.from(this.selectedExIds()).map((id) => ({
       exerciseId: id,
@@ -467,15 +573,24 @@ export class DashboardComponent implements OnInit {
       restSec: exMap.get(id)?.defaultRestSec ?? 75,
     }));
 
+    this.savingTemplate.set(true);
+    this.tplError.set('');
     this.api
       .createTemplate({
         name: this.tplName.trim(),
         description: this.tplDesc.trim() || 'Custom template',
         exercises,
       })
-      .subscribe(() => {
-        this.showTemplateModal.set(false);
-        this.loadDashboard();
+      .subscribe({
+        next: () => {
+          this.savingTemplate.set(false);
+          this.showTemplateModal.set(false);
+          this.loadDashboard();
+        },
+        error: (err) => {
+          this.savingTemplate.set(false);
+          this.tplError.set(err?.error?.detail ?? this.i18n.t('common.saveError'));
+        },
       });
   }
 }

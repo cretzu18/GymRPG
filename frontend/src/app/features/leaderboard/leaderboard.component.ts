@@ -230,6 +230,14 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
             </div>
           }
         </section>
+      } @else {
+        <section class="card p-6 text-center space-y-3">
+          <div class="text-2xl">📡</div>
+          <p class="text-xs text-iron-300">{{ loadError() || i18n.t('common.loadError') }}</p>
+          <button type="button" (click)="load()" class="btn btn-volt px-4 py-2 text-xs">
+            {{ i18n.t('common.retry') }}
+          </button>
+        </section>
       }
     </div>
   `,
@@ -240,6 +248,7 @@ export class LeaderboardComponent implements OnInit {
   readonly i18n = inject(I18nService);
 
   readonly loading = signal(true);
+  readonly loadError = signal('');
   readonly switchingVisibility = signal(false);
   readonly sortBy = signal<'xp' | 'symmetry'>('xp');
   readonly data = signal<LeaderboardResponseDto | null>(null);
@@ -258,12 +267,16 @@ export class LeaderboardComponent implements OnInit {
 
   load(): void {
     this.loading.set(true);
+    this.loadError.set('');
     this.api.getLeaderboard(this.sortBy()).subscribe({
       next: (res) => {
         this.data.set(res);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (err) => {
+        this.loading.set(false);
+        this.loadError.set(err?.error?.detail ?? this.i18n.t('common.loadError'));
+      },
     });
   }
 

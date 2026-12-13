@@ -52,7 +52,7 @@ public class UnitOfWork : IUnitOfWork
         }
         catch
         {
-            await transaction.RollbackAsync(ct);
+            await transaction.RollbackAsync(CancellationToken.None);
             throw;
         }
     }
@@ -68,7 +68,7 @@ public class UnitOfWork : IUnitOfWork
         }
         catch
         {
-            await transaction.RollbackAsync(ct);
+            await transaction.RollbackAsync(CancellationToken.None);
             throw;
         }
     }

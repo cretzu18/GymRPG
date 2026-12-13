@@ -26,7 +26,7 @@ public class AdminExercisesController : ControllerBase
     public async Task<ActionResult<ExerciseDto>> Create([FromBody] SaveExerciseRequest request, CancellationToken ct)
     {
         var created = await _adminService.CreateExerciseAsync(request, ct);
-        return Created(string.Empty, created);
+        return Created($"/api/admin/exercises/{created.Id}", created);
     }
 
     [HttpPut("{id:guid}")]

@@ -28,7 +28,16 @@ public class Exercise
         if (string.IsNullOrWhiteSpace(Name))
             throw new ValidationException("Numele exercițiului este obligatoriu.");
 
-        if (EffortCoeff < MinEffortCoeff || EffortCoeff > MaxEffortCoeff)
+        if (Name.Trim().Length > 120)
+            throw new ValidationException("Numele exercițiului nu poate depăși 120 de caractere.");
+
+        if (Description.Length > 400)
+            throw new ValidationException("Descrierea exercițiului nu poate depăși 400 de caractere.");
+
+        if (SvgMapKey.Length > 64)
+            throw new ValidationException("Cheia SVG nu poate depăși 64 de caractere.");
+
+        if (!double.IsFinite(EffortCoeff) || EffortCoeff < MinEffortCoeff || EffortCoeff > MaxEffortCoeff)
             throw new ValidationException($"Coeficientul biomecanic Ci trebuie să fie în intervalul [{MinEffortCoeff}, {MaxEffortCoeff}].");
 
         if (DefaultRestSec < MinRestSec || DefaultRestSec > MaxRestSec)

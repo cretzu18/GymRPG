@@ -22,6 +22,14 @@ builder.Services.AddControllers()
     });
 
 var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>() ?? new JwtSettings();
+if (string.IsNullOrWhiteSpace(jwtSettings.SecretKey) || Encoding.UTF8.GetByteCount(jwtSettings.SecretKey) < 32)
+{
+    throw new InvalidOperationException("Jwt:SecretKey trebuie configurată și trebuie să aibă cel puțin 32 de octeți.");
+}
+if (!builder.Environment.IsDevelopment() && jwtSettings.SecretKey == JwtSettings.DefaultDevSecretKey)
+{
+    throw new InvalidOperationException("Jwt:SecretKey nu poate folosi cheia implicită de dezvoltare în afara mediului Development.");
+}
 builder.Services.AddAuthentication(options =>
 {
     options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -90,10 +98,13 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
-app.UseForwardedHeaders(new ForwardedHeadersOptions
+var forwardedHeadersOptions = new ForwardedHeadersOptions
 {
     ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
-});
+};
+forwardedHeadersOptions.KnownNetworks.Clear();
+forwardedHeadersOptions.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedHeadersOptions);
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
 
@@ -109,26 +120,29 @@ app.UseAuthorization();
 app.MapControllers();
 
 // Inițializare automată schemă BD (SQLite/PostgreSQL) și populare date demo (cu retry pentru pornirea containerului Postgres)
-using (var scope = app.Services.CreateScope())
+var startupLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DbStartup");
+bool seedEnabled = builder.Configuration.GetValue("Seeding:Enabled", true);
+
+const int maxAttempts = 10;
+for (int attempt = 1; attempt <= maxAttempts; attempt++)
 {
-    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DbStartup");
+    using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     var seeder = scope.ServiceProvider.GetRequiredService<DbSeeder>();
 
-    const int maxAttempts = 10;
-    for (int attempt = 1; attempt <= maxAttempts; attempt++)
+    try
     {
-        try
+        await db.Database.EnsureCreatedAsync();
+        if (seedEnabled)
         {
-            await db.Database.EnsureCreatedAsync();
             await seeder.SeedAsync();
-            break;
         }
-        catch (Exception ex) when (attempt < maxAttempts)
-        {
-            logger.LogWarning(ex, "Baza de date nu este gata (încercarea {Attempt}/{Max}). Se reîncearcă în 2s...", attempt, maxAttempts);
-            await Task.Delay(TimeSpan.FromSeconds(2));
-        }
+        break;
+    }
+    catch (Exception ex) when (attempt < maxAttempts)
+    {
+        startupLogger.LogWarning(ex, "Baza de date nu este gata (încercarea {Attempt}/{Max}). Se reîncearcă în 2s...", attempt, maxAttempts);
+        await Task.Delay(TimeSpan.FromSeconds(2));
     }
 }
 

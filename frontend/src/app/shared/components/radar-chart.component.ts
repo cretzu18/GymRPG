@@ -71,8 +71,10 @@ export class RadarChartComponent implements AfterViewInit, OnChanges, OnDestroy 
   }
 
   private renderChart(): void {
-    if (!this.canvasRef?.nativeElement || this.axes.length === 0) return;
+    if (!this.canvasRef?.nativeElement) return;
     this.chart?.destroy();
+    this.chart = undefined;
+    if (this.axes.length === 0) return;
 
     const isGoldenSymmetry = this.symmetryScore >= 90;
     const currentBorder = isGoldenSymmetry ? '#ffc83d' : '#c8ff3d';
@@ -112,7 +114,7 @@ export class RadarChartComponent implements AfterViewInit, OnChanges, OnDestroy 
         scales: {
           r: {
             min: 0,
-            max: Math.max(50, Math.ceil(Math.max(...this.axes.map((a) => a.currentScore), 40) / 10) * 10 + 10),
+            max: Math.min(100, Math.max(50, Math.ceil(Math.max(...this.axes.map((a) => a.currentScore), 40) / 10) * 10 + 10)),
             grid: { color: 'rgba(132, 141, 154, 0.18)', circular: false },
             angleLines: { color: 'rgba(132, 141, 154, 0.18)' },
             pointLabels: {

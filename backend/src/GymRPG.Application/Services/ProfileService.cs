@@ -49,7 +49,7 @@ public class ProfileService : IProfileService
         var progress = await _queries.GetUserMuscleProgressAsync(userId, track: false, ct);
         var quests = await _queries.GetUserQuestsWithMusclesAsync(userId, track: false, ct);
         var templates = await _queries.GetUserTemplatesWithExercisesAsync(userId, ct);
-        var sessions30d = await _queries.GetUserSessionsWithSetsAsync(userId, DateTime.UtcNow.AddDays(-30), take: 15, ct);
+        var sessions30d = await _queries.GetUserSessionsWithSetsAsync(userId, DateTime.UtcNow.AddDays(-30), ct: ct);
 
         int avgLevel = progress.Count > 0 ? (int)Math.Round(progress.Average(p => p.Level)) : 1;
         double symmetry = _xpService.CalculateSymmetryIndex(progress.Select(p => p.Level).ToList());
@@ -129,6 +129,9 @@ public class ProfileService : IProfileService
 
     public async Task<CurrentUserDto> UpdateVisibilityAsync(Guid userId, ProfileVisibility visibility, CancellationToken ct = default)
     {
+        if (!Enum.IsDefined(typeof(ProfileVisibility), visibility))
+            throw new ValidationException("Modul de vizibilitate selectat este invalid.");
+
         var user = await _uow.Users.GetByIdAsync(userId, ct)
             ?? throw new NotFoundException(nameof(User), userId);
 
@@ -141,8 +144,14 @@ public class ProfileService : IProfileService
 
     public async Task GrantTrainerAccessAsync(Guid athleteId, Guid trainerId, CancellationToken ct = default)
     {
+        if (athleteId == trainerId)
+            throw new ValidationException("Nu vă puteți acorda acces propriului cont.");
+
         var athlete = await _uow.Users.GetByIdAsync(athleteId, ct)
             ?? throw new NotFoundException(nameof(User), athleteId);
+        if (athlete.Role != UserRole.Athlete)
+            throw new ForbiddenAccessException("Doar sportivii pot acorda acces antrenorilor.");
+
         var trainer = await _uow.Users.GetByIdAsync(trainerId, ct)
             ?? throw new NotFoundException(nameof(User), trainerId);
 
@@ -198,11 +207,31 @@ public class ProfileService : IProfileService
     {
         if (string.IsNullOrWhiteSpace(request.Title))
             throw new ValidationException("Titlul misiunii personale este obligatoriu.");
-        if (request.TargetValue <= 0)
+
+        var title = request.Title.Trim();
+        var description = request.Description?.Trim() ?? string.Empty;
+
+        if (title.Length > 160)
+            throw new ValidationException("Titlul misiunii nu poate depăși 160 de caractere.");
+        if (description.Length > 400)
+            throw new ValidationException("Descrierea misiunii nu poate depăși 400 de caractere.");
+        if (!Enum.IsDefined(typeof(QuestType), request.Type))
+            throw new ValidationException("Tipul misiunii este invalid.");
+        if (!double.IsFinite(request.TargetValue) || request.TargetValue <= 0)
             throw new ValidationException("Valoarea țintă trebuie să fie pozitivă.");
 
+        switch (request.Type)
+        {
+            case QuestType.Timer when request.TargetValue < 50 || request.TargetValue > 100:
+                throw new ValidationException("Ținta pentru cronometru trebuie să fie între 50% și 100%.");
+            case QuestType.Streak when request.TargetValue < 1 || request.TargetValue > 365:
+                throw new ValidationException("Ținta pentru streak trebuie să fie între 1 și 365 de sesiuni.");
+            case QuestType.Volume when request.TargetValue < 100 || request.TargetValue > 1_000_000:
+                throw new ValidationException("Ținta de volum trebuie să fie între 100 și 1.000.000 kg.");
+        }
+
         MuscleGroup? muscleGroup = null;
-        if (request.MuscleGroupId.HasValue)
+        if (request.Type == QuestType.Volume && request.MuscleGroupId.HasValue)
         {
             muscleGroup = await _uow.MuscleGroups.GetByIdAsync(request.MuscleGroupId.Value, ct)
                 ?? throw new NotFoundException(nameof(MuscleGroup), request.MuscleGroupId.Value);
@@ -211,11 +240,11 @@ public class ProfileService : IProfileService
         var quest = new PersonalQuest
         {
             UserId = userId,
-            Title = request.Title.Trim(),
-            Description = request.Description?.Trim() ?? string.Empty,
+            Title = title,
+            Description = description,
             Type = request.Type,
-            MuscleGroupId = request.MuscleGroupId,
-            TargetValue = request.TargetValue,
+            MuscleGroupId = request.Type == QuestType.Volume ? request.MuscleGroupId : null,
+            TargetValue = Math.Round(request.TargetValue, 1),
             CurrentProgress = 0,
             XpReward = Math.Clamp(request.XpReward, 50, 1000),
             IsCompleted = false,

@@ -1,6 +1,7 @@
 using GymRPG.Application.DTOs.Gamification;
 using GymRPG.Domain.Entities;
 using GymRPG.Domain.Enums;
+using GymRPG.Domain.Exceptions;
 
 namespace GymRPG.Application.Services.Gamification;
 
@@ -15,7 +16,8 @@ public record GamificationContext(
     int WeeklyXpAfter,
     int? SymmetryRankAfter,
     int? PointsToNextRank,
-    string? NextRivalName
+    string? NextRivalName,
+    DateTime? LastSessionCompletedAtUtc = null
 );
 
 public interface IGamificationStrategy
@@ -38,10 +40,53 @@ public class SelfGamificationStrategy : IGamificationStrategy
         return new StrategyExecutionResult(StrategyName, completedQuests, questBonusXp, null);
     }
 
+    internal static int ComputeNextStreak(int currentStreak, DateTime? lastSessionCompletedAtUtc, DateTime completedAtUtc)
+    {
+        if (!lastSessionCompletedAtUtc.HasValue)
+            return 1;
+        if (lastSessionCompletedAtUtc.Value.Date == completedAtUtc.Date)
+            return Math.Max(1, currentStreak);
+        if ((completedAtUtc - lastSessionCompletedAtUtc.Value).TotalDays > 7.0)
+            return 1;
+        return currentStreak + 1;
+    }
+
+    internal static int PreviewQuestBonusXp(
+        int currentStreak,
+        DateTime? lastSessionCompletedAtUtc,
+        DateTime completedAtUtc,
+        IEnumerable<PersonalQuest> activeQuests,
+        double sessionTimerCompliance,
+        IReadOnlyDictionary<int, double> sessionVolumeByPrimaryMuscle)
+    {
+        int nextStreak = ComputeNextStreak(currentStreak, lastSessionCompletedAtUtc, completedAtUtc);
+        int bonusXp = 0;
+
+        foreach (var quest in activeQuests.Where(q => !q.IsCompleted))
+        {
+            double projectedProgress = quest.Type switch
+            {
+                QuestType.Volume => Math.Round(
+                    quest.CurrentProgress + (quest.MuscleGroupId.HasValue
+                        ? (sessionVolumeByPrimaryMuscle.TryGetValue(quest.MuscleGroupId.Value, out var v) ? v : 0)
+                        : sessionVolumeByPrimaryMuscle.Values.Sum()), 1),
+                QuestType.Timer => Math.Max(quest.CurrentProgress, sessionTimerCompliance),
+                QuestType.Streak => nextStreak,
+                _ => quest.CurrentProgress
+            };
+
+            if (projectedProgress >= quest.TargetValue)
+                bonusXp += quest.XpReward;
+        }
+
+        return bonusXp;
+    }
+
     internal static (List<CompletedQuestDto> Completed, int BonusXp) UpdateStreakAndQuests(GamificationContext context)
     {
         var user = context.User;
-        user.CurrentStreak += 1;
+        user.CurrentStreak = ComputeNextStreak(user.CurrentStreak, context.LastSessionCompletedAtUtc, context.CompletedSession.CompletedAtUtc);
+
         if (user.CurrentStreak > user.BestStreak)
             user.BestStreak = user.CurrentStreak;
 
@@ -143,5 +188,6 @@ public class GamificationStrategyResolver : IGamificationStrategyResolver
     }
 
     public IGamificationStrategy Resolve(ProfileVisibility visibility)
-        => _strategies.First(s => s.Supports(visibility));
+        => _strategies.FirstOrDefault(s => s.Supports(visibility))
+            ?? throw new ValidationException($"Modul de vizibilitate '{visibility}' nu este suportat.");
 }

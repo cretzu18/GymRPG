@@ -88,17 +88,22 @@ public class AdminExerciseService : IAdminExerciseService
     public async Task<ExerciseDto> CreateExerciseAsync(SaveExerciseRequest request, CancellationToken ct = default)
     {
         var normalizedName = request.Name?.Trim() ?? string.Empty;
-        if (await _uow.Exercises.AnyAsync(e => e.Name.ToLower() == normalizedName.ToLower(), ct))
+        var description = request.Description?.Trim() ?? string.Empty;
+        var svgMapKey = string.IsNullOrWhiteSpace(request.SvgMapKey) ? "custom_exercise" : request.SvgMapKey.Trim();
+
+        ValidateSaveExerciseInputs(normalizedName, description, request.EffortCoeff, request.DefaultRestSec, svgMapKey, request.PrimaryMuscleGroupId, request.SecondaryMuscleGroupIds);
+
+        if (await ExerciseNameExistsAsync(normalizedName, excludeId: null, ct))
             throw new ConflictException($"Există deja un exercițiu cu numele '{normalizedName}'.");
 
         var exercise = new Exercise
         {
             Name = normalizedName,
-            Description = request.Description?.Trim() ?? string.Empty,
+            Description = description,
             EffortCoeff = request.EffortCoeff,
             DefaultRestSec = request.DefaultRestSec,
             IsTimed = request.IsTimed,
-            SvgMapKey = string.IsNullOrWhiteSpace(request.SvgMapKey) ? "custom_exercise" : request.SvgMapKey.Trim(),
+            SvgMapKey = svgMapKey,
             IsActive = true
         };
 
@@ -119,26 +124,28 @@ public class AdminExerciseService : IAdminExerciseService
             ?? throw new NotFoundException(nameof(Exercise), exerciseId);
 
         var normalizedName = request.Name?.Trim() ?? string.Empty;
-        if (await _uow.Exercises.AnyAsync(e => e.Id != exerciseId && e.Name.ToLower() == normalizedName.ToLower(), ct))
+        var description = request.Description?.Trim() ?? string.Empty;
+        var svgMapKey = string.IsNullOrWhiteSpace(request.SvgMapKey) ? exercise.SvgMapKey : request.SvgMapKey.Trim();
+
+        // Validăm complet ÎNAINTE de a muta entitatea tracked în ChangeTracker
+        ValidateSaveExerciseInputs(normalizedName, description, request.EffortCoeff, request.DefaultRestSec, svgMapKey, request.PrimaryMuscleGroupId, request.SecondaryMuscleGroupIds);
+
+        if (await ExerciseNameExistsAsync(normalizedName, excludeId: exerciseId, ct))
             throw new ConflictException($"Există deja un alt exercițiu cu numele '{normalizedName}'.");
-
-        exercise.Name = normalizedName;
-        exercise.Description = request.Description?.Trim() ?? string.Empty;
-        exercise.EffortCoeff = request.EffortCoeff;
-        exercise.DefaultRestSec = request.DefaultRestSec;
-        exercise.IsTimed = request.IsTimed;
-        if (!string.IsNullOrWhiteSpace(request.SvgMapKey))
-            exercise.SvgMapKey = request.SvgMapKey.Trim();
-
-        if (request.PrimaryMuscleGroupId < 1 || request.PrimaryMuscleGroupId > 6)
-            throw new ValidationException("Grupa musculară principală trebuie să fie între 1 și 6.");
 
         var desiredMappings = new Dictionary<int, bool> { [request.PrimaryMuscleGroupId] = true };
         if (request.SecondaryMuscleGroupIds is not null)
         {
-            foreach (var secId in request.SecondaryMuscleGroupIds.Distinct().Where(id => id != request.PrimaryMuscleGroupId && id >= 1 && id <= 6))
+            foreach (var secId in request.SecondaryMuscleGroupIds.Distinct().Where(id => id != request.PrimaryMuscleGroupId))
                 desiredMappings[secId] = false;
         }
+
+        exercise.Name = normalizedName;
+        exercise.Description = description;
+        exercise.EffortCoeff = request.EffortCoeff;
+        exercise.DefaultRestSec = request.DefaultRestSec;
+        exercise.IsTimed = request.IsTimed;
+        exercise.SvgMapKey = svgMapKey;
 
         var toRemove = exercise.ExerciseMuscleGroups
             .Where(m => !desiredMappings.ContainsKey(m.MuscleGroupId))
@@ -201,10 +208,61 @@ public class AdminExerciseService : IAdminExerciseService
 
     public XpPreviewResponse PreviewXp(XpPreviewRequest request)
     {
-        if (request.EffortCoeff < Exercise.MinEffortCoeff || request.EffortCoeff > Exercise.MaxEffortCoeff)
+        if (!double.IsFinite(request.EffortCoeff) || request.EffortCoeff < Exercise.MinEffortCoeff || request.EffortCoeff > Exercise.MaxEffortCoeff)
             throw new ValidationException($"Coeficientul Ci trebuie să fie în intervalul [{Exercise.MinEffortCoeff}, {Exercise.MaxEffortCoeff}].");
 
+        if (!double.IsFinite(request.WeightKg) || request.WeightKg < 0 || request.WeightKg > 1000)
+            throw new ValidationException("Greutatea de simulare trebuie să fie între 0 și 1000 kg.");
+
+        if (request.Reps < 0 || request.Reps > 500)
+            throw new ValidationException("Numărul de repetări trebuie să fie între 0 și 500.");
+
+        if (request.ExecutionSec < 0 || request.ExecutionSec > 3600)
+            throw new ValidationException("Durata de execuție trebuie să fie între 0 și 3600 secunde.");
+
         return _xpService.PreviewSetXp(request);
+    }
+
+    private async Task<bool> ExerciseNameExistsAsync(string name, Guid? excludeId, CancellationToken ct)
+    {
+        var allExercises = await _queries.GetExercisesWithMusclesAsync(includeInactive: true, ct);
+        return allExercises.Any(e =>
+            (!excludeId.HasValue || e.Id != excludeId.Value) &&
+            string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static void ValidateSaveExerciseInputs(
+        string name,
+        string description,
+        double effortCoeff,
+        int defaultRestSec,
+        string svgMapKey,
+        int primaryMuscleGroupId,
+        IReadOnlyList<int>? secondaryMuscleGroupIds)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ValidationException("Numele exercițiului este obligatoriu.");
+        if (name.Length > 120)
+            throw new ValidationException("Numele exercițiului nu poate depăși 120 de caractere.");
+        if (description.Length > 400)
+            throw new ValidationException("Descrierea exercițiului nu poate depăși 400 de caractere.");
+        if (svgMapKey.Length > 64)
+            throw new ValidationException("Cheia SVG nu poate depăși 64 de caractere.");
+        if (!double.IsFinite(effortCoeff) || effortCoeff < Exercise.MinEffortCoeff || effortCoeff > Exercise.MaxEffortCoeff)
+            throw new ValidationException($"Coeficientul biomecanic Ci trebuie să fie în intervalul [{Exercise.MinEffortCoeff}, {Exercise.MaxEffortCoeff}].");
+        if (defaultRestSec < Exercise.MinRestSec || defaultRestSec > Exercise.MaxRestSec)
+            throw new ValidationException($"Timpul de pauză recomandat trebuie să fie între {Exercise.MinRestSec} și {Exercise.MaxRestSec} secunde.");
+        if (primaryMuscleGroupId < 1 || primaryMuscleGroupId > 6)
+            throw new ValidationException("Grupa musculară principală trebuie să fie între 1 și 6.");
+
+        if (secondaryMuscleGroupIds is not null)
+        {
+            foreach (var secId in secondaryMuscleGroupIds)
+            {
+                if (secId < 1 || secId > 6)
+                    throw new ValidationException($"Grupa musculară secundară '{secId}' este invalidă (trebuie între 1 și 6).");
+            }
+        }
     }
 
     private static void ApplyMuscleMappings(Exercise exercise, int primaryId, IReadOnlyList<int>? secondaryIds)
@@ -221,8 +279,11 @@ public class AdminExerciseService : IAdminExerciseService
 
         if (secondaryIds is not null)
         {
-            foreach (var secId in secondaryIds.Distinct().Where(id => id != primaryId && id >= 1 && id <= 6))
+            foreach (var secId in secondaryIds.Distinct().Where(id => id != primaryId))
             {
+                if (secId < 1 || secId > 6)
+                    throw new ValidationException($"Grupa musculară secundară '{secId}' este invalidă (trebuie între 1 și 6).");
+
                 exercise.ExerciseMuscleGroups.Add(new ExerciseMuscleGroup
                 {
                     ExerciseId = exercise.Id,

@@ -15,21 +15,30 @@ public record LatestRankShift(
     int? RankAfter
 );
 
+public record AthleteSessionSummary(
+    Guid UserId,
+    int SessionsLast30Days,
+    double AverageTimerCompliance,
+    DateTime? LastWorkoutAtUtc
+);
+
 public interface IGymRpgQueries
 {
     Task<List<MuscleGroup>> GetAllMuscleGroupsAsync(CancellationToken ct = default);
     Task<List<Exercise>> GetExercisesWithMusclesAsync(bool includeInactive = false, CancellationToken ct = default);
     Task<Exercise?> GetExerciseWithMusclesAsync(Guid exerciseId, CancellationToken ct = default);
-    Task<List<Exercise>> GetExercisesByIdsWithMusclesAsync(IEnumerable<Guid> exerciseIds, CancellationToken ct = default);
+    Task<List<Exercise>> GetExercisesByIdsWithMusclesAsync(IEnumerable<Guid> exerciseIds, bool activeOnly = false, CancellationToken ct = default);
 
     Task<List<WorkoutTemplate>> GetUserTemplatesWithExercisesAsync(Guid userId, CancellationToken ct = default);
     Task<WorkoutTemplate?> GetTemplateWithExercisesAsync(Guid templateId, CancellationToken ct = default);
 
     Task<Dictionary<Guid, List<WorkoutSet>>> GetLastSetsForExercisesAsync(Guid userId, IEnumerable<Guid> exerciseIds, CancellationToken ct = default);
+    Task<DateTime?> GetLatestSessionCompletedAtUtcAsync(Guid userId, CancellationToken ct = default);
 
     Task<User?> GetUserWithFullProfileAsync(Guid userId, CancellationToken ct = default);
     Task<List<UserMuscleProgress>> GetUserMuscleProgressAsync(Guid userId, bool track = false, CancellationToken ct = default);
     Task<List<WorkoutSession>> GetUserSessionsWithSetsAsync(Guid userId, DateTime? sinceUtc = null, int? take = null, CancellationToken ct = default);
+    Task<Dictionary<Guid, AthleteSessionSummary>> GetAthleteSessionSummariesAsync(IEnumerable<Guid> athleteIds, DateTime since30dUtc, CancellationToken ct = default);
     Task<List<PersonalQuest>> GetUserQuestsWithMusclesAsync(Guid userId, bool track = false, CancellationToken ct = default);
     Task<List<UserBadge>> GetUserBadgesAsync(Guid userId, CancellationToken ct = default);
     Task<List<SymbolicBadge>> GetAllBadgesAsync(CancellationToken ct = default);

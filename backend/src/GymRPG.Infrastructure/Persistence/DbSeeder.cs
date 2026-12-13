@@ -21,6 +21,10 @@ public class DbSeeder
         if (await _db.MuscleGroups.AnyAsync(ct))
             return;
 
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+        try
+        {
+
         // 1. Nomenclator MuscleGroups (1..6)
         var muscleGroups = new List<MuscleGroup>
         {
@@ -428,5 +432,12 @@ public class DbSeeder
 
         await _db.WorkoutSessions.AddRangeAsync(historicalSessions, ct);
         await _db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            throw;
+        }
     }
 }

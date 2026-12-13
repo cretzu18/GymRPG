@@ -21,7 +21,8 @@ WORKDIR /app
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 
-COPY --from=build /app/publish .
+COPY --from=build --chown=app:app /app/publish .
+RUN chown app:app /app
 USER app
 
 ENTRYPOINT ["dotnet", "GymRPG.Api.dll"]

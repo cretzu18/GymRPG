@@ -21,6 +21,14 @@ public class GlobalExceptionMiddleware
         {
             await _next(context);
         }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        {
+            _logger.LogDebug("Request aborted by client on {Method} {Path}", context.Request.Method, context.Request.Path);
+            if (!context.Response.HasStarted)
+            {
+                context.Response.StatusCode = 499;
+            }
+        }
         catch (Exception ex)
         {
             await HandleExceptionAsync(context, ex);
@@ -43,6 +51,12 @@ public class GlobalExceptionMiddleware
             _logger.LogError(exception, "Unhandled exception on {Method} {Path}", context.Request.Method, context.Request.Path);
         else
             _logger.LogWarning("Handled domain exception ({StatusCode}) on {Path}: {Message}", (int)statusCode, context.Request.Path, exception.Message);
+
+        if (context.Response.HasStarted)
+        {
+            _logger.LogWarning("Response already started for {Method} {Path}; skipping error payload.", context.Request.Method, context.Request.Path);
+            return;
+        }
 
         context.Response.ContentType = "application/problem+json";
         context.Response.StatusCode = (int)statusCode;

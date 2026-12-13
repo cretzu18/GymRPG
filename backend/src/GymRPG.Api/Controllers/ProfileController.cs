@@ -9,7 +9,7 @@ namespace GymRPG.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[Authorize(Roles = "Athlete")]
 public class ProfileController : ControllerBase
 {
     private readonly IProfileService _profileService;
@@ -49,7 +49,7 @@ public class ProfileController : ControllerBase
     public async Task<ActionResult<PersonalQuestDto>> CreateQuest([FromBody] CreatePersonalQuestRequest request, CancellationToken ct)
     {
         var quest = await _profileService.CreatePersonalQuestAsync(User.GetUserId(), request, ct);
-        return Created(string.Empty, quest);
+        return Created($"/api/profile/quests/{quest.Id}", quest);
     }
 
     [HttpPut("badges/{badgeId:guid}/equip")]

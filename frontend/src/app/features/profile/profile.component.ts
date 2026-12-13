@@ -36,7 +36,7 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
                   : p.user.avatarTier === 'SilverAthlete'
                     ? 'chip-ice'
                     : 'chip-iron'">
-                {{ avatarTierLabel(p.user.avatarTier) }}
+                {{ i18n.avatarTierLabel(p.user.avatarTier) }}
               </span>
             </div>
             <p class="text-xs text-iron-400 mt-0.5">
@@ -58,14 +58,20 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
             </span>
           </div>
 
+          @if (actionError()) {
+            <div class="p-2.5 rounded-xl bg-blood/15 border border-blood/50 text-rose-200 text-xs">
+              {{ actionError() }}
+            </div>
+          }
+
           <div class="segment grid-cols-3">
-            <button type="button" (click)="setVisibility('Private')" [class.on]="p.user.visibilityMode === 'Private'">
+            <button type="button" [disabled]="mutating()" (click)="setVisibility('Private')" [class.on]="p.user.visibilityMode === 'Private'">
               {{ i18n.t('prof.privShort') }}
             </button>
-            <button type="button" (click)="setVisibility('TrainersOnly')" [class.on]="p.user.visibilityMode === 'TrainersOnly'">
+            <button type="button" [disabled]="mutating()" (click)="setVisibility('TrainersOnly')" [class.on]="p.user.visibilityMode === 'TrainersOnly'">
               {{ i18n.t('prof.trainersShort') }}
             </button>
-            <button type="button" (click)="setVisibility('Public')" [class.on]="p.user.visibilityMode === 'Public'">
+            <button type="button" [disabled]="mutating()" (click)="setVisibility('Public')" [class.on]="p.user.visibilityMode === 'Public'">
               {{ i18n.t('prof.pubShort') }}
             </button>
           </div>
@@ -94,11 +100,11 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
                     <div class="text-[11px] text-iron-400 truncate">{{ tr.email }}</div>
                   </div>
                   @if (tr.isAuthorized) {
-                    <button type="button" (click)="revokeTrainer(tr.id)" class="btn btn-danger px-3 py-1.5 text-xs shrink-0">
+                    <button type="button" [disabled]="mutating()" (click)="revokeTrainer(tr.id)" class="btn btn-danger px-3 py-1.5 text-xs shrink-0">
                       {{ i18n.t('prof.revoke') }}
                     </button>
                   } @else {
-                    <button type="button" (click)="grantTrainer(tr.id)" class="btn btn-volt px-3 py-1.5 text-xs shrink-0">
+                    <button type="button" [disabled]="mutating()" (click)="grantTrainer(tr.id)" class="btn btn-volt px-3 py-1.5 text-xs shrink-0">
                       {{ i18n.t('prof.grant') }}
                     </button>
                   }
@@ -169,7 +175,7 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
                   @if (b.isEquipped) {
                     <span class="chip chip-gold shrink-0">{{ i18n.t('prof.equipped') }}</span>
                   } @else {
-                    <button type="button" (click)="equipBadge(b.badgeId)" class="btn btn-ghost px-2.5 py-1.5 text-[11px] shrink-0">
+                    <button type="button" [disabled]="mutating()" (click)="equipBadge(b.badgeId)" class="btn btn-ghost px-2.5 py-1.5 text-[11px] shrink-0">
                       {{ i18n.t('prof.equip') }}
                     </button>
                   }
@@ -193,6 +199,14 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
             </div>
           }
         </section>
+      } @else {
+        <section class="card p-6 text-center space-y-3">
+          <div class="text-2xl">📡</div>
+          <p class="text-xs text-iron-300">{{ loadError() || i18n.t('common.loadError') }}</p>
+          <button type="button" (click)="loadProfile()" class="btn btn-volt px-4 py-2 text-xs">
+            {{ i18n.t('common.retry') }}
+          </button>
+        </section>
       }
     </div>
   `,
@@ -203,6 +217,9 @@ export class ProfileComponent implements OnInit {
   readonly i18n = inject(I18nService);
 
   readonly loading = signal(true);
+  readonly mutating = signal(false);
+  readonly loadError = signal('');
+  readonly actionError = signal('');
   readonly profile = signal<ProfileDetailDto | null>(null);
 
   ngOnInit(): void {
@@ -211,33 +228,83 @@ export class ProfileComponent implements OnInit {
 
   loadProfile(): void {
     this.loading.set(true);
+    this.loadError.set('');
     this.api.getProfileDetail().subscribe({
       next: (res) => {
         this.profile.set(res);
         this.auth.updateLocalUser(res.user);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (err) => {
+        this.loading.set(false);
+        this.loadError.set(err?.error?.detail ?? this.i18n.t('common.loadError'));
+      },
     });
   }
 
   setVisibility(mode: ProfileVisibility): void {
-    this.api.updateVisibility(mode).subscribe((updatedUser) => {
-      this.auth.updateLocalUser(updatedUser);
-      this.loadProfile();
+    if (this.mutating() || this.profile()?.user.visibilityMode === mode) return;
+    this.mutating.set(true);
+    this.actionError.set('');
+    this.api.updateVisibility(mode).subscribe({
+      next: (updatedUser) => {
+        this.mutating.set(false);
+        this.auth.updateLocalUser(updatedUser);
+        this.loadProfile();
+      },
+      error: (err) => {
+        this.mutating.set(false);
+        this.actionError.set(err?.error?.detail ?? this.i18n.t('common.saveError'));
+      },
     });
   }
 
   grantTrainer(trainerId: string): void {
-    this.api.grantTrainerAccess(trainerId).subscribe(() => this.loadProfile());
+    if (this.mutating()) return;
+    this.mutating.set(true);
+    this.actionError.set('');
+    this.api.grantTrainerAccess(trainerId).subscribe({
+      next: () => {
+        this.mutating.set(false);
+        this.loadProfile();
+      },
+      error: (err) => {
+        this.mutating.set(false);
+        this.actionError.set(err?.error?.detail ?? this.i18n.t('common.saveError'));
+      },
+    });
   }
 
   revokeTrainer(trainerId: string): void {
-    this.api.revokeTrainerAccess(trainerId).subscribe(() => this.loadProfile());
+    if (this.mutating()) return;
+    this.mutating.set(true);
+    this.actionError.set('');
+    this.api.revokeTrainerAccess(trainerId).subscribe({
+      next: () => {
+        this.mutating.set(false);
+        this.loadProfile();
+      },
+      error: (err) => {
+        this.mutating.set(false);
+        this.actionError.set(err?.error?.detail ?? this.i18n.t('common.saveError'));
+      },
+    });
   }
 
   equipBadge(badgeId: string): void {
-    this.api.equipBadge(badgeId).subscribe(() => this.loadProfile());
+    if (this.mutating()) return;
+    this.mutating.set(true);
+    this.actionError.set('');
+    this.api.equipBadge(badgeId).subscribe({
+      next: () => {
+        this.mutating.set(false);
+        this.loadProfile();
+      },
+      error: (err) => {
+        this.mutating.set(false);
+        this.actionError.set(err?.error?.detail ?? this.i18n.t('common.saveError'));
+      },
+    });
   }
 
   avatarOuterClass(tier: string): string {
@@ -248,17 +315,6 @@ export class ProfileComponent implements OnInit {
         return 'bg-gradient-to-br from-ice to-volt shadow-[0_0_16px_rgba(63,216,255,0.4)]';
       default:
         return 'bg-iron-600';
-    }
-  }
-
-  avatarTierLabel(tier: string): string {
-    switch (tier) {
-      case 'GoldSpartanAura':
-        return 'Gold Spartan';
-      case 'SilverAthlete':
-        return 'Silver Athlete';
-      default:
-        return 'Novice';
     }
   }
 }

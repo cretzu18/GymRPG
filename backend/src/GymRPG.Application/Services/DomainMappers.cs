@@ -124,10 +124,7 @@ internal static class DomainMappers
             .Select(p =>
             {
                 int gained = (int)Math.Floor(xpGainedLast30Days.GetValueOrDefault(p.MuscleGroupId, 0.0));
-                // Dacă istoricul seed nu acoperă tot XP-ul, simulăm o diferență realistă minimă de ~1 nivel dacă a avut antrenamente pe grupă
                 int xp30DaysAgo = Math.Max(0, p.TotalXp - gained);
-                if (gained == 0 && p.TotalXp > 2000)
-                    xp30DaysAgo = (int)(p.TotalXp * 0.88);
 
                 int level30DaysAgo = xpService.CalculateLevel(xp30DaysAgo);
                 double score30DaysAgo = xpService.CalculateRadarScore(level30DaysAgo);

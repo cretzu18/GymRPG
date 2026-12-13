@@ -1,5 +1,6 @@
 using GymRPG.Application.DTOs.Gamification;
 using GymRPG.Domain.Entities;
+using GymRPG.Domain.Exceptions;
 
 namespace GymRPG.Application.Services.Gamification;
 
@@ -8,7 +9,8 @@ public interface IXpCalculationService
     XpSessionCalculationResult CalculateSessionXp(
         IReadOnlyList<SetCalculationInput> sets,
         IReadOnlyDictionary<Guid, Exercise> exercisesById,
-        IReadOnlyDictionary<(Guid ExerciseId, int SetOrder), double> previousSetVolumes);
+        IReadOnlyDictionary<(Guid ExerciseId, int SetOrder), double> previousSetVolumes,
+        IReadOnlyDictionary<Guid, int>? targetRestByExerciseId = null);
 
     int CalculateLevel(int totalXp);
     double CalculateRadarScore(int level);
@@ -22,11 +24,24 @@ public class XpCalculationService : IXpCalculationService
     public const double TimerMultiplier = 1.10;
     public const int TimerToleranceSec = 15;
     public const double TimedEquivalentWeightKg = 50.0;
+    private const int MaxMuscleSessionXp = 1_000_000;
+
+    public static double CalculateRawVolume(bool isTimed, double weightKg, int reps, int executionSec)
+    {
+        double safeWeight = double.IsFinite(weightKg) ? Math.Max(0.0, weightKg) : 0.0;
+        int safeReps = Math.Max(0, reps);
+        int safeExecSec = Math.Max(0, executionSec);
+
+        return isTimed
+            ? safeExecSec * Math.Max(TimedEquivalentWeightKg, safeWeight)
+            : safeWeight * safeReps;
+    }
 
     public XpSessionCalculationResult CalculateSessionXp(
         IReadOnlyList<SetCalculationInput> sets,
         IReadOnlyDictionary<Guid, Exercise> exercisesById,
-        IReadOnlyDictionary<(Guid ExerciseId, int SetOrder), double> previousSetVolumes)
+        IReadOnlyDictionary<(Guid ExerciseId, int SetOrder), double> previousSetVolumes,
+        IReadOnlyDictionary<Guid, int>? targetRestByExerciseId = null)
     {
         var rawDeltaByMuscle = new Dictionary<int, double>();
         for (int mg = 1; mg <= 6; mg++) rawDeltaByMuscle[mg] = 0.0;
@@ -41,18 +56,24 @@ public class XpCalculationService : IXpCalculationService
         foreach (var set in sets)
         {
             if (!exercisesById.TryGetValue(set.ExerciseId, out var exercise))
-                continue;
+                throw new ValidationException($"Exercițiul '{set.ExerciseId}' nu a fost găsit în catalog.");
 
-            var rawVolume = exercise.IsTimed
-                ? set.ExecutionSec * (set.WeightKg > 0 ? set.WeightKg : TimedEquivalentWeightKg)
-                : set.WeightKg * set.Reps;
+            var rawVolume = CalculateRawVolume(exercise.IsTimed, set.WeightKg, set.Reps, set.ExecutionSec);
 
-            bool isOverload = previousSetVolumes.TryGetValue((set.ExerciseId, set.SetOrder), out var prevVol)
+            bool isOverload = rawVolume > 0
+                && previousSetVolumes.TryGetValue((set.ExerciseId, set.SetOrder), out var prevVol)
                 && rawVolume > prevVol;
             double overloadBonus = isOverload ? OverloadMultiplier : 1.0;
             if (isOverload) overloadPrCount++;
 
-            bool isTimerCompliant = Math.Abs(set.RestTakenSec - exercise.DefaultRestSec) <= TimerToleranceSec;
+            int targetRestSec = targetRestByExerciseId is not null
+                && targetRestByExerciseId.TryGetValue(set.ExerciseId, out var customRest)
+                && customRest > 0
+                    ? customRest
+                    : exercise.DefaultRestSec;
+
+            bool isTimerCompliant = rawVolume > 0
+                && Math.Abs(set.RestTakenSec - targetRestSec) <= TimerToleranceSec;
             double timerBonus = isTimerCompliant ? TimerMultiplier : 1.0;
             if (isTimerCompliant) timerCompliantSets++;
 
@@ -88,11 +109,13 @@ public class XpCalculationService : IXpCalculationService
 
         var deltaXpByMuscle = rawDeltaByMuscle.ToDictionary(
             kvp => kvp.Key,
-            kvp => (int)Math.Floor(kvp.Value));
+            kvp => double.IsFinite(kvp.Value)
+                ? (int)Math.Clamp(Math.Floor(kvp.Value), 0, MaxMuscleSessionXp)
+                : 0);
 
         int totalSessionXp = deltaXpByMuscle.Values.Sum();
-        double timerCompliance = sets.Count > 0
-            ? Math.Round((timerCompliantSets / (double)sets.Count) * 100.0, 1)
+        double timerCompliance = setResults.Count > 0
+            ? Math.Round((timerCompliantSets / (double)setResults.Count) * 100.0, 1)
             : 0.0;
 
         return new XpSessionCalculationResult(
@@ -117,7 +140,7 @@ public class XpCalculationService : IXpCalculationService
 
     public double CalculateSymmetryIndex(IReadOnlyCollection<int> sixGroupLevels)
     {
-        if (sixGroupLevels.Count == 0) return 0.0;
+        if (sixGroupLevels.Count == 0 || sixGroupLevels.All(l => l <= 1)) return 0.0;
         double mean = sixGroupLevels.Average();
         if (mean <= 0) return 0.0;
 
@@ -129,9 +152,7 @@ public class XpCalculationService : IXpCalculationService
 
     public XpPreviewResponse PreviewSetXp(XpPreviewRequest request)
     {
-        double rawVol = request.IsTimed
-            ? request.ExecutionSec * (request.WeightKg > 0 ? request.WeightKg : TimedEquivalentWeightKg)
-            : request.WeightKg * request.Reps;
+        double rawVol = CalculateRawVolume(request.IsTimed, request.WeightKg, request.Reps, request.ExecutionSec);
 
         double mult = (request.IncludeOverloadBonus ? OverloadMultiplier : 1.0)
                     * (request.IncludeTimerBonus ? TimerMultiplier : 1.0);
