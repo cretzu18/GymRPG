@@ -502,7 +502,7 @@ export class ActiveWorkoutComponent implements OnInit {
 
   readonly loading = signal(false);
   readonly submitting = signal(false);
-  readonly autoCheckOnExecEnd = signal(false);
+  readonly autoCheckOnExecEnd = signal(true);
   readonly templates = signal<WorkoutTemplateDto[]>([]);
   readonly draft = signal<ActiveWorkoutDraft | null>(null);
   readonly statusMessage = signal('');
@@ -573,19 +573,7 @@ export class ActiveWorkoutComponent implements OnInit {
       }
 
       if (this.autoCheckOnExecEnd()) {
-        const row = curEx.sets[activeIdx];
-        row.completed = true;
-        if (!curEx.isTimed) {
-          row.executionSec = this.timer.lastExecutionSec();
-        }
-        row.restTakenSec = activeIdx === 0 ? curEx.restSec : (this.timer.lastRestTakenSec() ?? this.REST_DURATION_SEC);
-        this.loggedSetKeys.add(`${curEx.exerciseId}:${row.setOrder}`);
-
-        const stillHasMore = curEx.sets.some((s) => !s.completed);
-        if (!stillHasMore) {
-          this.timer.stop();
-        }
-        this.onSetFieldChanged();
+        this.completeActiveSetFromTimer(curEx, activeIdx, false);
       }
     });
   }
@@ -648,7 +636,50 @@ export class ActiveWorkoutComponent implements OnInit {
   }
 
   skipTimerPhase(): void {
+    if (this.timer.mode() === 'execution' && this.autoCheckOnExecEnd()) {
+      const curEx = this.currentExercise();
+      const activeIdx = curEx ? curEx.sets.findIndex((s) => !s.completed) : -1;
+      if (curEx && activeIdx >= 0) {
+        this.completeActiveSetFromTimer(curEx, activeIdx, true);
+        return;
+      }
+    }
     this.timer.skipPhase(this.calculatedExecutionSec(), this.REST_DURATION_SEC);
+  }
+
+  private completeActiveSetFromTimer(ex: ActiveExerciseItem, setIdx: number, transitionTimer: boolean): void {
+    const row = ex.sets[setIdx];
+    if (!row || row.completed) return;
+
+    row.completed = true;
+    const setKey = `${ex.exerciseId}:${row.setOrder}`;
+    const nextRow = ex.sets.find((s) => !s.completed) ?? null;
+    const hasMore = nextRow !== null;
+
+    if (transitionTimer) {
+      const nextExecSec = TimerService.calculateExecutionSec({
+        isTimed: ex.isTimed,
+        effortCoeff: ex.effortCoeff,
+        reps: nextRow?.reps ?? row.reps,
+        executionSec: nextRow?.executionSec ?? row.executionSec,
+      });
+      const measured = this.timer.finishSetAndStartRest(this.REST_DURATION_SEC, nextExecSec, hasMore);
+      if (!ex.isTimed) {
+        row.executionSec = measured.executionSec;
+      }
+      row.restTakenSec = setIdx === 0 ? ex.restSec : measured.restTakenSec;
+    } else {
+      if (!ex.isTimed) {
+        row.executionSec = this.timer.lastExecutionSec();
+      }
+      row.restTakenSec = setIdx === 0 ? ex.restSec : (this.timer.lastRestTakenSec() ?? this.REST_DURATION_SEC);
+      if (!hasMore) {
+        this.timer.stop();
+      }
+    }
+
+    this.loggedSetKeys.add(setKey);
+    this.onSetFieldChanged();
   }
 
   ngOnInit(): void {
@@ -759,7 +790,8 @@ export class ActiveWorkoutComponent implements OnInit {
   }
 
   isActiveSet(row: ActiveSetRow): boolean {
-    return this.activeSetForTimer() === row;
+    const active = this.activeSetForTimer();
+    return active !== null && active.setOrder === row.setOrder;
   }
 
   setTypeBadgeLabel(ex: ActiveExerciseItem, setIdx: number): string {
@@ -841,10 +873,15 @@ export class ActiveWorkoutComponent implements OnInit {
 
   onSetFieldChanged(): void {
     const d = this.draft();
-    if (d) {
-      this.draft.set({ ...d });
-      this.offlineStore.saveDraft(d);
-    }
+    if (!d) return;
+    const updated: ActiveWorkoutDraft = {
+      ...d,
+      exercises: d.exercises.map((ex, idx) =>
+        idx === d.selectedExerciseIndex ? { ...ex, sets: [...ex.sets] } : ex
+      ),
+    };
+    this.draft.set(updated);
+    this.offlineStore.saveDraft(updated);
   }
 
   toggleSetCompleted(ex: ActiveExerciseItem, setIdx: number): void {
@@ -872,11 +909,7 @@ export class ActiveWorkoutComponent implements OnInit {
       this.timer.stop();
     }
 
-    const d = this.draft();
-    if (d) {
-      this.draft.set({ ...d });
-      this.offlineStore.saveDraft(d);
-    }
+    this.onSetFieldChanged();
   }
 
   addSetRow(ex: ActiveExerciseItem): void {
