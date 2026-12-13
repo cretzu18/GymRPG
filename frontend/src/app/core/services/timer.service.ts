@@ -5,29 +5,42 @@ export type TimerMode = 'idle' | 'execution' | 'rest';
 
 export interface PersistedTimerState {
   mode: TimerMode;
+  isPaused: boolean;
   startedAtMs: number;
+  pausedElapsedSec: number;
+  targetExecutionSec: number;
   targetRestSec: number;
   lastExecutionSec: number;
   lastRestTakenSec: number | null;
 }
 
-const TIMER_STORAGE_KEY = 'gymrpg_active_timer_v1';
+const TIMER_STORAGE_KEY = 'gymrpg_active_timer_v2';
+const LEGACY_TIMER_STORAGE_KEY = 'gymrpg_active_timer_v1';
 
 /**
- * Cronometru Dual-Mode (Execuție Serie & Pauză Inversă 60-90s).
- * Folosește timestamp-uri reale (Date.now()) sincronizate cu RxJS interval,
- * astfel încât nu pierde timp dacă ecranul telefonului se blochează sau tab-ul intră în fundal.
+ * Cronometru Dual-Mode (Execuție Serie calculată din exercițiu + repetări & Pauză 90s).
+ * Comută automat între execuție și pauză la expirarea timpului și suportă Pauză/Continuare și Skip.
  */
 @Injectable({ providedIn: 'root' })
 export class TimerService {
+  static readonly DEFAULT_REST_SEC = 90;
+  static readonly DEFAULT_EXECUTION_SEC = 30;
+
   private tickSub?: Subscription;
 
   readonly mode = signal<TimerMode>('idle');
+  readonly isPaused = signal<boolean>(false);
   readonly startedAtMs = signal<number>(0);
-  readonly targetRestSec = signal<number>(75);
+  readonly targetExecutionSec = signal<number>(TimerService.DEFAULT_EXECUTION_SEC);
+  readonly targetRestSec = signal<number>(TimerService.DEFAULT_REST_SEC);
   readonly elapsedSec = signal<number>(0);
-  readonly lastExecutionSec = signal<number>(30);
+  readonly lastExecutionSec = signal<number>(TimerService.DEFAULT_EXECUTION_SEC);
   readonly lastRestTakenSec = signal<number | null>(null);
+
+  readonly remainingExecutionSec = computed(() => {
+    if (this.mode() !== 'execution') return this.targetExecutionSec();
+    return Math.max(0, this.targetExecutionSec() - this.elapsedSec());
+  });
 
   readonly remainingRestSec = computed(() => {
     if (this.mode() !== 'rest') return this.targetRestSec();
@@ -39,10 +52,15 @@ export class TimerService {
     return Math.max(0, this.elapsedSec() - this.targetRestSec());
   });
 
+  readonly executionProgressPercent = computed(() => {
+    const target = this.targetExecutionSec();
+    if (target <= 0 || this.mode() !== 'execution') return 0;
+    return Math.min(100, (this.elapsedSec() / target) * 100);
+  });
+
   readonly restProgressPercent = computed(() => {
     const target = this.targetRestSec();
-    if (target <= 0) return 0;
-    if (this.mode() !== 'rest') return 0;
+    if (target <= 0 || this.mode() !== 'rest') return 0;
     return Math.min(100, (this.elapsedSec() / target) * 100);
   });
 
@@ -55,17 +73,73 @@ export class TimerService {
   });
 
   constructor() {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(LEGACY_TIMER_STORAGE_KEY);
+    }
     this.restoreFromStorage();
   }
 
-  startExecution(defaultRestSec?: number): void {
+  /**
+   * Calculează durata estimată de execuție (secunde) pe baza biomecanicii exercițiului (Ci / izometric)
+   * și a numărului de repetări (sau a duratei țintă pentru exercițiile cronometrate).
+   */
+  static calculateExecutionSec(params: {
+    isTimed: boolean;
+    effortCoeff: number;
+    reps: number;
+    executionSec?: number;
+  }): number {
+    if (params.isTimed) {
+      return Math.max(5, Math.round(Number(params.executionSec) || 60));
+    }
+
+    const safeReps = Math.max(1, Math.round(Number(params.reps) || 1));
+    const coeff = Number(params.effortCoeff) || 1.0;
+
+    // Tempo realist per repetare în funcție de complexitatea biomecanică (Ci)
+    const secPerRep =
+      coeff >= 1.3 ? 4.0 : coeff >= 1.1 ? 3.5 : coeff >= 0.95 ? 3.0 : 2.5;
+
+    return Math.max(10, Math.round(safeReps * secPerRep));
+  }
+
+  /**
+   * Sincronizează durata următoarei faze de execuție atunci când utilizatorul schimbă exercițiul sau repetările.
+   */
+  setNextExecutionSec(executionSec: number): void {
+    const clamped = Math.max(5, Math.round(executionSec));
+    if (this.mode() !== 'execution' && this.targetExecutionSec() !== clamped) {
+      this.targetExecutionSec.set(clamped);
+      if (this.mode() === 'rest') {
+        this.persist();
+      }
+    }
+  }
+
+  startExecution(executionSec: number, restSec: number = TimerService.DEFAULT_REST_SEC): void {
     if (this.mode() === 'rest') {
       this.lastRestTakenSec.set(this.elapsedSec());
     }
-    if (defaultRestSec && defaultRestSec > 0) {
-      this.targetRestSec.set(defaultRestSec);
-    }
+    this.targetExecutionSec.set(Math.max(5, Math.round(executionSec)));
+    this.targetRestSec.set(Math.max(15, Math.round(restSec)));
     this.mode.set('execution');
+    this.isPaused.set(false);
+    this.startedAtMs.set(Date.now());
+    this.elapsedSec.set(0);
+    this.persist();
+    this.ensureTicking();
+  }
+
+  startRest(restSec: number = TimerService.DEFAULT_REST_SEC, nextExecutionSec?: number): void {
+    if (this.mode() === 'execution') {
+      this.lastExecutionSec.set(Math.max(1, this.elapsedSec()));
+    }
+    if (typeof nextExecutionSec === 'number' && nextExecutionSec > 0) {
+      this.targetExecutionSec.set(Math.max(5, Math.round(nextExecutionSec)));
+    }
+    this.targetRestSec.set(Math.max(15, Math.round(restSec)));
+    this.mode.set('rest');
+    this.isPaused.set(false);
     this.startedAtMs.set(Date.now());
     this.elapsedSec.set(0);
     this.persist();
@@ -73,14 +147,53 @@ export class TimerService {
   }
 
   /**
-   * Comută automat din execuția seriei în countdown de pauză (60-90s).
+   * Pune pe pauză sau reia faza activă (execuție sau pauză) din secunda exactă.
+   */
+  togglePause(): void {
+    if (this.mode() === 'idle') return;
+
+    if (!this.isPaused()) {
+      const currentElapsed = Math.max(0, Math.floor((Date.now() - this.startedAtMs()) / 1000));
+      this.elapsedSec.set(currentElapsed);
+      this.isPaused.set(true);
+      this.stopTicking();
+      this.persist();
+    } else {
+      this.startedAtMs.set(Date.now() - this.elapsedSec() * 1000);
+      this.isPaused.set(false);
+      this.persist();
+      this.ensureTicking();
+    }
+  }
+
+  /**
+   * Sare imediat la faza următoare: Execuție -> Pauză (90s) sau Pauză -> Execuție.
+   */
+  skipPhase(nextExecutionSec?: number, restSec: number = TimerService.DEFAULT_REST_SEC): void {
+    const execSec = Math.max(5, Math.round(nextExecutionSec ?? this.targetExecutionSec()));
+    const safeRestSec = Math.max(15, Math.round(restSec));
+
+    if (this.mode() === 'execution') {
+      this.startRest(safeRestSec, execSec);
+    } else if (this.mode() === 'rest') {
+      this.startExecution(execSec, safeRestSec);
+    } else {
+      this.startExecution(execSec, safeRestSec);
+    }
+  }
+
+  /**
+   * Comută din execuția seriei în countdown de pauză (90s) la bifarea unei serii.
    * Returnează durata de execuție măsurată și durata pauzei anterioare pentru logarea seriei.
    */
-  finishSetAndStartRest(targetRestSec: number): { executionSec: number; restTakenSec: number } {
+  finishSetAndStartRest(
+    targetRestSec: number = TimerService.DEFAULT_REST_SEC,
+    nextExecutionSec?: number
+  ): { executionSec: number; restTakenSec: number } {
     const measuredExec =
-      this.mode() === 'execution'
-        ? Math.max(1, this.elapsedSec())
-        : 32;
+      this.mode() === 'execution' && this.elapsedSec() > 0
+        ? this.elapsedSec()
+        : this.lastExecutionSec() || Math.max(5, Math.round(nextExecutionSec ?? this.targetExecutionSec()));
 
     const recordedRest = this.lastRestTakenSec();
     const measuredRest =
@@ -92,8 +205,12 @@ export class TimerService {
 
     this.lastExecutionSec.set(measuredExec);
     this.lastRestTakenSec.set(null);
-    this.targetRestSec.set(targetRestSec);
+    if (typeof nextExecutionSec === 'number' && nextExecutionSec > 0) {
+      this.targetExecutionSec.set(Math.max(5, Math.round(nextExecutionSec)));
+    }
+    this.targetRestSec.set(Math.max(15, Math.round(targetRestSec)));
     this.mode.set('rest');
+    this.isPaused.set(false);
     this.startedAtMs.set(Date.now());
     this.elapsedSec.set(0);
     this.persist();
@@ -102,21 +219,14 @@ export class TimerService {
     return { executionSec: measuredExec, restTakenSec: measuredRest };
   }
 
-  skipRest(): void {
-    if (this.mode() === 'rest') {
-      this.lastRestTakenSec.set(this.elapsedSec());
-    }
-    this.mode.set('idle');
-    this.elapsedSec.set(0);
-    this.stopTicking();
-    this.persist();
-  }
-
   reset(): void {
     this.mode.set('idle');
+    this.isPaused.set(false);
     this.startedAtMs.set(0);
     this.elapsedSec.set(0);
-    this.lastExecutionSec.set(30);
+    this.targetExecutionSec.set(TimerService.DEFAULT_EXECUTION_SEC);
+    this.targetRestSec.set(TimerService.DEFAULT_REST_SEC);
+    this.lastExecutionSec.set(TimerService.DEFAULT_EXECUTION_SEC);
     this.lastRestTakenSec.set(null);
     this.stopTicking();
     localStorage.removeItem(TIMER_STORAGE_KEY);
@@ -132,11 +242,32 @@ export class TimerService {
   private ensureTicking(): void {
     if (this.tickSub) return;
     this.tickSub = interval(250).subscribe(() => {
-      if (this.mode() === 'idle') {
+      const currentMode = this.mode();
+      if (currentMode === 'idle' || this.isPaused()) {
         this.stopTicking();
         return;
       }
+
       const diffSec = Math.max(0, Math.floor((Date.now() - this.startedAtMs()) / 1000));
+
+      if (currentMode === 'execution' && diffSec >= this.targetExecutionSec()) {
+        this.lastExecutionSec.set(this.targetExecutionSec());
+        this.mode.set('rest');
+        this.startedAtMs.set(Date.now());
+        this.elapsedSec.set(0);
+        this.persist();
+        return;
+      }
+
+      if (currentMode === 'rest' && diffSec >= this.targetRestSec()) {
+        this.lastRestTakenSec.set(this.targetRestSec());
+        this.mode.set('execution');
+        this.startedAtMs.set(Date.now());
+        this.elapsedSec.set(0);
+        this.persist();
+        return;
+      }
+
       this.elapsedSec.set(diffSec);
     });
   }
@@ -149,7 +280,10 @@ export class TimerService {
   private persist(): void {
     const state: PersistedTimerState = {
       mode: this.mode(),
+      isPaused: this.isPaused(),
       startedAtMs: this.startedAtMs(),
+      pausedElapsedSec: this.elapsedSec(),
+      targetExecutionSec: this.targetExecutionSec(),
       targetRestSec: this.targetRestSec(),
       lastExecutionSec: this.lastExecutionSec(),
       lastRestTakenSec: this.lastRestTakenSec(),
@@ -162,19 +296,53 @@ export class TimerService {
       const raw = localStorage.getItem(TIMER_STORAGE_KEY);
       if (!raw) return;
       const state = JSON.parse(raw) as PersistedTimerState;
-      this.targetRestSec.set(state.targetRestSec || 75);
-      this.lastExecutionSec.set(state.lastExecutionSec || 30);
+      const execTarget = Math.max(5, Math.round(state.targetExecutionSec || TimerService.DEFAULT_EXECUTION_SEC));
+      const restTarget = Math.max(15, Math.round(state.targetRestSec || TimerService.DEFAULT_REST_SEC));
+
+      this.targetExecutionSec.set(execTarget);
+      this.targetRestSec.set(restTarget);
+      this.lastExecutionSec.set(state.lastExecutionSec || TimerService.DEFAULT_EXECUTION_SEC);
       this.lastRestTakenSec.set(typeof state.lastRestTakenSec === 'number' ? state.lastRestTakenSec : null);
-      if (state.mode !== 'idle' && state.startedAtMs > 0) {
+
+      if (state.mode === 'idle') return;
+
+      if (state.isPaused) {
+        this.mode.set(state.mode);
+        this.isPaused.set(true);
+        this.elapsedSec.set(Math.max(0, Math.floor(state.pausedElapsedSec || 0)));
+        this.startedAtMs.set(Date.now() - this.elapsedSec() * 1000);
+        return;
+      }
+
+      if (state.startedAtMs > 0) {
         const diffSec = Math.max(0, Math.floor((Date.now() - state.startedAtMs) / 1000));
-        if (diffSec < 3600) {
-          this.mode.set(state.mode);
-          this.startedAtMs.set(state.startedAtMs);
-          this.elapsedSec.set(diffSec);
-          this.ensureTicking();
-        } else {
+        if (diffSec >= 3600) {
           localStorage.removeItem(TIMER_STORAGE_KEY);
+          return;
         }
+
+        // Simulează comutările automate petrecute cât timp tab-ul a fost închis
+        let mode: TimerMode = state.mode;
+        let remainingElapsed = diffSec;
+        while (true) {
+          const phaseDuration = mode === 'execution' ? execTarget : restTarget;
+          if (remainingElapsed < phaseDuration) break;
+          remainingElapsed -= phaseDuration;
+          if (mode === 'execution') {
+            this.lastExecutionSec.set(execTarget);
+            mode = 'rest';
+          } else {
+            this.lastRestTakenSec.set(restTarget);
+            mode = 'execution';
+          }
+        }
+
+        this.mode.set(mode);
+        this.isPaused.set(false);
+        this.elapsedSec.set(remainingElapsed);
+        this.startedAtMs.set(Date.now() - remainingElapsed * 1000);
+        this.persist();
+        this.ensureTicking();
       }
     } catch {
       localStorage.removeItem(TIMER_STORAGE_KEY);

@@ -565,7 +565,7 @@ export class DashboardComponent implements OnInit {
   saveTemplate(): void {
     if (this.savingTemplate() || !this.tplName.trim() || this.selectedExIds().size === 0) return;
 
-    const exMap = new Map(this.catalogExercises().map((e) => [e.id, e]));
+    const exMap = new Map<string, ExerciseDto>(this.catalogExercises().map((e) => [e.id, e] as const));
     const exercises = Array.from(this.selectedExIds()).map((id) => ({
       exerciseId: id,
       targetSets: 3,

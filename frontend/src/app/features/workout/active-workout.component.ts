@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -112,43 +112,69 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                       [style.filter]="'drop-shadow(0 0 6px ' + timerRingColor() + '88)'"
                       class="transition-all duration-300" />
                   </svg>
-                  <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
                     <span class="eyebrow text-[9px]"
-                      [class]="timer.mode() === 'execution' ? 'text-ember-300' : timer.mode() === 'rest' ? 'text-ice' : 'text-iron-400'">
-                      {{ timer.mode() === 'execution' ? i18n.t('wk.timerExec') : timer.mode() === 'rest' ? i18n.t('wk.timerRest') : i18n.t('wk.timerIdle') }}
+                      [class]="timer.isPaused() ? 'text-gold' : timer.mode() === 'execution' ? 'text-ember-300' : timer.mode() === 'rest' ? 'text-ice' : 'text-iron-400'">
+                      {{ timer.isPaused() ? i18n.t('wk.timerPaused') : timer.mode() === 'execution' ? i18n.t('wk.timerExec') : timer.mode() === 'rest' ? i18n.t('wk.timerRest') : i18n.t('wk.timerIdle') }}
                     </span>
                     <span class="num text-3xl text-white mt-0.5">
                       @if (timer.mode() === 'rest') {
-                        {{ timer.restOvertimeSec() > 0 ? '+' + timer.formatClock(timer.restOvertimeSec()) : timer.formatClock(timer.remainingRestSec()) }}
+                        {{ timer.formatClock(timer.remainingRestSec()) }}
                       } @else if (timer.mode() === 'execution') {
-                        {{ timer.formatClock(timer.elapsedSec()) }}
+                        {{ timer.formatClock(timer.remainingExecutionSec()) }}
                       } @else {
-                        {{ timer.formatClock(curEx.restSec) }}
+                        {{ timer.formatClock(calculatedExecutionSec()) }}
                       }
                     </span>
-                    <span class="text-[10px] text-iron-400 mt-0.5">
-                      {{ i18n.t('wk.targetRest', { sec: timer.mode() === 'rest' ? timer.targetRestSec() : curEx.restSec }) }}
+                    <span class="text-[10px] text-iron-400 mt-0.5 leading-tight">
+                      @if (timer.mode() === 'execution') {
+                        {{ i18n.t('wk.execNextRest', { rest: REST_DURATION_SEC }) }}
+                      } @else if (timer.mode() === 'rest') {
+                        {{ i18n.t('wk.restNextExec', { exec: calculatedExecutionSec() }) }}
+                      } @else {
+                        {{ i18n.t('wk.idleMeta', { exec: calculatedExecutionSec(), rest: REST_DURATION_SEC }) }}
+                      }
                     </span>
                   </div>
                 </div>
 
-                @if (timer.mode() === 'rest' && timer.isInOptimalRestZone()) {
+                @if (timer.isPaused()) {
+                  <span class="chip chip-gold mt-1">{{ i18n.t('wk.pausedChip') }}</span>
+                } @else if (timer.mode() === 'rest' && timer.isInOptimalRestZone()) {
                   <span class="chip chip-volt mt-1">{{ i18n.t('wk.optimalZone') }}</span>
-                } @else if (timer.mode() === 'rest' && timer.restOvertimeSec() > 15) {
-                  <span class="chip chip-blood mt-1">{{ i18n.t('wk.restExceeded') }}</span>
+                } @else if (timer.mode() === 'execution') {
+                  <span class="chip chip-ember mt-1">{{ i18n.t('wk.execCalcChip', { sec: timer.targetExecutionSec() }) }}</span>
                 }
 
-                <div class="flex gap-1.5 mt-2 w-full">
-                  <button
-                    type="button"
-                    (click)="timer.startExecution(curEx.restSec)"
-                    class="btn flex-1 py-2 text-xs"
-                    [class]="timer.mode() === 'execution' ? 'btn-ember' : 'btn-ghost !text-volt'">
-                    {{ i18n.t('wk.startSet') }}
-                  </button>
-                  @if (timer.mode() === 'rest') {
-                    <button type="button" (click)="timer.skipRest()" class="btn btn-ghost px-3 py-2 text-xs">
-                      {{ i18n.t('wk.stop') }}
+                <div class="mt-2 w-full space-y-1.5">
+                  @if (timer.mode() === 'idle') {
+                    <button
+                      type="button"
+                      (click)="startActiveExecution()"
+                      class="btn btn-ghost !text-volt w-full py-2 text-xs">
+                      {{ i18n.t('wk.startSet') }} ({{ calculatedExecutionSec() }}s)
+                    </button>
+                  } @else {
+                    <div class="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        (click)="timer.togglePause()"
+                        class="btn py-2 px-2 text-xs"
+                        [class]="timer.isPaused() ? 'btn-volt' : 'btn-ghost !text-gold'">
+                        {{ timer.isPaused() ? i18n.t('wk.resumeTimer') : i18n.t('wk.pauseTimer') }}
+                      </button>
+                      <button
+                        type="button"
+                        (click)="skipTimerPhase()"
+                        class="btn btn-ember py-2 px-2 text-xs">
+                        {{ i18n.t('wk.skipTimer') }}
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      (click)="timer.reset()"
+                      class="w-full py-1 text-[10px] font-display font-bold uppercase tracking-wider text-iron-400 hover:text-white transition">
+                      {{ i18n.t('wk.resetTimer') }}
                     </button>
                   }
                 </div>
@@ -186,7 +212,8 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                 <h2 class="display text-2xl text-white leading-tight">{{ curEx.exerciseName }}</h2>
                 <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
                   <span class="chip chip-iron">Ci {{ curEx.effortCoeff }}</span>
-                  <span class="chip chip-ice">{{ i18n.t('wk.restLabel', { sec: curEx.restSec }) }}</span>
+                  <span class="chip chip-ember">{{ i18n.t('wk.execLabel', { sec: calculatedExecutionSec() }) }}</span>
+                  <span class="chip chip-ice">{{ i18n.t('wk.restLabel', { sec: REST_DURATION_SEC }) }}</span>
                   @if (curEx.swappedFromName) {
                     <span class="chip chip-ember">
                       {{ i18n.t('wk.swappedFrom', { name: curEx.swappedFromName.split('(')[0].trim() }) }}
@@ -362,6 +389,8 @@ export class ActiveWorkoutComponent implements OnInit {
   readonly offlineStore = inject(OfflineWorkoutStore);
   readonly i18n = inject(I18nService);
 
+  readonly REST_DURATION_SEC = TimerService.DEFAULT_REST_SEC;
+
   readonly loading = signal(false);
   readonly submitting = signal(false);
   readonly templates = signal<WorkoutTemplateDto[]>([]);
@@ -379,6 +408,31 @@ export class ActiveWorkoutComponent implements OnInit {
     if (!d || d.exercises.length === 0) return null;
     return d.exercises[d.selectedExerciseIndex] ?? d.exercises[0];
   });
+
+  readonly activeSetForTimer = computed<ActiveSetRow | null>(() => {
+    const curEx = this.currentExercise();
+    if (!curEx || curEx.sets.length === 0) return null;
+    return curEx.sets.find((s) => !s.completed) ?? curEx.sets[curEx.sets.length - 1];
+  });
+
+  readonly calculatedExecutionSec = computed<number>(() => {
+    const curEx = this.currentExercise();
+    const row = this.activeSetForTimer();
+    if (!curEx) return TimerService.DEFAULT_EXECUTION_SEC;
+    return TimerService.calculateExecutionSec({
+      isTimed: curEx.isTimed,
+      effortCoeff: curEx.effortCoeff,
+      reps: row?.reps ?? 10,
+      executionSec: row?.executionSec,
+    });
+  });
+
+  constructor() {
+    effect(() => {
+      const execSec = this.calculatedExecutionSec();
+      this.timer.setNextExecutionSec(execSec);
+    });
+  }
 
   readonly totalSetsCount = computed(() =>
     (this.draft()?.exercises ?? []).reduce((acc, ex) => acc + ex.sets.length, 0)
@@ -408,9 +462,9 @@ export class ActiveWorkoutComponent implements OnInit {
   );
 
   readonly timerRingColor = computed(() => {
+    if (this.timer.isPaused()) return '#ffc83d';
     if (this.timer.mode() === 'execution') return '#ff6b2c';
     if (this.timer.mode() === 'rest') {
-      if (this.timer.restOvertimeSec() > 15) return '#ff3b5c';
       if (this.timer.isInOptimalRestZone()) return '#c8ff3d';
       return '#3fd8ff';
     }
@@ -424,11 +478,19 @@ export class ActiveWorkoutComponent implements OnInit {
       return circumference * (1 - pct / 100);
     }
     if (this.timer.mode() === 'execution') {
-      const pct = Math.min(100, (this.timer.elapsedSec() / 60) * 100);
+      const pct = this.timer.executionProgressPercent();
       return circumference * (1 - pct / 100);
     }
     return circumference;
   });
+
+  startActiveExecution(): void {
+    this.timer.startExecution(this.calculatedExecutionSec(), this.REST_DURATION_SEC);
+  }
+
+  skipTimerPhase(): void {
+    this.timer.skipPhase(this.calculatedExecutionSec(), this.REST_DURATION_SEC);
+  }
 
   ngOnInit(): void {
     const userId = this.auth.currentUser()?.id ?? '';
@@ -567,7 +629,14 @@ export class ActiveWorkoutComponent implements OnInit {
     row.completed = !row.completed;
     const setKey = `${ex.exerciseId}:${row.setOrder}`;
     if (row.completed && !this.loggedSetKeys.has(setKey)) {
-      const measured = this.timer.finishSetAndStartRest(ex.restSec);
+      const nextRow = ex.sets.find((s) => !s.completed) ?? row;
+      const nextExecSec = TimerService.calculateExecutionSec({
+        isTimed: ex.isTimed,
+        effortCoeff: ex.effortCoeff,
+        reps: nextRow.reps,
+        executionSec: nextRow.executionSec,
+      });
+      const measured = this.timer.finishSetAndStartRest(this.REST_DURATION_SEC, nextExecSec);
       if (!ex.isTimed) {
         row.executionSec = measured.executionSec;
       }

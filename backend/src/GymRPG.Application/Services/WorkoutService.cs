@@ -92,8 +92,8 @@ public class WorkoutService : IWorkoutService
         var description = request.Description?.Trim() ?? string.Empty;
         if (name.Length > 120)
             throw new ValidationException("Numele șablonului nu poate depăși 120 de caractere.");
-        if (description.Length > 400)
-            throw new ValidationException("Descrierea șablonului nu poate depăși 400 de caractere.");
+        if (description.Length > 300)
+            throw new ValidationException("Descrierea șablonului nu poate depăși 300 de caractere.");
         if (request.Exercises is null || request.Exercises.Count == 0)
             throw new ValidationException("Șablonul trebuie să conțină cel puțin un exercițiu.");
 
