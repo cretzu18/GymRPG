@@ -1,8 +1,11 @@
 import { Injectable, signal } from '@angular/core';
 import { CompleteWorkoutRequest, ExerciseMuscleMappingDto, PreviousSetDto } from '../models/gymrpg.models';
 
+export type SetType = 'working' | 'warmup' | 'failure';
+
 export interface ActiveSetRow {
   setOrder: number;
+  setType?: SetType;
   weightKg: number;
   reps: number;
   executionSec: number;

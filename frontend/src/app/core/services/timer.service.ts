@@ -1,5 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { Subscription, interval } from 'rxjs';
+import { Subject, Subscription, interval } from 'rxjs';
 
 export type TimerMode = 'idle' | 'execution' | 'rest';
 
@@ -14,12 +14,26 @@ export interface PersistedTimerState {
   lastRestTakenSec: number | null;
 }
 
+interface WakeLockSentinelLike {
+  released: boolean;
+  release(): Promise<void>;
+  addEventListener?(type: string, listener: () => void): void;
+}
+
+interface NavigatorWithWakeLock {
+  wakeLock?: {
+    request(type: 'screen'): Promise<WakeLockSentinelLike>;
+  };
+}
+
 const TIMER_STORAGE_KEY = 'gymrpg_active_timer_v2';
 const LEGACY_TIMER_STORAGE_KEY = 'gymrpg_active_timer_v1';
 
 /**
  * Cronometru Dual-Mode (Execuție Serie calculată din exercițiu + repetări & Pauză 90s).
- * Comută automat între execuție și pauză la expirarea timpului și suportă Pauză/Continuare și Skip.
+ * Comută automat între execuție și pauză la expirarea timpului, suportă Pauză/Continuare,
+ * Skip, ajustări rapide de pauză (-15s/+15s/+30s), oprire automată la finalul exercițiului
+ * și Screen Wake Lock (navigator.wakeLock) cât timp rulează.
  */
 @Injectable({ providedIn: 'root' })
 export class TimerService {
@@ -27,9 +41,15 @@ export class TimerService {
   static readonly DEFAULT_EXECUTION_SEC = 30;
 
   private tickSub?: Subscription;
+  private wakeLockSentinel: WakeLockSentinelLike | null = null;
+  private autoCycleEnabled = true;
+  private readonly _phaseCompleted$ = new Subject<'execution' | 'rest'>();
+
+  readonly phaseCompleted$ = this._phaseCompleted$.asObservable();
 
   readonly mode = signal<TimerMode>('idle');
   readonly isPaused = signal<boolean>(false);
+  readonly wakeLockActive = signal<boolean>(false);
   readonly startedAtMs = signal<number>(0);
   readonly targetExecutionSec = signal<number>(TimerService.DEFAULT_EXECUTION_SEC);
   readonly targetRestSec = signal<number>(TimerService.DEFAULT_REST_SEC);
@@ -76,6 +96,13 @@ export class TimerService {
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(LEGACY_TIMER_STORAGE_KEY);
     }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && this.mode() !== 'idle' && !this.isPaused()) {
+          void this.acquireWakeLock();
+        }
+      });
+    }
     this.restoreFromStorage();
   }
 
@@ -104,6 +131,13 @@ export class TimerService {
   }
 
   /**
+   * Controlează dacă cronometrul trebuie să continue ciclul automat (false când toate seriile exercițiului sunt bifate).
+   */
+  setAutoCycleEnabled(enabled: boolean): void {
+    this.autoCycleEnabled = enabled;
+  }
+
+  /**
    * Sincronizează durata următoarei faze de execuție atunci când utilizatorul schimbă exercițiul sau repetările.
    */
   setNextExecutionSec(executionSec: number): void {
@@ -128,6 +162,7 @@ export class TimerService {
     this.elapsedSec.set(0);
     this.persist();
     this.ensureTicking();
+    void this.acquireWakeLock();
   }
 
   startRest(restSec: number = TimerService.DEFAULT_REST_SEC, nextExecutionSec?: number): void {
@@ -144,6 +179,41 @@ export class TimerService {
     this.elapsedSec.set(0);
     this.persist();
     this.ensureTicking();
+    void this.acquireWakeLock();
+  }
+
+  /**
+   * Ajustează rapid durata pauzei active (ex. -15s, +15s, +30s) fără a întrerupe cronometrul.
+   */
+  adjustRestTime(deltaSec: number): void {
+    if (this.mode() !== 'rest') return;
+
+    const currentElapsed = this.isPaused()
+      ? this.elapsedSec()
+      : Math.max(0, Math.floor((Date.now() - this.startedAtMs()) / 1000));
+
+    const nextTarget = Math.min(600, Math.max(15, this.targetRestSec() + deltaSec));
+    this.targetRestSec.set(nextTarget);
+
+    if (currentElapsed >= nextTarget) {
+      this.lastRestTakenSec.set(currentElapsed);
+      if (this.autoCycleEnabled) {
+        this.mode.set('execution');
+        this.isPaused.set(false);
+        this.startedAtMs.set(Date.now());
+        this.elapsedSec.set(0);
+        this.persist();
+        this.ensureTicking();
+        void this.acquireWakeLock();
+      } else {
+        this.stop();
+      }
+      this._phaseCompleted$.next('rest');
+      return;
+    }
+
+    this.elapsedSec.set(currentElapsed);
+    this.persist();
   }
 
   /**
@@ -158,11 +228,13 @@ export class TimerService {
       this.isPaused.set(true);
       this.stopTicking();
       this.persist();
+      void this.releaseWakeLock();
     } else {
       this.startedAtMs.set(Date.now() - this.elapsedSec() * 1000);
       this.isPaused.set(false);
       this.persist();
       this.ensureTicking();
+      void this.acquireWakeLock();
     }
   }
 
@@ -183,12 +255,13 @@ export class TimerService {
   }
 
   /**
-   * Comută din execuția seriei în countdown de pauză (90s) la bifarea unei serii.
-   * Returnează durata de execuție măsurată și durata pauzei anterioare pentru logarea seriei.
+   * Comută din execuția seriei în countdown de pauză (90s) la bifarea unei serii,
+   * sau oprește cronometrul dacă aceasta a fost ultima serie a exercițiului.
    */
   finishSetAndStartRest(
     targetRestSec: number = TimerService.DEFAULT_REST_SEC,
-    nextExecutionSec?: number
+    nextExecutionSec?: number,
+    hasMoreSets = true
   ): { executionSec: number; restTakenSec: number } {
     const measuredExec =
       this.mode() === 'execution' && this.elapsedSec() > 0
@@ -205,6 +278,12 @@ export class TimerService {
 
     this.lastExecutionSec.set(measuredExec);
     this.lastRestTakenSec.set(null);
+
+    if (!hasMoreSets) {
+      this.stop();
+      return { executionSec: measuredExec, restTakenSec: measuredRest };
+    }
+
     if (typeof nextExecutionSec === 'number' && nextExecutionSec > 0) {
       this.targetExecutionSec.set(Math.max(5, Math.round(nextExecutionSec)));
     }
@@ -215,8 +294,23 @@ export class TimerService {
     this.elapsedSec.set(0);
     this.persist();
     this.ensureTicking();
+    void this.acquireWakeLock();
 
     return { executionSec: measuredExec, restTakenSec: measuredRest };
+  }
+
+  /**
+   * Oprește cronometrul (ex. la finalizarea ultimei serii a unui exercițiu), păstrând valorile măsurate.
+   */
+  stop(): void {
+    this.mode.set('idle');
+    this.isPaused.set(false);
+    this.startedAtMs.set(0);
+    this.elapsedSec.set(0);
+    this.targetRestSec.set(TimerService.DEFAULT_REST_SEC);
+    this.stopTicking();
+    void this.releaseWakeLock();
+    localStorage.removeItem(TIMER_STORAGE_KEY);
   }
 
   reset(): void {
@@ -229,6 +323,7 @@ export class TimerService {
     this.lastExecutionSec.set(TimerService.DEFAULT_EXECUTION_SEC);
     this.lastRestTakenSec.set(null);
     this.stopTicking();
+    void this.releaseWakeLock();
     localStorage.removeItem(TIMER_STORAGE_KEY);
   }
 
@@ -253,18 +348,25 @@ export class TimerService {
       if (currentMode === 'execution' && diffSec >= this.targetExecutionSec()) {
         this.lastExecutionSec.set(this.targetExecutionSec());
         this.mode.set('rest');
+        this.targetRestSec.set(TimerService.DEFAULT_REST_SEC);
         this.startedAtMs.set(Date.now());
         this.elapsedSec.set(0);
         this.persist();
+        this._phaseCompleted$.next('execution');
         return;
       }
 
       if (currentMode === 'rest' && diffSec >= this.targetRestSec()) {
         this.lastRestTakenSec.set(this.targetRestSec());
-        this.mode.set('execution');
-        this.startedAtMs.set(Date.now());
-        this.elapsedSec.set(0);
-        this.persist();
+        if (this.autoCycleEnabled) {
+          this.mode.set('execution');
+          this.startedAtMs.set(Date.now());
+          this.elapsedSec.set(0);
+          this.persist();
+        } else {
+          this.stop();
+        }
+        this._phaseCompleted$.next('rest');
         return;
       }
 
@@ -275,6 +377,40 @@ export class TimerService {
   private stopTicking(): void {
     this.tickSub?.unsubscribe();
     this.tickSub = undefined;
+  }
+
+  private async acquireWakeLock(): Promise<void> {
+    if (typeof navigator === 'undefined') return;
+    const nav = navigator as NavigatorWithWakeLock;
+    if (!nav.wakeLock) return;
+    if (this.wakeLockSentinel && !this.wakeLockSentinel.released) return;
+
+    try {
+      const sentinel = await nav.wakeLock.request('screen');
+      this.wakeLockSentinel = sentinel;
+      this.wakeLockActive.set(true);
+      sentinel.addEventListener?.('release', () => {
+        if (this.wakeLockSentinel === sentinel) {
+          this.wakeLockSentinel = null;
+          this.wakeLockActive.set(false);
+        }
+      });
+    } catch {
+      this.wakeLockActive.set(false);
+    }
+  }
+
+  private async releaseWakeLock(): Promise<void> {
+    const sentinel = this.wakeLockSentinel;
+    this.wakeLockSentinel = null;
+    this.wakeLockActive.set(false);
+    if (sentinel && !sentinel.released) {
+      try {
+        await sentinel.release();
+      } catch {
+        // ignore release errors
+      }
+    }
   }
 
   private persist(): void {
@@ -343,6 +479,7 @@ export class TimerService {
         this.startedAtMs.set(Date.now() - remainingElapsed * 1000);
         this.persist();
         this.ensureTicking();
+        void this.acquireWakeLock();
       }
     } catch {
       localStorage.removeItem(TIMER_STORAGE_KEY);

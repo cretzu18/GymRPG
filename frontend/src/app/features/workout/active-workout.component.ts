@@ -1,7 +1,8 @@
-import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { I18nService } from '../../core/services/i18n.service';
@@ -11,6 +12,7 @@ import {
   ActiveSetRow,
   ActiveWorkoutDraft,
   OfflineWorkoutStore,
+  SetType,
 } from '../../core/services/offline-workout.store';
 import {
   CompleteWorkoutRequest,
@@ -138,20 +140,49 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                   </div>
                 </div>
 
-                @if (timer.isPaused()) {
-                  <span class="chip chip-gold mt-1">{{ i18n.t('wk.pausedChip') }}</span>
-                } @else if (timer.mode() === 'rest' && timer.isInOptimalRestZone()) {
-                  <span class="chip chip-volt mt-1">{{ i18n.t('wk.optimalZone') }}</span>
-                } @else if (timer.mode() === 'execution') {
-                  <span class="chip chip-ember mt-1">{{ i18n.t('wk.execCalcChip', { sec: timer.targetExecutionSec() }) }}</span>
+                <div class="flex flex-wrap items-center justify-center gap-1 mt-1">
+                  @if (timer.isPaused()) {
+                    <span class="chip chip-gold">{{ i18n.t('wk.pausedChip') }}</span>
+                  } @else if (timer.mode() === 'rest' && timer.isInOptimalRestZone()) {
+                    <span class="chip chip-volt">{{ i18n.t('wk.optimalZone') }}</span>
+                  } @else if (timer.mode() === 'execution') {
+                    <span class="chip chip-ember">{{ i18n.t('wk.execCalcChip', { sec: timer.targetExecutionSec() }) }}</span>
+                  }
+                  @if (timer.wakeLockActive()) {
+                    <span class="chip chip-iron text-[9px]">{{ i18n.t('wk.wakeLockOn') }}</span>
+                  }
+                </div>
+
+                @if (timer.mode() === 'rest') {
+                  <div class="grid grid-cols-3 gap-1 mt-2 w-full">
+                    <button
+                      type="button"
+                      (click)="timer.adjustRestTime(-15)"
+                      class="py-1 rounded-lg bg-iron-950 border border-iron-700 hover:border-ice text-[11px] font-display font-bold text-iron-300 hover:text-white transition">
+                      -15s
+                    </button>
+                    <button
+                      type="button"
+                      (click)="timer.adjustRestTime(15)"
+                      class="py-1 rounded-lg bg-iron-950 border border-iron-700 hover:border-volt text-[11px] font-display font-bold text-volt transition">
+                      +15s
+                    </button>
+                    <button
+                      type="button"
+                      (click)="timer.adjustRestTime(30)"
+                      class="py-1 rounded-lg bg-iron-950 border border-iron-700 hover:border-volt text-[11px] font-display font-bold text-volt transition">
+                      +30s
+                    </button>
+                  </div>
                 }
 
                 <div class="mt-2 w-full space-y-1.5">
                   @if (timer.mode() === 'idle') {
                     <button
                       type="button"
+                      [disabled]="!hasRemainingSets()"
                       (click)="startActiveExecution()"
-                      class="btn btn-ghost !text-volt w-full py-2 text-xs">
+                      class="btn btn-ghost !text-volt w-full py-2 text-xs disabled:opacity-40">
                       {{ i18n.t('wk.startSet') }} ({{ calculatedExecutionSec() }}s)
                     </button>
                   } @else {
@@ -177,6 +208,16 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                       {{ i18n.t('wk.resetTimer') }}
                     </button>
                   }
+
+                  <button
+                    type="button"
+                    (click)="autoCheckOnExecEnd.set(!autoCheckOnExecEnd())"
+                    class="w-full py-1 px-2 rounded-lg border text-[10px] font-display font-bold uppercase tracking-wider transition"
+                    [class]="autoCheckOnExecEnd()
+                      ? 'bg-volt/10 border-volt/40 text-volt'
+                      : 'bg-iron-950 border-iron-800 text-iron-400 hover:text-iron-200'">
+                    {{ autoCheckOnExecEnd() ? i18n.t('wk.autoCheckOn') : i18n.t('wk.autoCheckOff') }}
+                  </button>
                 </div>
               </div>
 
@@ -230,33 +271,100 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
               </button>
             </div>
 
+            @if (!hasRemainingSets()) {
+              @if (nextUnfinishedExercise(); as nextEx) {
+                <div class="p-3 rounded-2xl bg-volt/10 border border-volt/50 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="font-display font-extrabold uppercase text-xs text-volt tracking-wide">
+                      {{ i18n.t('wk.exerciseDoneTitle') }}
+                    </div>
+                    <div class="text-xs text-iron-300 truncate">
+                      {{ nextEx.exercise.exerciseName }}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="selectExercise(nextEx.index)"
+                    class="btn btn-volt px-3 py-2 text-xs shrink-0">
+                    {{ i18n.t('wk.nextExerciseBtn') }}
+                  </button>
+                </div>
+              } @else {
+                <div class="p-3 rounded-2xl bg-volt/10 border border-volt/50 text-center text-xs font-bold text-volt">
+                  {{ i18n.t('wk.allExercisesDone') }}
+                </div>
+              }
+            }
+
             <div class="space-y-2.5">
               @for (row of curEx.sets; track row.setOrder; let sIdx = $index) {
                 <div
                   class="p-3 rounded-2xl border transition"
-                  [class]="row.completed ? 'bg-volt/10 border-volt/50' : 'bg-iron-950 border-iron-800'">
-                  <div class="flex items-center justify-between gap-2 mb-2">
-                    <div class="flex items-center gap-2">
-                      <span
-                        class="w-7 h-7 rounded-lg font-display font-black text-sm flex items-center justify-center"
-                        [class]="row.completed ? 'bg-volt text-iron-950' : 'bg-iron-800 text-iron-300'">
-                        S{{ row.setOrder }}
-                      </span>
-                      @if (row.previousVolume) {
-                        <span class="text-xs text-iron-400">
-                          {{ i18n.t('wk.previous') }}:
-                          <strong class="text-iron-200">
-                            {{ curEx.isTimed ? (row.previousExecutionSec ?? row.previousReps) + 's' : row.previousWeightKg + ' kg × ' + row.previousReps }}
-                          </strong>
+                  [class]="row.completed
+                    ? 'bg-volt/10 border-volt/50'
+                    : isActiveSet(row)
+                      ? timer.mode() === 'execution'
+                        ? 'bg-ember/10 border-ember/70 ring-1 ring-ember/40'
+                        : 'bg-iron-950 border-volt/60 ring-1 ring-volt/25'
+                      : 'bg-iron-950 border-iron-800'">
+                  <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        (click)="cycleSetType(curEx, sIdx)"
+                        [title]="i18n.t('wk.cycleTypeHint')"
+                        class="min-w-7 h-7 px-1.5 rounded-lg font-display font-black text-xs flex items-center justify-center border transition"
+                        [class]="setTypeBadgeClass(row)">
+                        {{ setTypeBadgeLabel(curEx, sIdx) }}
+                      </button>
+
+                      @if (isActiveSet(row)) {
+                        <span class="chip" [class]="timer.mode() === 'execution' ? 'chip-ember' : 'chip-volt'">
+                          {{ i18n.t('wk.activeSetBadge') }}
                         </span>
+                      }
+
+                      @if ((row.setType ?? 'working') === 'warmup') {
+                        <span class="chip chip-ice">{{ i18n.t('wk.typeWarmup') }}</span>
                       } @else {
-                        <span class="text-xs text-iron-500">{{ i18n.t('wk.firstLog') }}</span>
+                        @if ((row.setType ?? 'working') === 'failure') {
+                          <span class="chip chip-blood">{{ i18n.t('wk.typeFailure') }}</span>
+                        }
+                        @if (row.previousVolume) {
+                          <span class="text-xs text-iron-400">
+                            {{ i18n.t('wk.previous') }}:
+                            <strong class="text-iron-200">
+                              {{ curEx.isTimed ? (row.previousExecutionSec ?? row.previousReps) + 's' : row.previousWeightKg + ' kg × ' + row.previousReps }}
+                            </strong>
+                          </span>
+                        } @else {
+                          <span class="text-xs text-iron-500">{{ i18n.t('wk.firstLog') }}</span>
+                        }
                       }
                     </div>
 
-                    @if (isOverloadPr(curEx, row)) {
-                      <span class="chip chip-ember animate-pr-badge">{{ i18n.t('wk.prBadge') }}</span>
-                    }
+                    <div class="flex items-center gap-1.5">
+                      @if (isOverloadPr(curEx, row)) {
+                        <span class="chip chip-ember animate-pr-badge">{{ i18n.t('wk.prBadge') }}</span>
+                      } @else if (!row.completed && getPrTarget(curEx, row); as prTarget) {
+                        <button
+                          type="button"
+                          (click)="applyPrTarget(curEx, row)"
+                          class="px-2 py-0.5 rounded-lg bg-ember/15 border border-ember/50 hover:bg-ember/25 text-[10px] font-display font-bold uppercase tracking-wider text-ember-300 transition">
+                          {{ prTarget.label }}
+                        </button>
+                      }
+
+                      @if (curEx.sets.length > 1) {
+                        <button
+                          type="button"
+                          (click)="removeSetRow(curEx, sIdx)"
+                          [title]="i18n.t('wk.removeSet')"
+                          class="w-6 h-6 rounded-lg bg-iron-900 border border-iron-800 hover:border-blood/60 hover:text-blood text-iron-500 text-xs flex items-center justify-center transition">
+                          ✕
+                        </button>
+                      }
+                    </div>
                   </div>
 
                   <div class="flex items-end gap-2">
@@ -385,6 +493,7 @@ export class ActiveWorkoutComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly timer = inject(TimerService);
   readonly offlineStore = inject(OfflineWorkoutStore);
   readonly i18n = inject(I18nService);
@@ -393,6 +502,7 @@ export class ActiveWorkoutComponent implements OnInit {
 
   readonly loading = signal(false);
   readonly submitting = signal(false);
+  readonly autoCheckOnExecEnd = signal(false);
   readonly templates = signal<WorkoutTemplateDto[]>([]);
   readonly draft = signal<ActiveWorkoutDraft | null>(null);
   readonly statusMessage = signal('');
@@ -412,13 +522,29 @@ export class ActiveWorkoutComponent implements OnInit {
   readonly activeSetForTimer = computed<ActiveSetRow | null>(() => {
     const curEx = this.currentExercise();
     if (!curEx || curEx.sets.length === 0) return null;
-    return curEx.sets.find((s) => !s.completed) ?? curEx.sets[curEx.sets.length - 1];
+    return curEx.sets.find((s) => !s.completed) ?? null;
+  });
+
+  readonly hasRemainingSets = computed<boolean>(() => this.activeSetForTimer() !== null);
+
+  readonly nextUnfinishedExercise = computed<{ index: number; exercise: ActiveExerciseItem } | null>(() => {
+    const d = this.draft();
+    if (!d || d.exercises.length <= 1) return null;
+    const total = d.exercises.length;
+    for (let offset = 1; offset < total; offset++) {
+      const idx = (d.selectedExerciseIndex + offset) % total;
+      const ex = d.exercises[idx];
+      if (ex.sets.some((s) => !s.completed)) {
+        return { index: idx, exercise: ex };
+      }
+    }
+    return null;
   });
 
   readonly calculatedExecutionSec = computed<number>(() => {
     const curEx = this.currentExercise();
-    const row = this.activeSetForTimer();
     if (!curEx) return TimerService.DEFAULT_EXECUTION_SEC;
+    const row = this.activeSetForTimer() ?? curEx.sets[curEx.sets.length - 1];
     return TimerService.calculateExecutionSec({
       isTimed: curEx.isTimed,
       effortCoeff: curEx.effortCoeff,
@@ -430,17 +556,50 @@ export class ActiveWorkoutComponent implements OnInit {
   constructor() {
     effect(() => {
       const execSec = this.calculatedExecutionSec();
+      const moreSets = this.hasRemainingSets();
       this.timer.setNextExecutionSec(execSec);
+      this.timer.setAutoCycleEnabled(moreSets);
+    });
+
+    this.timer.phaseCompleted$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((phase) => {
+      if (phase !== 'execution') return;
+      const curEx = this.currentExercise();
+      if (!curEx) return;
+
+      const activeIdx = curEx.sets.findIndex((s) => !s.completed);
+      if (activeIdx < 0) {
+        this.timer.stop();
+        return;
+      }
+
+      if (this.autoCheckOnExecEnd()) {
+        const row = curEx.sets[activeIdx];
+        row.completed = true;
+        if (!curEx.isTimed) {
+          row.executionSec = this.timer.lastExecutionSec();
+        }
+        row.restTakenSec = activeIdx === 0 ? curEx.restSec : (this.timer.lastRestTakenSec() ?? this.REST_DURATION_SEC);
+        this.loggedSetKeys.add(`${curEx.exerciseId}:${row.setOrder}`);
+
+        const stillHasMore = curEx.sets.some((s) => !s.completed);
+        if (!stillHasMore) {
+          this.timer.stop();
+        }
+        this.onSetFieldChanged();
+      }
     });
   }
 
   readonly totalSetsCount = computed(() =>
-    (this.draft()?.exercises ?? []).reduce((acc, ex) => acc + ex.sets.length, 0)
+    (this.draft()?.exercises ?? []).reduce(
+      (acc, ex) => acc + ex.sets.filter((s) => (s.setType ?? 'working') !== 'warmup').length,
+      0
+    )
   );
 
   readonly completedSetsCount = computed(() =>
     (this.draft()?.exercises ?? []).reduce(
-      (acc, ex) => acc + ex.sets.filter((s) => s.completed).length,
+      (acc, ex) => acc + ex.sets.filter((s) => s.completed && (s.setType ?? 'working') !== 'warmup').length,
       0
     )
   );
@@ -450,7 +609,7 @@ export class ActiveWorkoutComponent implements OnInit {
       (acc, ex) =>
         acc +
         ex.sets
-          .filter((s) => s.completed)
+          .filter((s) => s.completed && (s.setType ?? 'working') !== 'warmup')
           .reduce((sum, s) => {
             const safeWeight = Math.max(0, Number(s.weightKg) || 0);
             const safeReps = Math.max(0, Number(s.reps) || 0);
@@ -532,6 +691,7 @@ export class ActiveWorkoutComponent implements OnInit {
             const prefill = exactPrev ?? fallbackLast;
             rows.push({
               setOrder: i,
+              setType: 'working',
               weightKg: prefill ? prefill.weightKg : ex.isTimed ? 50 : 40,
               reps: prefill ? prefill.reps : ex.isTimed ? 1 : ex.targetReps,
               executionSec: prefill && ex.isTimed ? prefill.executionSec : ex.isTimed ? (ex.targetReps || 60) : 32,
@@ -598,7 +758,72 @@ export class ActiveWorkoutComponent implements OnInit {
     return ex.sets.filter((s) => s.completed).length;
   }
 
+  isActiveSet(row: ActiveSetRow): boolean {
+    return this.activeSetForTimer() === row;
+  }
+
+  setTypeBadgeLabel(ex: ActiveExerciseItem, setIdx: number): string {
+    const row = ex.sets[setIdx];
+    const type = row?.setType ?? 'working';
+    if (type === 'warmup') return 'W';
+    const workingIndex = ex.sets
+      .slice(0, setIdx + 1)
+      .filter((s) => (s.setType ?? 'working') !== 'warmup').length;
+    return type === 'failure' ? `F${workingIndex}` : `S${workingIndex}`;
+  }
+
+  setTypeBadgeClass(row: ActiveSetRow): string {
+    if (row.completed) return 'bg-volt text-iron-950 border-volt';
+    const type = row.setType ?? 'working';
+    if (type === 'warmup') return 'bg-ice/15 text-ice border-ice/50';
+    if (type === 'failure') return 'bg-blood/20 text-rose-300 border-blood/60';
+    return 'bg-iron-800 text-iron-300 border-iron-700 hover:border-volt/50';
+  }
+
+  cycleSetType(ex: ActiveExerciseItem, setIdx: number): void {
+    const row = ex.sets[setIdx];
+    if (!row) return;
+    const order: SetType[] = ['working', 'warmup', 'failure'];
+    const current = row.setType ?? 'working';
+    row.setType = order[(order.indexOf(current) + 1) % order.length];
+    this.rebindPreviousHistory(ex);
+    this.onSetFieldChanged();
+  }
+
+  getPrTarget(
+    ex: ActiveExerciseItem,
+    row: ActiveSetRow
+  ): { weightKg?: number; reps?: number; executionSec?: number; label: string } | null {
+    if ((row.setType ?? 'working') === 'warmup') return null;
+    if (!row.previousVolume || row.previousVolume <= 0) return null;
+
+    if (ex.isTimed) {
+      const targetSec = Math.max(5, Math.round((row.previousExecutionSec ?? 60) + 5));
+      return { executionSec: targetSec, label: `⚡ PR: ${targetSec}s` };
+    }
+
+    const prevWeight = Number(row.previousWeightKg ?? 0);
+    const prevReps = Math.max(1, Math.round(Number(row.previousReps ?? 8)));
+    if (prevWeight > 0) {
+      const targetWeight = Number((prevWeight + 2.5).toFixed(2));
+      return { weightKg: targetWeight, reps: prevReps, label: `⚡ PR: ${targetWeight}×${prevReps}` };
+    }
+
+    const targetReps = prevReps + 1;
+    return { weightKg: prevWeight, reps: targetReps, label: `⚡ PR: ${targetReps} rep` };
+  }
+
+  applyPrTarget(ex: ActiveExerciseItem, row: ActiveSetRow): void {
+    const target = this.getPrTarget(ex, row);
+    if (!target) return;
+    if (typeof target.weightKg === 'number') row.weightKg = target.weightKg;
+    if (typeof target.reps === 'number') row.reps = target.reps;
+    if (typeof target.executionSec === 'number') row.executionSec = target.executionSec;
+    this.onSetFieldChanged();
+  }
+
   isOverloadPr(ex: ActiveExerciseItem, row: ActiveSetRow): boolean {
+    if ((row.setType ?? 'working') === 'warmup') return false;
     if (!row.previousVolume || row.previousVolume <= 0) return false;
     const safeWeight = Math.max(0, Number(row.weightKg) || 0);
     const safeReps = Math.max(0, Number(row.reps) || 0);
@@ -629,19 +854,22 @@ export class ActiveWorkoutComponent implements OnInit {
     row.completed = !row.completed;
     const setKey = `${ex.exerciseId}:${row.setOrder}`;
     if (row.completed && !this.loggedSetKeys.has(setKey)) {
-      const nextRow = ex.sets.find((s) => !s.completed) ?? row;
+      const nextRow = ex.sets.find((s) => !s.completed) ?? null;
+      const hasMore = nextRow !== null;
       const nextExecSec = TimerService.calculateExecutionSec({
         isTimed: ex.isTimed,
         effortCoeff: ex.effortCoeff,
-        reps: nextRow.reps,
-        executionSec: nextRow.executionSec,
+        reps: nextRow?.reps ?? row.reps,
+        executionSec: nextRow?.executionSec ?? row.executionSec,
       });
-      const measured = this.timer.finishSetAndStartRest(this.REST_DURATION_SEC, nextExecSec);
+      const measured = this.timer.finishSetAndStartRest(this.REST_DURATION_SEC, nextExecSec, hasMore);
       if (!ex.isTimed) {
         row.executionSec = measured.executionSec;
       }
       row.restTakenSec = setIdx === 0 ? ex.restSec : measured.restTakenSec;
       this.loggedSetKeys.add(setKey);
+    } else if (row.completed && !ex.sets.some((s) => !s.completed)) {
+      this.timer.stop();
     }
 
     const d = this.draft();
@@ -654,20 +882,60 @@ export class ActiveWorkoutComponent implements OnInit {
   addSetRow(ex: ActiveExerciseItem): void {
     const last = ex.sets[ex.sets.length - 1];
     const nextOrder = ex.sets.length + 1;
-    const exactPrev = ex.previousSets.find((p) => p.setOrder === nextOrder);
     ex.sets.push({
       setOrder: nextOrder,
+      setType: 'working',
       weightKg: last?.weightKg ?? (ex.isTimed ? 50 : 40),
       reps: last?.reps ?? (ex.isTimed ? 1 : 10),
       executionSec: last?.executionSec ?? (ex.isTimed ? 60 : 32),
       restTakenSec: ex.restSec,
       completed: false,
-      previousWeightKg: exactPrev?.weightKg,
-      previousReps: exactPrev?.reps,
-      previousExecutionSec: exactPrev?.executionSec,
-      previousVolume: exactPrev?.volume,
     });
+    this.rebindPreviousHistory(ex);
     this.onSetFieldChanged();
+  }
+
+  removeSetRow(ex: ActiveExerciseItem, setIdx: number): void {
+    if (ex.sets.length <= 1) return;
+    ex.sets.splice(setIdx, 1);
+
+    for (const key of Array.from(this.loggedSetKeys)) {
+      if (key.startsWith(`${ex.exerciseId}:`)) {
+        this.loggedSetKeys.delete(key);
+      }
+    }
+
+    ex.sets.forEach((s, idx) => {
+      s.setOrder = idx + 1;
+      if (s.completed) {
+        this.loggedSetKeys.add(`${ex.exerciseId}:${s.setOrder}`);
+      }
+    });
+
+    this.rebindPreviousHistory(ex);
+    if (!ex.sets.some((s) => !s.completed)) {
+      this.timer.stop();
+    }
+    this.onSetFieldChanged();
+  }
+
+  private rebindPreviousHistory(ex: ActiveExerciseItem): void {
+    let workingOrder = 0;
+    for (const row of ex.sets) {
+      if ((row.setType ?? 'working') === 'warmup') {
+        row.previousWeightKg = undefined;
+        row.previousReps = undefined;
+        row.previousExecutionSec = undefined;
+        row.previousVolume = undefined;
+      } else {
+        workingOrder += 1;
+        const exactPrev = ex.previousSets.find((p) => p.setOrder === workingOrder);
+        row.previousWeightKg = exactPrev?.weightKg;
+        row.previousReps = exactPrev?.reps;
+        row.previousExecutionSec = exactPrev?.executionSec;
+        row.previousVolume = exactPrev?.volume;
+      }
+    }
   }
 
   openSwapModal(ex: ActiveExerciseItem): void {
@@ -712,6 +980,7 @@ export class ActiveWorkoutComponent implements OnInit {
       const prefill = exactPrev ?? fallbackLast;
       return {
         setOrder: i + 1,
+        setType: s.setType ?? 'working',
         weightKg: prefill ? prefill.weightKg : modeChanged ? (alt.isTimed ? 50 : 40) : s.weightKg,
         reps: prefill ? prefill.reps : modeChanged ? (alt.isTimed ? 1 : 10) : s.reps,
         executionSec: prefill && alt.isTimed ? prefill.executionSec : alt.isTimed ? 60 : 32,
@@ -737,6 +1006,7 @@ export class ActiveWorkoutComponent implements OnInit {
       sets: newSets,
       swappedFromName: oldEx.exerciseName,
     };
+    this.rebindPreviousHistory(replaced);
 
     const updatedExercises = [...d.exercises];
     updatedExercises[idx] = replaced;
@@ -751,15 +1021,15 @@ export class ActiveWorkoutComponent implements OnInit {
 
     const completedSets = d.exercises.flatMap((ex) =>
       ex.sets
-        .filter((s) => s.completed)
-        .map((s) => {
+        .filter((s) => s.completed && (s.setType ?? 'working') !== 'warmup')
+        .map((s, idx) => {
           const parsedWeight = Number(s.weightKg);
           const parsedReps = Number(s.reps);
           const parsedExec = Number(s.executionSec);
           const parsedRest = Number(s.restTakenSec);
           return {
             exerciseId: ex.exerciseId,
-            setOrder: s.setOrder,
+            setOrder: idx + 1,
             weightKg: Number.isFinite(parsedWeight) ? Math.max(0, parsedWeight) : 0,
             reps: ex.isTimed ? 1 : Math.max(1, Math.round(Number.isFinite(parsedReps) ? parsedReps : 1)),
             executionSec: Math.max(1, Math.round(Number.isFinite(parsedExec) ? parsedExec : ex.isTimed ? 60 : 30)),
