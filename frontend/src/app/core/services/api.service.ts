@@ -120,6 +120,10 @@ export class ApiService {
     return this.http.get<TrainerAthleteDetailDto>(`/api/trainers/athletes/${athleteId}`);
   }
 
+  createTrainerAthleteQuest(athleteId: string, req: CreatePersonalQuestRequest): Observable<PersonalQuestDto> {
+    return this.http.post<PersonalQuestDto>(`/api/trainers/athletes/${athleteId}/quests`, req);
+  }
+
   // Admin Exercises
   getAdminExercises(): Observable<AdminExerciseAnalyticsDto[]> {
     return this.http.get<AdminExerciseAnalyticsDto[]>('/api/admin/exercises');

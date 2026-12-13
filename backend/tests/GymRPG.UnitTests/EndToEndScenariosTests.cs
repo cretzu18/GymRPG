@@ -48,7 +48,7 @@ public class EndToEndScenariosTests : IDisposable
         _leaderboardService = new LeaderboardService(_uow, _queries, xpService);
         _workoutService = new WorkoutService(_uow, _queries, xpService, rewardService, strategyResolver);
         _profileService = new ProfileService(_uow, _queries, xpService, strategyResolver, _leaderboardService);
-        _trainerService = new TrainerService(_queries, privacyGuard, xpService);
+        _trainerService = new TrainerService(_uow, _queries, privacyGuard, xpService);
         _adminService = new AdminExerciseService(_uow, _queries, xpService);
 
         var seeder = new DbSeeder(_db, new PasswordHasherService());
@@ -157,6 +157,25 @@ public class EndToEndScenariosTests : IDisposable
 
         var diagnosticAfter = await _trainerService.GetAthleteDiagnosticAsync(coachMihai.Id, athlete.Id);
         Assert.True(diagnosticAfter.SymmetryScore > diagnosticBefore.SymmetryScore);
+
+        // Antrenorul cu Whitelist poate seta un obiectiv pentru sportiv; antrenorul neautorizat / profilul Public fără Whitelist primesc 403
+        var trainerGoal = await _trainerService.CreateAthleteQuestAsync(coachMihai.Id, athlete.Id, new CreatePersonalQuestRequest(
+            "Obiectiv Antrenor: Volum Spate",
+            "Adaugă 2.500 kg la Spate săptămâna aceasta.",
+            QuestType.Volume,
+            MuscleGroupId: 2,
+            TargetValue: 2500,
+            XpReward: 300));
+        Assert.Equal("Spate", trainerGoal.MuscleGroupName);
+
+        await Assert.ThrowsAsync<ForbiddenAccessException>(() =>
+            _trainerService.CreateAthleteQuestAsync(coachElena.Id, athlete.Id, new CreatePersonalQuestRequest(
+                "Obiectiv Neautorizat", "", QuestType.Timer, null, 85, 200)));
+
+        var publicAthlete = await _db.Users.FirstAsync(u => u.Email == "sportiv.public@gymrpg.ro");
+        await Assert.ThrowsAsync<ForbiddenAccessException>(() =>
+            _trainerService.CreateAthleteQuestAsync(coachMihai.Id, publicAthlete.Id, new CreatePersonalQuestRequest(
+                "Obiectiv pe profil public fără Whitelist", "", QuestType.Timer, null, 85, 200)));
     }
 
     [Fact]

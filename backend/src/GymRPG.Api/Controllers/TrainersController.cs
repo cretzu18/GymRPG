@@ -1,4 +1,5 @@
 using GymRPG.Api.Extensions;
+using GymRPG.Application.DTOs.Profile;
 using GymRPG.Application.DTOs.Trainers;
 using GymRPG.Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -25,4 +26,14 @@ public class TrainersController : ControllerBase
     [HttpGet("athletes/{athleteId:guid}")]
     public async Task<ActionResult<TrainerAthleteDetailDto>> GetAthleteDiagnostic(Guid athleteId, CancellationToken ct)
         => Ok(await _trainerService.GetAthleteDiagnosticAsync(User.GetUserId(), athleteId, ct));
+
+    [HttpPost("athletes/{athleteId:guid}/quests")]
+    public async Task<ActionResult<PersonalQuestDto>> CreateAthleteQuest(
+        Guid athleteId,
+        [FromBody] CreatePersonalQuestRequest request,
+        CancellationToken ct)
+    {
+        var quest = await _trainerService.CreateAthleteQuestAsync(User.GetUserId(), athleteId, request, ct);
+        return Created($"/api/trainers/athletes/{athleteId}/quests/{quest.Id}", quest);
+    }
 }

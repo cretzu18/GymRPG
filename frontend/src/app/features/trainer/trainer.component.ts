@@ -5,6 +5,8 @@ import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { I18nService } from '../../core/services/i18n.service';
 import {
+  MuscleGroupDto,
+  QuestType,
   TrainerAthleteDetailDto,
   TrainerAthleteListItemDto,
 } from '../../core/models/gymrpg.models';
@@ -16,6 +18,13 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
   imports: [CommonModule, FormsModule, RadarChartComponent],
   template: `
     <div class="space-y-4 pb-6 animate-[rise_0.4s_ease_both]">
+      @if (toastMsg()) {
+        <div class="p-3 rounded-2xl bg-volt/15 border border-volt/50 text-volt-300 text-xs flex items-center justify-between gap-2 font-medium">
+          <span>✓ {{ toastMsg() }}</span>
+          <button type="button" (click)="toastMsg.set('')" class="text-volt font-bold text-base">&times;</button>
+        </div>
+      }
+
       @if (errorMsg()) {
         <div class="p-3.5 rounded-2xl bg-blood/15 border border-blood/50 text-rose-200 text-xs font-medium flex items-center justify-between gap-2">
           <span>🚫 {{ errorMsg() }}</span>
@@ -191,24 +200,53 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
           </div>
         </section>
 
-        @if (det.activeQuests.length > 0) {
-          <section class="card p-4 space-y-2.5">
+        <section class="card p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
             <h2 class="eyebrow text-iron-300">{{ i18n.t('tr.questsTitle') }}</h2>
+            @if (isWhitelistedDetail(det)) {
+              <button
+                type="button"
+                (click)="openQuestModal(det)"
+                class="btn btn-volt px-3 py-1.5 text-[11px] shrink-0">
+                {{ i18n.t('tr.addQuestBtn') }}
+              </button>
+            }
+          </div>
+
+          @if (!isWhitelistedDetail(det)) {
+            <p class="text-[11px] text-iron-400">{{ i18n.t('tr.whitelistQuestHint') }}</p>
+          }
+
+          @if (det.activeQuests.length === 0) {
+            <p class="text-xs text-iron-500">{{ i18n.t('tr.noQuests') }}</p>
+          } @else {
             @for (q of det.activeQuests; track q.id) {
               <div class="card-inset p-3">
                 <div class="flex items-center justify-between gap-2 text-xs">
-                  <span class="font-bold text-white">{{ q.title }}</span>
-                  <span class="chip" [class]="q.isCompleted ? 'chip-volt' : 'chip-ice'">
+                  <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                    <span class="font-bold text-white">{{ q.title }}</span>
+                    @if (q.muscleGroupName) {
+                      <span class="chip chip-ice">{{ i18n.muscleName(q.muscleGroupName) }}</span>
+                    }
+                  </div>
+                  <span class="chip shrink-0" [class]="q.isCompleted ? 'chip-volt' : 'chip-ice'">
                     {{ q.isCompleted ? i18n.t('dash.completed') : q.progressPercent + '%' }}
                   </span>
                 </div>
-                <div class="bar mt-2">
+                @if (q.description) {
+                  <p class="text-[11px] text-iron-400 mt-1">{{ q.description }}</p>
+                }
+                <div class="flex justify-between text-[10px] text-iron-400 mt-1.5">
+                  <span>{{ i18n.t('dash.progress') }}: {{ q.currentProgress }} / {{ q.targetValue }}</span>
+                  <span class="text-gold font-bold">+{{ q.xpReward }} XP</span>
+                </div>
+                <div class="bar mt-1.5">
                   <span [style.width.%]="q.progressPercent"></span>
                 </div>
               </div>
             }
-          </section>
-        }
+          }
+        </section>
 
         <section class="card p-4 space-y-2">
           <h2 class="eyebrow text-iron-300">{{ i18n.t('tr.historyTitle') }}</h2>
@@ -235,6 +273,77 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
         </section>
       }
     </div>
+
+    <!-- Modal Setare Obiectiv pentru Sportiv (Whitelist) -->
+    @if (showQuestModal() && selectedDetail(); as det) {
+      <div class="backdrop">
+        <div class="sheet space-y-4">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="eyebrow text-ice">{{ i18n.t('tr.questModalTag') }}</span>
+              <h3 class="display text-2xl text-white mt-0.5">{{ i18n.t('tr.questModalTitle', { name: det.fullName }) }}</h3>
+            </div>
+            <button type="button" (click)="showQuestModal.set(false)" class="btn btn-ghost w-8 h-8 text-base">&times;</button>
+          </div>
+
+          @if (questError()) {
+            <div class="p-2.5 rounded-xl bg-blood/15 border border-blood/50 text-rose-200 text-xs">
+              {{ questError() }}
+            </div>
+          }
+
+          <div class="space-y-3">
+            <div>
+              <label class="field-label">{{ i18n.t('dash.questTitle') }}</label>
+              <input [(ngModel)]="questTitle" [placeholder]="i18n.t('tr.questTitlePh')" class="field" />
+            </div>
+            <div>
+              <label class="field-label">{{ i18n.t('dash.desc') }}</label>
+              <input [(ngModel)]="questDesc" [placeholder]="i18n.t('tr.questDescPh')" class="field" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="field-label">{{ i18n.t('dash.questType') }}</label>
+                <select [(ngModel)]="questType" (ngModelChange)="onQuestTypeChange()" class="field">
+                  <option value="Volume">{{ i18n.t('dash.typeVolume') }}</option>
+                  <option value="Timer">{{ i18n.t('dash.typeTimer') }}</option>
+                  <option value="Streak">{{ i18n.t('dash.typeStreak') }}</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">{{ i18n.t('dash.target') }}</label>
+                <input type="number" min="1" [(ngModel)]="questTarget" class="field" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              @if (questType === 'Volume') {
+                <div>
+                  <label class="field-label">{{ i18n.t('dash.targetMuscle') }}</label>
+                  <select [(ngModel)]="questMuscleGroupId" class="field">
+                    <option [ngValue]="null">{{ i18n.t('dash.allMuscles') }}</option>
+                    @for (mg of muscleGroups(); track mg.id) {
+                      <option [ngValue]="mg.id">{{ i18n.muscleName(mg.name) }}</option>
+                    }
+                  </select>
+                </div>
+              }
+              <div [class]="questType === 'Volume' ? '' : 'col-span-2'">
+                <label class="field-label">{{ i18n.t('tr.xpReward') }}</label>
+                <input type="number" min="50" max="1000" step="50" [(ngModel)]="questXpReward" class="field" />
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            (click)="saveAthleteQuest(det)"
+            [disabled]="savingQuest() || !questTitle.trim() || !(questTarget > 0)"
+            class="btn btn-volt w-full py-3 text-sm">
+            {{ savingQuest() ? i18n.t('adm.saving') : i18n.t('tr.saveQuestBtn') }}
+          </button>
+        </div>
+      </div>
+    }
   `,
 })
 export class TrainerComponent implements OnInit {
@@ -248,6 +357,19 @@ export class TrainerComponent implements OnInit {
   readonly selectedDetail = signal<TrainerAthleteDetailDto | null>(null);
   readonly accessFilter = signal<'all' | 'whitelist' | 'public'>('all');
   readonly errorMsg = signal('');
+  readonly toastMsg = signal('');
+
+  readonly showQuestModal = signal(false);
+  readonly savingQuest = signal(false);
+  readonly questError = signal('');
+  readonly muscleGroups = signal<MuscleGroupDto[]>([]);
+
+  questTitle = '';
+  questDesc = '';
+  questType: QuestType = 'Volume';
+  questMuscleGroupId: number | null = 3;
+  questTarget = 2500;
+  questXpReward = 250;
 
   searchTerm = '';
 
@@ -298,6 +420,7 @@ export class TrainerComponent implements OnInit {
         this.loadingDetail.set(false);
         if (err?.status === 403 || err?.status === 404) {
           this.selectedDetail.set(null);
+          this.showQuestModal.set(false);
           this.loadAthletes();
         }
         this.errorMsg.set(
@@ -307,5 +430,78 @@ export class TrainerComponent implements OnInit {
         );
       },
     });
+  }
+
+  isWhitelistedDetail(det: TrainerAthleteDetailDto): boolean {
+    return det.accessSource.startsWith('Acces explicit');
+  }
+
+  openQuestModal(det: TrainerAthleteDetailDto): void {
+    if (!this.isWhitelistedDetail(det)) return;
+
+    if (this.muscleGroups().length === 0) {
+      this.api.getMuscleGroups().subscribe({
+        next: (mgs) => this.muscleGroups.set(mgs),
+        error: () => {},
+      });
+    }
+
+    const weakestAxis = det.radarAxes.find((ax) => ax.name === det.weakestMuscleGroup);
+    this.questTitle = '';
+    this.questDesc = '';
+    this.questType = 'Volume';
+    this.questMuscleGroupId = weakestAxis?.muscleGroupId ?? 3;
+    this.questTarget = 2500;
+    this.questXpReward = 250;
+    this.questError.set('');
+    this.showQuestModal.set(true);
+  }
+
+  onQuestTypeChange(): void {
+    if (this.questType === 'Timer') this.questTarget = 85;
+    else if (this.questType === 'Streak') this.questTarget = 4;
+    else this.questTarget = 2500;
+  }
+
+  saveAthleteQuest(det: TrainerAthleteDetailDto): void {
+    if (this.savingQuest() || !this.questTitle.trim() || !this.isWhitelistedDetail(det)) return;
+    const numericTarget = Number(this.questTarget);
+    if (!Number.isFinite(numericTarget) || numericTarget <= 0) {
+      this.questError.set(this.i18n.t('common.saveError'));
+      return;
+    }
+
+    const numericXp = Math.min(1000, Math.max(50, Math.round(Number(this.questXpReward) || 250)));
+
+    this.savingQuest.set(true);
+    this.questError.set('');
+    this.api
+      .createTrainerAthleteQuest(det.athleteId, {
+        title: this.questTitle.trim(),
+        description: this.questDesc.trim() || this.i18n.t('tr.defaultQuestDesc'),
+        type: this.questType,
+        muscleGroupId: this.questType === 'Volume' ? this.questMuscleGroupId : null,
+        targetValue: numericTarget,
+        xpReward: numericXp,
+      })
+      .subscribe({
+        next: (created) => {
+          this.savingQuest.set(false);
+          this.showQuestModal.set(false);
+          this.toastMsg.set(this.i18n.t('tr.questCreatedToast', { title: created.title, name: det.fullName }));
+          this.openDiagnostic(det.athleteId);
+        },
+        error: (err) => {
+          this.savingQuest.set(false);
+          if (err?.status === 403) {
+            this.showQuestModal.set(false);
+            this.selectedDetail.set(null);
+            this.loadAthletes();
+            this.errorMsg.set(err?.error?.detail ?? 'HTTP 403 Forbidden');
+            return;
+          }
+          this.questError.set(err?.error?.detail ?? this.i18n.t('common.saveError'));
+        },
+      });
   }
 }

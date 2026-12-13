@@ -1,3 +1,4 @@
+using GymRPG.Application.DTOs.Profile;
 using GymRPG.Application.DTOs.Trainers;
 using GymRPG.Application.Interfaces;
 using GymRPG.Application.Services.Gamification;
@@ -11,19 +12,23 @@ public interface ITrainerService
 {
     Task<IReadOnlyList<TrainerAthleteListItemDto>> GetAccessibleAthletesAsync(Guid trainerId, string? search = null, CancellationToken ct = default);
     Task<TrainerAthleteDetailDto> GetAthleteDiagnosticAsync(Guid trainerId, Guid athleteId, CancellationToken ct = default);
+    Task<PersonalQuestDto> CreateAthleteQuestAsync(Guid trainerId, Guid athleteId, CreatePersonalQuestRequest request, CancellationToken ct = default);
 }
 
 public class TrainerService : ITrainerService
 {
+    private readonly IUnitOfWork _uow;
     private readonly IGymRpgQueries _queries;
     private readonly IProfilePrivacyGuard _privacyGuard;
     private readonly IXpCalculationService _xpService;
 
     public TrainerService(
+        IUnitOfWork uow,
         IGymRpgQueries queries,
         IProfilePrivacyGuard privacyGuard,
         IXpCalculationService xpService)
     {
+        _uow = uow;
         _queries = queries;
         _privacyGuard = privacyGuard;
         _xpService = xpService;
@@ -113,6 +118,80 @@ public class TrainerService : ITrainerService
             radarAxes,
             quests.Where(q => !q.IsCompleted).Select(DomainMappers.MapQuest).ToList(),
             sessions30d.Take(10).Select(DomainMappers.MapSessionHistory).ToList());
+    }
+
+    public async Task<PersonalQuestDto> CreateAthleteQuestAsync(
+        Guid trainerId,
+        Guid athleteId,
+        CreatePersonalQuestRequest request,
+        CancellationToken ct = default)
+    {
+        var athlete = await _uow.Users.GetByIdAsync(athleteId, ct)
+            ?? throw new NotFoundException(nameof(User), athleteId);
+
+        if (athlete.Role != UserRole.Athlete)
+            throw new NotFoundException(nameof(User), athleteId);
+
+        bool isWhitelisted = await _queries.IsTrainerWhitelistedAsync(trainerId, athleteId, ct);
+
+        // Verificăm atât regulile de vizibilitate (ex. profilul să nu fie Privat), cât și accesul explicit Whitelist
+        _privacyGuard.EnsureTrainerCanViewAthlete(athlete, isWhitelisted);
+        if (!isWhitelisted)
+            throw new ForbiddenAccessException("Poți seta obiective doar pentru sportivii care ți-au acordat acces explicit (Whitelist).");
+
+        if (string.IsNullOrWhiteSpace(request.Title))
+            throw new ValidationException("Titlul obiectivului este obligatoriu.");
+
+        var title = request.Title.Trim();
+        var description = string.IsNullOrWhiteSpace(request.Description)
+            ? "Obiectiv recomandat de antrenor."
+            : request.Description.Trim();
+
+        if (title.Length > 160)
+            throw new ValidationException("Titlul obiectivului nu poate depăși 160 de caractere.");
+        if (description.Length > 400)
+            throw new ValidationException("Descrierea obiectivului nu poate depăși 400 de caractere.");
+        if (!Enum.IsDefined(typeof(QuestType), request.Type))
+            throw new ValidationException("Tipul obiectivului este invalid.");
+        if (!double.IsFinite(request.TargetValue) || request.TargetValue <= 0)
+            throw new ValidationException("Valoarea țintă trebuie să fie pozitivă.");
+
+        switch (request.Type)
+        {
+            case QuestType.Timer when request.TargetValue < 50 || request.TargetValue > 100:
+                throw new ValidationException("Ținta pentru cronometru trebuie să fie între 50% și 100%.");
+            case QuestType.Streak when request.TargetValue < 1 || request.TargetValue > 365:
+                throw new ValidationException("Ținta pentru streak trebuie să fie între 1 și 365 de sesiuni.");
+            case QuestType.Volume when request.TargetValue < 100 || request.TargetValue > 1_000_000:
+                throw new ValidationException("Ținta de volum trebuie să fie între 100 și 1.000.000 kg.");
+        }
+
+        MuscleGroup? muscleGroup = null;
+        if (request.Type == QuestType.Volume && request.MuscleGroupId.HasValue)
+        {
+            muscleGroup = await _uow.MuscleGroups.GetByIdAsync(request.MuscleGroupId.Value, ct)
+                ?? throw new NotFoundException(nameof(MuscleGroup), request.MuscleGroupId.Value);
+        }
+
+        var quest = new PersonalQuest
+        {
+            UserId = athleteId,
+            Title = title,
+            Description = description,
+            Type = request.Type,
+            MuscleGroupId = request.Type == QuestType.Volume ? request.MuscleGroupId : null,
+            TargetValue = Math.Round(request.TargetValue, 1),
+            CurrentProgress = 0,
+            XpReward = Math.Clamp(request.XpReward, 50, 1000),
+            IsCompleted = false,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+
+        await _uow.PersonalQuests.AddAsync(quest, ct);
+        await _uow.SaveChangesAsync(ct);
+        quest.MuscleGroup = muscleGroup;
+
+        return DomainMappers.MapQuest(quest);
     }
 
     private static string BuildDiagnosticNote(
