@@ -326,32 +326,32 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                             </div>
                           </div>
                         } @else {
-                          <div class="flex-1">
+                          <div class="flex-1 min-w-0">
                             <label class="field-label text-[10px]">{{ i18n.t('wk.weightKg') }}</label>
                             <div class="flex items-center gap-1">
-                              <button type="button" (click)="stepValue(row, 'weightKg', -settings.weightStepKg())" class="btn btn-ghost w-8 h-10 text-sm">-</button>
+                              <button type="button" (click)="stepValue(row, 'weightKg', -settings.weightStepKg())" class="btn btn-ghost w-8 h-10 text-sm shrink-0">-</button>
                               <input
                                 type="number"
                                 [attr.step]="settings.weightStepKg()"
                                 min="0"
                                 [(ngModel)]="row.weightKg"
                                 (ngModelChange)="onSetFieldChanged()"
-                                class="field !px-1 !py-2 text-center num text-xl" />
-                              <button type="button" (click)="stepValue(row, 'weightKg', settings.weightStepKg())" class="btn btn-ghost w-8 h-10 text-sm">+</button>
+                                class="field !px-1 !py-2 text-center num text-lg min-w-0" />
+                              <button type="button" (click)="stepValue(row, 'weightKg', settings.weightStepKg())" class="btn btn-ghost w-8 h-10 text-sm shrink-0">+</button>
                             </div>
                           </div>
 
-                          <div class="w-24">
+                          <div class="flex-1 min-w-0 max-w-[8.5rem]">
                             <label class="field-label text-[10px]">{{ i18n.t('wk.reps') }}</label>
                             <div class="flex items-center gap-1">
-                              <button type="button" (click)="stepValue(row, 'reps', -1)" class="btn btn-ghost w-7 h-10 text-sm">-</button>
+                              <button type="button" (click)="stepValue(row, 'reps', -1)" class="btn btn-ghost w-7 h-10 text-sm shrink-0">-</button>
                               <input
                                 type="number"
                                 min="1"
                                 [(ngModel)]="row.reps"
                                 (ngModelChange)="onSetFieldChanged()"
-                                class="field !px-1 !py-2 text-center num text-xl" />
-                              <button type="button" (click)="stepValue(row, 'reps', 1)" class="btn btn-ghost w-7 h-10 text-sm">+</button>
+                                class="field !px-1 !py-2 text-center num text-lg min-w-0" />
+                              <button type="button" (click)="stepValue(row, 'reps', 1)" class="btn btn-ghost w-7 h-10 text-sm shrink-0">+</button>
                             </div>
                           </div>
                         }

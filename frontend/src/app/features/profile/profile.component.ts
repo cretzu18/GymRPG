@@ -172,31 +172,28 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
               </span>
             </div>
 
-            <div class="segment grid-cols-3">
-              <button type="button" [disabled]="mutating()" (click)="setVisibility('Private')" [class.on]="p.user.visibilityMode === 'Private'">
-                {{ i18n.t('prof.privShort') }}
-              </button>
-              <button type="button" [disabled]="mutating()" (click)="setVisibility('TrainersOnly')" [class.on]="p.user.visibilityMode === 'TrainersOnly'">
-                {{ i18n.t('prof.trainersShort') }}
-              </button>
-              <button type="button" [disabled]="mutating()" (click)="setVisibility('Public')" [class.on]="p.user.visibilityMode === 'Public'">
-                {{ i18n.t('prof.pubShort') }}
-              </button>
-            </div>
-
-            <p class="text-xs text-iron-400 leading-relaxed">
-              @switch (p.user.visibilityMode) {
-                @case ('Private') {
-                  {{ i18n.t('prof.descPrivate') }}
-                }
-                @case ('TrainersOnly') {
-                  {{ i18n.t('prof.descTrainers') }}
-                }
-                @case ('Public') {
-                  {{ i18n.t('prof.descPublic') }}
-                }
+            <div class="space-y-2.5" role="radiogroup" [attr.aria-label]="i18n.t('prof.privacyTitle')">
+              @for (opt of visibilityOptions; track opt.value) {
+                <label
+                  class="radio-card"
+                  [class.is-selected]="p.user.visibilityMode === opt.value"
+                  [class.opacity-60]="mutating()">
+                  <input
+                    type="radio"
+                    name="profilePrivacyMode"
+                    class="sr-only"
+                    [value]="opt.value"
+                    [checked]="p.user.visibilityMode === opt.value"
+                    [disabled]="mutating()"
+                    (change)="setVisibility(opt.value)" />
+                  <span class="radio-dot" aria-hidden="true"></span>
+                  <div class="min-w-0 flex-1">
+                    <div class="text-sm font-bold text-white">{{ i18n.t(opt.labelKey) }}</div>
+                    <p class="text-xs text-iron-400 mt-1 leading-relaxed">{{ i18n.t(opt.descKey) }}</p>
+                  </div>
+                </label>
               }
-            </p>
+            </div>
 
             @if (p.availableTrainers.length > 0 && p.user.visibilityMode !== 'Public') {
               <div class="pt-4 border-t border-iron-800 space-y-3">
@@ -245,6 +242,12 @@ export class ProfileComponent implements OnInit {
   readonly loadError = signal('');
   readonly actionError = signal('');
   readonly profile = signal<ProfileDetailDto | null>(null);
+
+  readonly visibilityOptions: { value: ProfileVisibility; labelKey: string; descKey: string }[] = [
+    { value: 'Private', labelKey: 'vis.Private', descKey: 'prof.descPrivate' },
+    { value: 'TrainersOnly', labelKey: 'vis.TrainersOnly', descKey: 'prof.descTrainers' },
+    { value: 'Public', labelKey: 'vis.Public', descKey: 'prof.descPublic' },
+  ];
 
   ngOnInit(): void {
     this.loadProfile();

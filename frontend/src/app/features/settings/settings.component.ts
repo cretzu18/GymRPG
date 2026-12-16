@@ -257,28 +257,31 @@ import { ProfileDetailDto, ProfileVisibility } from '../../core/models/gymrpg.mo
             <section class="card p-5 space-y-4">
               <div>
                 <h2 class="eyebrow text-iron-300">{{ i18n.t('prof.privacyTitle') }}</h2>
-                <p class="text-xs text-iron-400 mt-1">{{ i18n.t('prof.privacyDesc') }}</p>
+                <p class="text-xs text-iron-400 mt-1">{{ i18n.t('set.privacyDesc') }}</p>
               </div>
 
-              <div class="segment grid-cols-3">
-                <button type="button" [disabled]="mutating()" (click)="setVisibility('Private')" [class.on]="p.user.visibilityMode === 'Private'">
-                  {{ i18n.t('prof.privShort') }}
-                </button>
-                <button type="button" [disabled]="mutating()" (click)="setVisibility('TrainersOnly')" [class.on]="p.user.visibilityMode === 'TrainersOnly'">
-                  {{ i18n.t('prof.trainersShort') }}
-                </button>
-                <button type="button" [disabled]="mutating()" (click)="setVisibility('Public')" [class.on]="p.user.visibilityMode === 'Public'">
-                  {{ i18n.t('prof.publicShort') }}
-                </button>
-              </div>
-
-              <div class="card-inset p-3.5 text-xs text-iron-300 leading-relaxed">
-                @if (p.user.visibilityMode === 'Private') {
-                  {{ i18n.t('prof.modePrivateDesc') }}
-                } @else if (p.user.visibilityMode === 'TrainersOnly') {
-                  {{ i18n.t('prof.modeTrainersDesc') }}
-                } @else {
-                  {{ i18n.t('prof.modePublicDesc') }}
+              <div class="space-y-2.5" role="radiogroup" [attr.aria-label]="i18n.t('prof.privacyTitle')">
+                @for (opt of visibilityOptions; track opt.value) {
+                  <label
+                    class="radio-card"
+                    [class.is-selected]="p.user.visibilityMode === opt.value"
+                    [class.opacity-60]="mutating()">
+                    <input
+                      type="radio"
+                      name="settingsPrivacyMode"
+                      class="sr-only"
+                      [value]="opt.value"
+                      [checked]="p.user.visibilityMode === opt.value"
+                      [disabled]="mutating()"
+                      (change)="setVisibility(opt.value)" />
+                    <span class="radio-dot" aria-hidden="true"></span>
+                    <div class="min-w-0 flex-1">
+                      <div class="text-sm font-bold text-white flex items-center gap-2 flex-wrap">
+                        <span>{{ i18n.t(opt.labelKey) }}</span>
+                      </div>
+                      <p class="text-xs text-iron-400 mt-1 leading-relaxed">{{ i18n.t(opt.descKey) }}</p>
+                    </div>
+                  </label>
                 }
               </div>
             </section>
@@ -286,28 +289,34 @@ import { ProfileDetailDto, ProfileVisibility } from '../../core/models/gymrpg.mo
             <section class="card p-5 space-y-3.5">
               <div>
                 <h2 class="eyebrow text-iron-300">{{ i18n.t('prof.whitelistTitle') }}</h2>
-                <p class="text-xs text-iron-400 mt-1">{{ i18n.t('prof.whitelistDesc') }}</p>
+                <p class="text-xs text-iron-400 mt-1">{{ i18n.t('set.whitelistDesc') }}</p>
               </div>
 
-              <div class="space-y-2.5">
-                @for (tr of p.availableTrainers; track tr.id) {
-                  <div class="card-inset p-3.5 flex items-center justify-between gap-3">
-                    <div class="min-w-0">
-                      <div class="text-sm font-bold text-white truncate">{{ tr.fullName }}</div>
-                      <div class="text-xs text-iron-400 truncate">{{ tr.email }}</div>
+              @if (p.user.visibilityMode === 'Public') {
+                <div class="card-inset p-3.5 text-xs text-iron-300 leading-relaxed">
+                  🌐 {{ i18n.t('set.publicWhitelistNote') }}
+                </div>
+              } @else {
+                <div class="space-y-2.5">
+                  @for (tr of p.availableTrainers; track tr.id) {
+                    <div class="card-inset p-3.5 flex items-center justify-between gap-3">
+                      <div class="min-w-0">
+                        <div class="text-sm font-bold text-white truncate">{{ tr.fullName }}</div>
+                        <div class="text-xs text-iron-400 truncate">{{ tr.email }}</div>
+                      </div>
+                      @if (tr.isAuthorized) {
+                        <button type="button" [disabled]="mutating()" (click)="revokeTrainer(tr.id)" class="btn btn-danger px-3 py-1.5 text-[11px] shrink-0">
+                          {{ i18n.t('prof.revoke') }}
+                        </button>
+                      } @else {
+                        <button type="button" [disabled]="mutating()" (click)="grantTrainer(tr.id)" class="btn btn-volt px-3 py-1.5 text-[11px] shrink-0">
+                          {{ i18n.t('prof.grant') }}
+                        </button>
+                      }
                     </div>
-                    @if (tr.isAuthorized) {
-                      <button type="button" [disabled]="mutating()" (click)="revokeTrainer(tr.id)" class="btn btn-danger px-3 py-1.5 text-[11px] shrink-0">
-                        {{ i18n.t('prof.revoke') }}
-                      </button>
-                    } @else {
-                      <button type="button" [disabled]="mutating()" (click)="grantTrainer(tr.id)" class="btn btn-volt px-3 py-1.5 text-[11px] shrink-0">
-                        {{ i18n.t('prof.grant') }}
-                      </button>
-                    }
-                  </div>
-                }
-              </div>
+                  }
+                </div>
+              }
             </section>
           }
         </div>
@@ -381,6 +390,11 @@ export class SettingsComponent implements OnInit {
 
   readonly weightStepOptions: WeightStep[] = [1.25, 2.5, 5];
   readonly pageSizeOptions: PageSizeOption[] = [4, 6, 10];
+  readonly visibilityOptions: { value: ProfileVisibility; labelKey: string; descKey: string }[] = [
+    { value: 'Private', labelKey: 'vis.Private', descKey: 'prof.descPrivate' },
+    { value: 'TrainersOnly', labelKey: 'vis.TrainersOnly', descKey: 'prof.descTrainers' },
+    { value: 'Public', labelKey: 'vis.Public', descKey: 'prof.descPublic' },
+  ];
 
   ngOnInit(): void {
     if (this.auth.userRole() === 'Athlete') {
@@ -419,7 +433,7 @@ export class SettingsComponent implements OnInit {
       next: (user) => {
         this.mutating.set(false);
         this.auth.updateLocalUser(user);
-        this.toastMsg.set(this.i18n.t('prof.toastVisibility', { mode: this.i18n.visibilityLabel(mode) }));
+        this.toastMsg.set(this.i18n.t('set.toastVisibility', { mode: this.i18n.visibilityLabel(mode) }));
         this.loadProfile(true);
       },
       error: (err) => {
@@ -436,7 +450,7 @@ export class SettingsComponent implements OnInit {
     this.api.grantTrainerAccess(trainerId).subscribe({
       next: () => {
         this.mutating.set(false);
-        this.toastMsg.set(this.i18n.t('prof.toastGranted'));
+        this.toastMsg.set(this.i18n.t('set.toastGranted'));
         this.loadProfile(true);
       },
       error: (err) => {
@@ -453,7 +467,7 @@ export class SettingsComponent implements OnInit {
     this.api.revokeTrainerAccess(trainerId).subscribe({
       next: () => {
         this.mutating.set(false);
-        this.toastMsg.set(this.i18n.t('prof.toastRevoked'));
+        this.toastMsg.set(this.i18n.t('set.toastRevoked'));
         this.loadProfile(true);
       },
       error: (err) => {
