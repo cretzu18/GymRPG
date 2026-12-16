@@ -122,6 +122,11 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
                 @if (second.rankDelta > 0) {
                   <span class="chip chip-volt mt-1.5 text-[9px]">▲ +{{ second.rankDelta }}</span>
                 }
+                @if (second.equippedBadge) {
+                  <div class="mt-2">
+                    <app-badge-icon [badge]="second.equippedBadge" size="sm"></app-badge-icon>
+                  </div>
+                }
               </div>
             }
 
@@ -141,6 +146,9 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
                   {{ sortBy() === 'xp' ? (first.weeklyXp | number) : first.symmetryScore + '%' }}
                 </div>
                 <div class="eyebrow text-[8px]">{{ sortBy() === 'xp' ? i18n.t('sum.weeklyXp') : 'Sym' }}</div>
+                @if (first.rankDelta > 0) {
+                  <span class="chip chip-volt mt-1.5 text-[9px]">▲ +{{ first.rankDelta }}</span>
+                }
                 @if (first.equippedBadge) {
                   <div class="mt-2">
                     <app-badge-icon [badge]="first.equippedBadge" size="sm"></app-badge-icon>
@@ -167,6 +175,11 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
                 <div class="eyebrow text-[8px]">{{ sortBy() === 'xp' ? i18n.t('sum.weeklyXp') : 'Sym' }}</div>
                 @if (third.rankDelta > 0) {
                   <span class="chip chip-volt mt-1.5 text-[9px]">▲ +{{ third.rankDelta }}</span>
+                }
+                @if (third.equippedBadge) {
+                  <div class="mt-2">
+                    <app-badge-icon [badge]="third.equippedBadge" size="sm"></app-badge-icon>
+                  </div>
                 }
               </div>
             }

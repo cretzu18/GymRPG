@@ -33,6 +33,10 @@ public class AdminExercisesController : ControllerBase
     public async Task<ActionResult<ExerciseDto>> Update(Guid id, [FromBody] SaveExerciseRequest request, CancellationToken ct)
         => Ok(await _adminService.UpdateExerciseAsync(id, request, ct));
 
+    [HttpPut("{id:guid}/reactivate")]
+    public async Task<ActionResult<ExerciseDto>> Reactivate(Guid id, CancellationToken ct)
+        => Ok(await _adminService.ReactivateExerciseAsync(id, ct));
+
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {

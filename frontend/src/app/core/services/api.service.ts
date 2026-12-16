@@ -150,6 +150,10 @@ export class ApiService {
     return this.http.put<ExerciseDto>(`/api/admin/exercises/${id}`, req);
   }
 
+  reactivateExercise(id: string): Observable<ExerciseDto> {
+    return this.http.put<ExerciseDto>(`/api/admin/exercises/${id}/reactivate`, {});
+  }
+
   deleteExercise(id: string): Observable<void> {
     return this.http.delete<void>(`/api/admin/exercises/${id}`);
   }

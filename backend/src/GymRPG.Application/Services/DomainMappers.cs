@@ -127,7 +127,9 @@ internal static class DomainMappers
         s.Sets.Count,
         s.Sets.Count(x => x.IsPrOverload),
         s.RankBefore,
-        s.RankAfter);
+        s.RankAfter,
+        Math.Round(s.Sets.Sum(x => XpCalculationService.CalculateRawVolume(
+            x.Exercise?.IsTimed ?? false, x.WeightKg, x.Reps, x.ExecutionSec)), 0));
 
     public static List<RadarAxisDto> BuildRadarAxes(
         IReadOnlyList<UserMuscleProgress> progress,

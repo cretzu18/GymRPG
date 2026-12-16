@@ -52,6 +52,8 @@ public class XpCalculationService : IXpCalculationService
         var setResults = new List<SetCalculationResult>(sets.Count);
         int timerCompliantSets = 0;
         int overloadPrCount = 0;
+        double rawOverloadBonusXp = 0.0;
+        double rawTimerBonusXp = 0.0;
 
         foreach (var set in sets)
         {
@@ -79,6 +81,10 @@ public class XpCalculationService : IXpCalculationService
 
             double weightedVolume = rawVolume * overloadBonus * timerBonus;
             double baseXp = weightedVolume * exercise.EffortCoeff * 0.1;
+            double weightSum = exercise.ExerciseMuscleGroups.Sum(m => m.ActivationWeight);
+            double pureBaseXp = rawVolume * exercise.EffortCoeff * 0.1 * weightSum;
+            if (isOverload) rawOverloadBonusXp += pureBaseXp * (OverloadMultiplier - 1.0);
+            if (isTimerCompliant) rawTimerBonusXp += pureBaseXp * overloadBonus * (TimerMultiplier - 1.0);
 
             double totalSetXpDistributed = 0.0;
             foreach (var mapping in exercise.ExerciseMuscleGroups)
@@ -124,7 +130,9 @@ public class XpCalculationService : IXpCalculationService
             primaryVolumeByMuscle,
             totalSessionXp,
             timerCompliance,
-            overloadPrCount);
+            overloadPrCount,
+            (int)Math.Floor(rawOverloadBonusXp),
+            (int)Math.Floor(rawTimerBonusXp));
     }
 
     public int CalculateLevel(int totalXp)

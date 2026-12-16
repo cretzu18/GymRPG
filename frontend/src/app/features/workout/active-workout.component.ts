@@ -48,7 +48,56 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
             <span class="chip chip-volt">{{ i18n.t('wk.gymMode') }}</span>
             <h1 class="display text-3xl text-white mt-2.5">{{ i18n.t('wk.chooseRoutine') }}</h1>
             <p class="text-xs text-iron-400 mt-1.5 leading-relaxed">{{ i18n.t('wk.chooseRoutineDesc') }}</p>
+            <button
+              type="button"
+              (click)="openCatalogWorkoutPicker()"
+              class="btn btn-ghost !border-volt/50 !text-volt mt-4 px-4 py-2.5 text-xs">
+              {{ i18n.t('wk.freeWorkoutBtn') }}
+            </button>
           </section>
+
+          @if (showCatalogPicker()) {
+            <section class="card p-5 space-y-3.5 !border-volt/50 animate-[rise_0.25s_ease_both]">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <span class="eyebrow text-volt">{{ i18n.t('wk.freeWorkoutTitle') }}</span>
+                  <p class="text-xs text-iron-400 mt-0.5">{{ i18n.t('wk.freeWorkoutDesc') }}</p>
+                </div>
+                <button type="button" (click)="showCatalogPicker.set(false)" class="btn btn-ghost w-8 h-8 text-base">&times;</button>
+              </div>
+
+              <input
+                [ngModel]="catalogPickerSearch()"
+                (ngModelChange)="catalogPickerSearch.set($event)"
+                [placeholder]="i18n.t('dash.tplSearchExPh')"
+                class="field !py-2 text-xs" />
+
+              <div class="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                @for (ex of filteredCatalogForFreeWorkout(); track ex.id) {
+                  <button
+                    type="button"
+                    (click)="toggleFreeWorkoutExercise(ex.id)"
+                    class="w-full text-left p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 transition"
+                    [class]="selectedFreeExIds().has(ex.id)
+                      ? 'bg-volt/12 border-volt/60 text-white font-semibold'
+                      : 'bg-iron-950 border-iron-800 text-iron-300 hover:border-iron-600'">
+                    <span class="truncate">{{ ex.name }}</span>
+                    <span class="chip shrink-0" [class]="selectedFreeExIds().has(ex.id) ? 'chip-volt' : 'chip-iron'">
+                      {{ selectedFreeExIds().has(ex.id) ? i18n.t('dash.tplAdded') : i18n.t('dash.tplAddExBtn') }}
+                    </span>
+                  </button>
+                }
+              </div>
+
+              <button
+                type="button"
+                [disabled]="selectedFreeExIds().size === 0"
+                (click)="startFreeWorkout()"
+                class="btn btn-volt w-full py-3 text-xs tracking-wider">
+                {{ i18n.t('wk.startFreeWorkout', { count: selectedFreeExIds().size }) }}
+              </button>
+            </section>
+          }
 
           @for (tpl of templates(); track tpl.id) {
             <button
@@ -326,7 +375,7 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                             </div>
                           </div>
                         } @else {
-                          <div class="grid grid-cols-2 gap-2.5">
+                          <div [class]="settings.fontScale() === 'xlarge' ? 'grid grid-cols-1 sm:grid-cols-2 gap-2.5' : 'grid grid-cols-2 gap-2.5'">
                             <div class="min-w-0">
                               <label class="field-label text-[10px]">{{ i18n.t('wk.weightKg') }}</label>
                               <div class="flex items-center gap-1">
@@ -391,7 +440,7 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
 
                 <div class="relative w-44 h-44 flex items-center justify-center">
                   <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
-                    <circle cx="60" cy="60" r="52" fill="none" stroke="#1b1f24" stroke-width="8" />
+                    <circle cx="60" cy="60" r="52" fill="none" stroke="var(--color-iron-800)" stroke-width="8" />
                     <circle
                       cx="60"
                       cy="60"
@@ -402,7 +451,6 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                       stroke-linecap="round"
                       [attr.stroke-dasharray]="326.7"
                       [attr.stroke-dashoffset]="timerStrokeOffset()"
-                      [style.filter]="'drop-shadow(0 0 8px ' + timerRingColor() + '88)'"
                       class="transition-all duration-300" />
                   </svg>
                   <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
@@ -587,7 +635,18 @@ export class ActiveWorkoutComponent implements OnInit {
   readonly showSwapModal = signal(false);
   readonly swapLoading = signal(false);
   readonly swapAlternatives = signal<ExerciseDto[]>([]);
+  readonly showCatalogPicker = signal(false);
+  readonly catalogExercises = signal<ExerciseDto[]>([]);
+  readonly catalogPickerSearch = signal('');
+  readonly selectedFreeExIds = signal<Set<string>>(new Set());
   private readonly loggedSetKeys = new Set<string>();
+
+  readonly filteredCatalogForFreeWorkout = computed(() => {
+    const q = this.catalogPickerSearch().trim().toLowerCase();
+    const list = this.catalogExercises();
+    if (!q) return list;
+    return list.filter((e) => e.name.toLowerCase().includes(q));
+  });
 
   readonly currentExercise = computed<ActiveExerciseItem | null>(() => {
     const d = this.draft();
@@ -689,13 +748,13 @@ export class ActiveWorkoutComponent implements OnInit {
   );
 
   readonly timerRingColor = computed(() => {
-    if (this.timer.isPaused()) return '#ffc83d';
-    if (this.timer.mode() === 'execution') return '#ff6b2c';
+    if (this.timer.isPaused()) return 'var(--color-gold)';
+    if (this.timer.mode() === 'execution') return 'var(--color-ember)';
     if (this.timer.mode() === 'rest') {
-      if (this.timer.isInOptimalRestZone()) return '#c8ff3d';
-      return '#3fd8ff';
+      if (this.timer.isInOptimalRestZone()) return 'var(--color-volt)';
+      return 'var(--color-ice)';
     }
-    return '#262b32';
+    return 'var(--color-iron-700)';
   });
 
   readonly timerStrokeOffset = computed(() => {
@@ -946,7 +1005,7 @@ export class ActiveWorkoutComponent implements OnInit {
     const prevWeight = Number(row.previousWeightKg ?? 0);
     const prevReps = Math.max(1, Math.round(Number(row.previousReps ?? 8)));
     if (prevWeight > 0) {
-      const targetWeight = Number((prevWeight + 2.5).toFixed(2));
+      const targetWeight = Number((prevWeight + this.settings.weightStepKg()).toFixed(2));
       return { weightKg: targetWeight, reps: prevReps, label: `⚡ PR: ${targetWeight}×${prevReps}` };
     }
 
@@ -1081,13 +1140,80 @@ export class ActiveWorkoutComponent implements OnInit {
     }
   }
 
+  openCatalogWorkoutPicker(): void {
+    this.showCatalogPicker.set(true);
+    this.catalogPickerSearch.set('');
+    this.selectedFreeExIds.set(new Set());
+    if (this.catalogExercises().length === 0) {
+      this.api.getExercises().subscribe({
+        next: (list) => this.catalogExercises.set(list),
+        error: () => {},
+      });
+    }
+  }
+
+  toggleFreeWorkoutExercise(id: string): void {
+    const copy = new Set(this.selectedFreeExIds());
+    if (copy.has(id)) copy.delete(id);
+    else copy.add(id);
+    this.selectedFreeExIds.set(copy);
+  }
+
+  startFreeWorkout(): void {
+    const ids = Array.from(this.selectedFreeExIds());
+    if (ids.length === 0) return;
+    const userId = this.auth.currentUser()?.id ?? '';
+    const exMap = new Map(this.catalogExercises().map((e) => [e.id, e] as const));
+
+    const exercises: ActiveExerciseItem[] = ids
+      .map((id) => exMap.get(id))
+      .filter((e): e is ExerciseDto => !!e)
+      .map((ex) => ({
+        exerciseId: ex.id,
+        exerciseName: ex.name,
+        description: ex.description,
+        effortCoeff: ex.effortCoeff,
+        restSec: ex.defaultRestSec || TimerService.DEFAULT_REST_SEC,
+        isTimed: ex.isTimed,
+        svgMapKey: ex.svgMapKey,
+        muscleGroups: ex.muscleGroups,
+        previousSets: [],
+        sets: [1, 2, 3].map((setOrder) => ({
+          setOrder,
+          setType: 'working' as const,
+          weightKg: ex.isTimed ? 50 : 40,
+          reps: ex.isTimed ? 1 : 10,
+          executionSec: ex.isTimed ? 60 : 32,
+          restTakenSec: ex.defaultRestSec || TimerService.DEFAULT_REST_SEC,
+          completed: false,
+        })),
+      }));
+
+    const newDraft: ActiveWorkoutDraft = {
+      userId,
+      templateId: null,
+      name: this.i18n.t('wk.freeWorkoutTitle'),
+      startedAtUtc: new Date().toISOString(),
+      selectedExerciseIndex: 0,
+      exercises,
+      lastSavedAtIso: new Date().toISOString(),
+    };
+
+    this.loggedSetKeys.clear();
+    this.timer.reset();
+    this.showCatalogPicker.set(false);
+    this.draft.set(newDraft);
+    this.offlineStore.saveDraft(newDraft);
+  }
+
   openSwapModal(ex: ActiveExerciseItem): void {
     this.showSwapModal.set(true);
     this.swapLoading.set(true);
     this.swapAlternatives.set([]);
+    const activeIds = new Set((this.draft()?.exercises ?? []).map((item) => item.exerciseId));
     this.api.getExerciseAlternatives(ex.exerciseId).subscribe({
       next: (alts) => {
-        this.swapAlternatives.set(alts);
+        this.swapAlternatives.set(alts.filter((a) => !activeIds.has(a.id)));
         this.swapLoading.set(false);
       },
       error: () => this.swapLoading.set(false),
@@ -1151,6 +1277,13 @@ export class ActiveWorkoutComponent implements OnInit {
     };
     this.rebindPreviousHistory(replaced);
 
+    for (const key of Array.from(this.loggedSetKeys)) {
+      if (key.startsWith(`${oldEx.exerciseId}:`)) {
+        this.loggedSetKeys.delete(key);
+      }
+    }
+    this.timer.stop();
+
     const updatedExercises = [...d.exercises];
     updatedExercises[idx] = replaced;
     const updatedDraft = { ...d, exercises: updatedExercises };
@@ -1162,17 +1295,20 @@ export class ActiveWorkoutComponent implements OnInit {
     const d = this.draft();
     if (!d) return;
 
+    const orderByExercise = new Map<string, number>();
     const completedSets = d.exercises.flatMap((ex) =>
       ex.sets
         .filter((s) => s.completed && (s.setType ?? 'working') !== 'warmup')
-        .map((s, idx) => {
+        .map((s) => {
+          const nextOrder = (orderByExercise.get(ex.exerciseId) ?? 0) + 1;
+          orderByExercise.set(ex.exerciseId, nextOrder);
           const parsedWeight = Number(s.weightKg);
           const parsedReps = Number(s.reps);
           const parsedExec = Number(s.executionSec);
           const parsedRest = Number(s.restTakenSec);
           return {
             exerciseId: ex.exerciseId,
-            setOrder: idx + 1,
+            setOrder: nextOrder,
             weightKg: Number.isFinite(parsedWeight) ? Math.max(0, parsedWeight) : 0,
             reps: ex.isTimed ? 1 : Math.max(1, Math.round(Number.isFinite(parsedReps) ? parsedReps : 1)),
             executionSec: Math.max(1, Math.round(Number.isFinite(parsedExec) ? parsedExec : ex.isTimed ? 60 : 30)),

@@ -237,6 +237,8 @@ export interface WorkoutSummaryDto {
   completedQuests: CompletedQuestDto[];
   newlyUnlockedBadges: UnlockedBadgeDto[];
   leaderboardShift?: LeaderboardShiftDto | null;
+  overloadBonusXp?: number;
+  timerBonusXp?: number;
 }
 
 export interface WorkoutSessionHistoryDto {
@@ -251,6 +253,7 @@ export interface WorkoutSessionHistoryDto {
   prCount: number;
   rankBefore?: number | null;
   rankAfter?: number | null;
+  totalVolumeKg?: number;
 }
 
 export interface PersonalQuestDto {

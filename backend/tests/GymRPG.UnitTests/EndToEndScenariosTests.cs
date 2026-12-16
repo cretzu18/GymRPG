@@ -209,6 +209,10 @@ public class EndToEndScenariosTests : IDisposable
             }));
 
         Assert.Equal("CompetitiveGamification", summary.StrategyName);
+        Assert.True(summary.AvatarTierUpgraded);
+        Assert.Equal("GoldSpartanAura", summary.AvatarTier);
+        Assert.True(summary.OverloadBonusXp > 0);
+        Assert.True(summary.TimerBonusXp > 0);
         Assert.NotNull(summary.LeaderboardShift);
         Assert.Equal(4, summary.LeaderboardShift!.RankBefore);
         Assert.True(summary.LeaderboardShift.RankAfter <= 3);
@@ -262,6 +266,26 @@ public class EndToEndScenariosTests : IDisposable
         Assert.Equal(0.90, updated.EffortCoeff);
         Assert.Equal(75, updated.DefaultRestSec);
         Assert.Equal(2, updated.MuscleGroups.Count);
+
+        // Anomalia XP se stinge după calibrarea coeficientului Ci, iar pauza 75s se propagă în șabloanele existente!
+        var analyticsAfter = await _adminService.GetExercisesWithAnalyticsAsync();
+        var legPressAfter = analyticsAfter.First(e => e.Id == legPress.Id);
+        Assert.False(legPressAfter.IsXpAnomaly);
+        var lowerTplEx = await _db.TemplateExercises.FirstAsync(te => te.ExerciseId == legPress.Id);
+        Assert.Equal(75, lowerTplEx.RestSec);
+
+        // Dezactivare (soft-delete) & reactivare + supraviețuire sesiune cu exercițiu dezactivat
+        await _adminService.DeleteExerciseAsync(legPress.Id);
+        var inactiveEntity = await _db.Exercises.AsNoTracking().FirstAsync(e => e.Id == legPress.Id);
+        Assert.False(inactiveEntity.IsActive);
+        var reactivated = await _adminService.ReactivateExerciseAsync(legPress.Id);
+        Assert.True(reactivated.IsActive);
+
+        // CF8: Căutare sportiv după ID în portalul antrenorului
+        var trainer = await _db.Users.FirstAsync(u => u.Email == "bogdan.antrenor@gymrpg.ro");
+        var publicAth = await _db.Users.FirstAsync(u => u.Email == "mara.public@gymrpg.ro");
+        var foundById = await _trainerService.GetAccessibleAthletesAsync(trainer.Id, publicAth.Id.ToString()[..8]);
+        Assert.Contains(foundById, a => a.AthleteId == publicAth.Id);
 
         // Istoricul vechi rămâne nemodificat!
         var historicalSnapshotAfter = await _db.WorkoutSets
@@ -487,6 +511,22 @@ public class EndToEndScenariosTests : IDisposable
         var claimed = await _profileService.ClaimPersonalQuestRewardAsync(athlete.Id, timerWeekly.Id);
         Assert.Equal(200, claimed.XpAwarded);
         Assert.True(claimed.Quest.IsRewardClaimed);
+    }
+
+    [Fact]
+    public async Task RadarChart_ShowsClear30DayProgressForSeededAthletes()
+    {
+        var darius = await _db.Users.FirstAsync(u => u.Email == "darius.privat@gymrpg.ro");
+        var mara = await _db.Users.FirstAsync(u => u.Email == "mara.public@gymrpg.ro");
+
+        var dariusProfile = await _profileService.GetProfileDetailAsync(darius.Id);
+        var dariusChest = dariusProfile.RadarAxes.First(a => a.MuscleGroupId == 1);
+        var dariusLegs = dariusProfile.RadarAxes.First(a => a.MuscleGroupId == 3);
+        Assert.True(dariusChest.CurrentScore > dariusChest.Score30DaysAgo);
+        Assert.Equal(dariusLegs.Score30DaysAgo, dariusLegs.CurrentScore); // Picioare stagnate -> diagnostic S2
+
+        var maraProfile = await _profileService.GetProfileDetailAsync(mara.Id);
+        Assert.All(maraProfile.RadarAxes, axis => Assert.True(axis.CurrentScore > axis.Score30DaysAgo));
     }
 
     public void Dispose()

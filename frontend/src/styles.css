@@ -761,8 +761,20 @@ html[data-theme="light"] .text-white {
   color: #0f172a;
 }
 
+html[data-theme="light"] .hover\:text-white:hover {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .chip-blood {
+  background: rgba(220, 38, 38, 0.1);
+  color: #b91c1c;
+  border-color: rgba(220, 38, 38, 0.35);
+}
+
 html[data-theme="light"] .text-rose-100,
-html[data-theme="light"] .text-rose-200 {
+html[data-theme="light"] .text-rose-200,
+html[data-theme="light"] .text-rose-200\/90,
+html[data-theme="light"] .text-rose-300 {
   color: #991b1b;
 }
 

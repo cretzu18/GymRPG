@@ -9,6 +9,7 @@ import { OfflineWorkoutStore } from '../../core/services/offline-workout.store';
 import { QuestNotificationService } from '../../core/services/quest-notification.service';
 import { UserSettingsService } from '../../core/services/user-settings.service';
 import { PaginationComponent } from '../../shared/components/pagination.component';
+import { WorkoutSummaryModalComponent } from '../workout/workout-summary-modal.component';
 import {
   DashboardDto,
   ExerciseDto,
@@ -17,6 +18,7 @@ import {
   QuestType,
   TemplateExerciseDto,
   WorkoutSessionHistoryDto,
+  WorkoutSummaryDto,
   WorkoutTemplateDto,
 } from '../../core/models/gymrpg.models';
 
@@ -36,9 +38,16 @@ interface TemplateDraftExercise {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, PaginationComponent],
+  imports: [CommonModule, FormsModule, RouterLink, PaginationComponent, WorkoutSummaryModalComponent],
   template: `
     <div class="space-y-6 pb-4 animate-[rise_0.4s_ease_both]">
+      @if (actionError()) {
+        <div class="p-4 rounded-2xl bg-blood/15 border border-blood/50 text-rose-200 text-xs flex items-center justify-between gap-3 font-medium">
+          <span>🚫 {{ actionError() }}</span>
+          <button type="button" (click)="actionError.set('')" class="text-rose-200 font-bold text-base">&times;</button>
+        </div>
+      }
+
       @if (questToast()) {
         <div class="p-4 rounded-2xl bg-volt/15 border border-volt/50 text-volt-300 text-xs flex items-center justify-between gap-3 font-semibold animate-[pop_0.35s_ease_both]">
           <span>{{ questToast() }}</span>
@@ -142,6 +151,16 @@ interface TemplateDraftExercise {
                 <span class="num text-2xl text-ember">{{ d.user.currentStreak }}</span>
               </div>
               <div class="eyebrow text-[9px] text-ember-300 mt-1">{{ i18n.t('dash.streak') }}</div>
+            </div>
+          </div>
+
+          <div class="mt-4 pt-3.5 border-t border-iron-800/70 space-y-1.5">
+            <div class="flex items-center justify-between text-[11px] text-iron-400">
+              <span>{{ i18n.t('dash.avgLevel') }} <strong class="text-volt">L{{ d.averageLevel }}</strong> → <strong class="text-iron-200">L{{ d.averageLevel + 1 }}</strong></span>
+              <span class="num text-sm text-volt">{{ rpgLevelProgressPercent() }}%</span>
+            </div>
+            <div class="bar">
+              <span [style.width.%]="rpgLevelProgressPercent()"></span>
             </div>
           </div>
         </section>
@@ -504,6 +523,9 @@ interface TemplateDraftExercise {
                       <div class="text-sm font-bold text-white truncate">{{ s.name }}</div>
                       <div class="text-xs text-iron-400 mt-1">
                         {{ s.completedAtUtc | date: 'dd MMM, HH:mm' : undefined : i18n.dateLocale() }} · ⏱ {{ s.timerCompliance }}% · {{ s.setsCount }} {{ i18n.t('dash.sets') }}
+                        @if ((s.totalVolumeKg ?? 0) > 0) {
+                          · {{ s.totalVolumeKg | number: '1.0-0' }} kg
+                        }
                       </div>
                     </div>
                     <div class="text-right shrink-0">
@@ -896,6 +918,10 @@ interface TemplateDraftExercise {
         </div>
       </div>
     }
+
+    @if (syncedSummary(); as sum) {
+      <app-workout-summary-modal [summary]="sum" (navigate)="onSyncedSummaryNavigate($event)"></app-workout-summary-modal>
+    }
   `,
 })
 export class DashboardComponent implements OnInit {
@@ -910,9 +936,22 @@ export class DashboardComponent implements OnInit {
   readonly activeTab = signal<'templates' | 'quests' | 'history'>('templates');
   readonly loading = signal(true);
   readonly loadError = signal('');
+  readonly actionError = signal('');
   readonly offlineNotice = signal('');
   readonly questToast = signal('');
+  readonly syncedSummary = signal<WorkoutSummaryDto | null>(null);
   readonly data = signal<DashboardDto | null>(null);
+
+  readonly rpgLevelProgressPercent = computed(() => {
+    const d = this.data();
+    if (!d) return 0;
+    const avgXp = d.user.totalXp / 6;
+    const lvl = Math.max(1, d.averageLevel);
+    const curFloor = 500 * Math.pow(lvl - 1, 1.5);
+    const nextFloor = 500 * Math.pow(lvl, 1.5);
+    const span = Math.max(1, nextFloor - curFloor);
+    return Math.min(100, Math.max(4, Math.round(((avgXp - curFloor) / span) * 100)));
+  });
   readonly hasActiveDraft = signal(false);
   readonly syncing = signal(false);
   readonly syncError = signal('');
@@ -1138,7 +1177,7 @@ export class DashboardComponent implements OnInit {
       },
       error: (err) => {
         this.deletingTemplateId.set(null);
-        this.loadError.set(err?.error?.detail ?? this.i18n.t('common.saveError'));
+        this.actionError.set(err?.error?.detail ?? this.i18n.t('common.saveError'));
       },
     });
   }
@@ -1165,7 +1204,7 @@ export class DashboardComponent implements OnInit {
     return `${planned.length}×${repsPart} · ${weightPart}`;
   }
 
-  syncPending(): void {
+  syncPending(syncedAny = false): void {
     const uid = this.auth.currentUser()?.id;
     if (!uid) return;
     const pending = this.offlineStore.getPendingSubmissions(uid);
@@ -1173,20 +1212,34 @@ export class DashboardComponent implements OnInit {
     this.syncing.set(true);
     this.syncError.set('');
     this.api.completeWorkout(pending[0]).subscribe({
-      next: () => {
+      next: (summary) => {
         this.offlineStore.shiftPendingSubmission(uid);
         this.syncing.set(false);
+        if (summary.completedQuests.length > 0) {
+          this.questNotifications.increment(summary.completedQuests.length);
+        }
         if (this.offlineStore.pendingCount() > 0) {
-          this.syncPending();
+          this.syncPending(true);
         } else {
+          this.syncedSummary.set(summary);
           this.loadDashboard(true);
         }
       },
       error: (err) => {
         this.syncing.set(false);
         this.syncError.set(err?.error?.detail ?? this.i18n.t('dash.syncErr'));
+        if (syncedAny) {
+          this.loadDashboard(true);
+        }
       },
     });
+  }
+
+  onSyncedSummaryNavigate(path: string): void {
+    this.syncedSummary.set(null);
+    if (path !== '/dashboard') {
+      this.router.navigate([path]);
+    }
   }
 
   discardFirstPending(): void {
@@ -1224,7 +1277,7 @@ export class DashboardComponent implements OnInit {
       },
       error: (err) => {
         this.claimingQuestId.set(null);
-        this.loadError.set(err?.error?.detail ?? this.i18n.t('common.saveError'));
+        this.actionError.set(err?.error?.detail ?? this.i18n.t('common.saveError'));
       },
     });
   }
@@ -1246,7 +1299,7 @@ export class DashboardComponent implements OnInit {
       error: (err) => {
         this.deletingQuest.set(false);
         this.questToDelete.set(null);
-        this.loadError.set(err?.error?.detail ?? this.i18n.t('common.saveError'));
+        this.actionError.set(err?.error?.detail ?? this.i18n.t('common.saveError'));
       },
     });
   }

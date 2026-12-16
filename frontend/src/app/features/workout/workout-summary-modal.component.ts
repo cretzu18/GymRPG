@@ -10,10 +10,10 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
   imports: [CommonModule, BadgeIconComponent],
   template: `
     <div class="backdrop">
-      <div class="sheet !p-0 overflow-hidden !border-volt/50">
-        <div class="h-1.5 w-full hazard"></div>
+      <div class="sheet !p-0 flex flex-col !max-h-[90dvh] !overflow-hidden !border-volt/50">
+        <div class="h-1.5 w-full hazard shrink-0"></div>
 
-        <div class="p-5 space-y-4">
+        <div class="p-5 space-y-4 overflow-y-auto flex-1">
           <div class="text-center animate-[pop_0.45s_ease_both]">
             <span class="chip chip-volt">{{ i18n.t('sum.finished') }}</span>
             <h2 class="display text-2xl text-white mt-2">{{ summary.sessionName }}</h2>
@@ -23,9 +23,17 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
                 <span class="num text-5xl text-volt">+{{ summary.totalXpEarned }}</span>
                 <span class="display text-xl text-volt-300">XP</span>
               </div>
-              @if (summary.questBonusXp > 0) {
-                <span class="chip chip-gold mt-1.5">{{ i18n.t('sum.questBonus', { xp: summary.questBonusXp }) }}</span>
-              }
+              <div class="flex flex-wrap items-center justify-center gap-1.5 mt-1.5">
+                @if ((summary.overloadBonusXp ?? 0) > 0) {
+                  <span class="chip chip-ember">⚡ +{{ summary.overloadBonusXp }} XP Overload</span>
+                }
+                @if ((summary.timerBonusXp ?? 0) > 0) {
+                  <span class="chip chip-ice">⏱ +{{ summary.timerBonusXp }} XP {{ i18n.t('dash.timer') }}</span>
+                }
+                @if (summary.questBonusXp > 0) {
+                  <span class="chip chip-gold">{{ i18n.t('sum.questBonus', { xp: summary.questBonusXp }) }}</span>
+                }
+              </div>
             </div>
           </div>
 

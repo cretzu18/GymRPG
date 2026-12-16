@@ -39,11 +39,12 @@ Pe ecranul de Login există butoane de **Acces rapid** pentru toate conturile de
 
 | Rol | Email | Username | Scenariu Demo |
 | :--- | :--- | :--- | :--- |
-| **Sportiv (Privat)** | `sportiv.privat@gymrpg.ro` | `andrei.privat` | **S1 & S2** (asimetrie pe Picioare/Spate, șabloane, misiuni) |
-| **Antrenor (Autorizat)** | `antrenor@gymrpg.ro` | `coach.mihai` | **S2** (primește acces Whitelist de la `andrei.privat`) |
-| **Antrenor (Neautorizat)** | `antrenor2@gymrpg.ro` | `coach.elena` | **S2** (demonstrează protecția confidențialității / 403) |
-| **Sportiv (Public)** | `sportiv.public@gymrpg.ro` | `alex.arena` | **S3** (începe pe `#4`, la 120 XP sub podium `#3`) |
-| **Administrator** | `admin@gymrpg.ro` | `admin.gymrpg` | **S4** (detectare anomalie XP la Presă la Picioare & calibrare) |
+| **Sportiv (Privat)** | `darius.privat@gymrpg.ro` | `darius.munteanu` | **S1 & S2** (9 șabloane, 11 misiuni + 2 gata de revendicat, 16 sesiuni, asimetrie Picioare/Spate) |
+| **Antrenor (Autorizat)** | `bogdan.antrenor@gymrpg.ro` | `coach.bogdan` | **S2** (primește acces Whitelist de la `darius.munteanu`) |
+| **Antrenor (Neautorizat)** | `ioana.antrenor@gymrpg.ro` | `coach.ioana` | **S2** (demonstrează protecția confidențialității / 403) |
+| **Antrenor (Extra)** | `razvan.antrenor@gymrpg.ro` | `coach.razvan` | **S2** (testare gestionare Whitelist în Setări/Profil) |
+| **Sportiv (Public)** | `mara.public@gymrpg.ro` | `mara.arena` | **S3** (începe pe `#4`, la 130 XP sub podium `#3`, gata de upgrade la Gold Spartan) |
+| **Administrator** | `admin.sorin@gymrpg.ro` | `admin.sorin` | **S4** (detectare anomalie XP la Presă la Picioare & calibrare) |
 
 ---
 

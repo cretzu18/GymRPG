@@ -314,9 +314,9 @@ public class WorkoutService : IWorkoutService
                     ?? throw new NotFoundException(nameof(User), userId);
 
                 var exerciseIds = request.Sets.Select(s => s.ExerciseId).Distinct().ToList();
-                var exercises = await _queries.GetExercisesByIdsWithMusclesAsync(exerciseIds, activeOnly: true, token);
+                var exercises = await _queries.GetExercisesByIdsWithMusclesAsync(exerciseIds, activeOnly: false, token);
                 if (exercises.Count != exerciseIds.Count)
-                    throw new ValidationException("Unul sau mai multe exerciții din sesiune nu există sau sunt dezactivate.");
+                    throw new ValidationException("Unul sau mai multe exerciții din sesiune nu există în catalog.");
 
                 var exercisesById = exercises.ToDictionary(e => e.Id);
                 foreach (var s in request.Sets)
@@ -545,17 +545,35 @@ public class WorkoutService : IWorkoutService
                     ownedBadgeIds);
 
                 var unlockedDtos = new List<UnlockedBadgeDto>();
-                foreach (var badge in newlyUnlocked)
+                var bestNewBadge = newlyUnlocked.OrderByDescending(b => b.Tier).FirstOrDefault();
+                if (bestNewBadge is not null)
                 {
-                    var ub = new UserBadge
+                    var existingTrackedBadges = await _uow.UserBadges.ListAsync(ub => ub.UserId == user.Id, token);
+                    var currentEquipped = existingTrackedBadges.FirstOrDefault(ub => ub.IsEquipped);
+                    var currentEquippedTier = currentEquipped is not null
+                        ? allBadges.FirstOrDefault(b => b.Id == currentEquipped.BadgeId)?.Tier ?? 0
+                        : 0;
+                    bool shouldAutoEquipBest = currentEquipped is null || bestNewBadge.Tier > currentEquippedTier;
+
+                    if (shouldAutoEquipBest && currentEquipped is not null)
                     {
-                        UserId = user.Id,
-                        BadgeId = badge.Id,
-                        UnlockedAtUtc = completedAtUtc,
-                        IsEquipped = ownedBadgeIds.Count == 0 && unlockedDtos.Count == 0
-                    };
-                    await _uow.UserBadges.AddAsync(ub, token);
-                    unlockedDtos.Add(DomainMappers.MapBadge(badge, ub.IsEquipped, ub.UnlockedAtUtc));
+                        currentEquipped.IsEquipped = false;
+                        _uow.UserBadges.Update(currentEquipped);
+                    }
+
+                    foreach (var badge in newlyUnlocked)
+                    {
+                        bool equip = shouldAutoEquipBest && badge.Id == bestNewBadge.Id;
+                        var ub = new UserBadge
+                        {
+                            UserId = user.Id,
+                            BadgeId = badge.Id,
+                            UnlockedAtUtc = completedAtUtc,
+                            IsEquipped = equip
+                        };
+                        await _uow.UserBadges.AddAsync(ub, token);
+                        unlockedDtos.Add(DomainMappers.MapBadge(badge, ub.IsEquipped, ub.UnlockedAtUtc));
+                    }
                 }
 
                 await _uow.WorkoutSessions.AddAsync(session, token);
@@ -578,7 +596,9 @@ public class WorkoutService : IWorkoutService
                     muscleDeltas,
                     strategyResult.CompletedQuests,
                     unlockedDtos,
-                    strategyResult.LeaderboardShift);
+                    strategyResult.LeaderboardShift,
+                    xpResult.OverloadBonusXp,
+                    xpResult.TimerBonusXp);
             }, ct);
         }
         finally

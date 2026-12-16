@@ -46,7 +46,8 @@ interface PendingWorkoutItem {
   payload: CompleteWorkoutRequest;
 }
 
-const ACTIVE_DRAFT_KEY = 'gymrpg_active_workout_draft_v1';
+const ACTIVE_DRAFT_KEY_PREFIX = 'gymrpg_active_workout_draft_v2_';
+const LEGACY_ACTIVE_DRAFT_KEY = 'gymrpg_active_workout_draft_v1';
 const PENDING_SYNC_KEY = 'gymrpg_pending_sync_workouts_v2';
 const LEGACY_PENDING_SYNC_KEY = 'gymrpg_pending_sync_workouts_v1';
 
@@ -65,8 +66,9 @@ export class OfflineWorkoutStore {
 
   constructor() {
     if (typeof localStorage !== 'undefined') {
-      // Curăță formatul vechi fără userId pentru a preveni scurgerea între conturi
+      // Curăță formatele vechi fără izolare per userId pentru a preveni scurgerea între conturi
       localStorage.removeItem(LEGACY_PENDING_SYNC_KEY);
+      localStorage.removeItem(LEGACY_ACTIVE_DRAFT_KEY);
     }
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => this.isOnline.set(true));
@@ -89,13 +91,17 @@ export class OfflineWorkoutStore {
       ...draft,
       lastSavedAtIso: new Date().toISOString(),
     };
-    localStorage.setItem(ACTIVE_DRAFT_KEY, JSON.stringify(updated));
+    const key = this.draftKey(draft.userId);
+    if (!key) return;
+    localStorage.setItem(key, JSON.stringify(updated));
     this.lastSavedAt.set(updated.lastSavedAtIso);
   }
 
   loadDraft(userId: string): ActiveWorkoutDraft | null {
     try {
-      const raw = localStorage.getItem(ACTIVE_DRAFT_KEY);
+      const key = this.draftKey(userId);
+      if (!key) return null;
+      const raw = localStorage.getItem(key);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as ActiveWorkoutDraft;
       if (parsed.userId !== userId) return null;
@@ -106,9 +112,16 @@ export class OfflineWorkoutStore {
     }
   }
 
-  clearDraft(): void {
-    localStorage.removeItem(ACTIVE_DRAFT_KEY);
+  clearDraft(userId?: string): void {
+    const key = this.draftKey(userId ?? this.currentUserId ?? '');
+    if (key) {
+      localStorage.removeItem(key);
+    }
     this.lastSavedAt.set(null);
+  }
+
+  private draftKey(userId: string): string | null {
+    return userId ? `${ACTIVE_DRAFT_KEY_PREFIX}${userId}` : null;
   }
 
   enqueuePendingSubmission(userId: string, payload: CompleteWorkoutRequest): void {

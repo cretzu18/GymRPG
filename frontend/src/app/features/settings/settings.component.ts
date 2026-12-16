@@ -318,6 +318,13 @@ import { ProfileDetailDto, ProfileVisibility } from '../../core/models/gymrpg.mo
                 </div>
               }
             </section>
+          } @else {
+            <section class="card p-6 text-center space-y-3">
+              <p class="text-xs text-iron-300">{{ errorMsg() || i18n.t('common.loadError') }}</p>
+              <button type="button" (click)="loadProfile(false)" class="btn btn-volt px-4 py-2 text-xs">
+                {{ i18n.t('common.retry') }}
+              </button>
+            </section>
           }
         </div>
       }

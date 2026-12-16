@@ -37,7 +37,9 @@ public record XpSessionCalculationResult(
     IReadOnlyDictionary<int, double> SessionVolumeByPrimaryMuscle,
     int TotalSessionXp,
     double TimerCompliancePercent,
-    int OverloadPrCount
+    int OverloadPrCount,
+    int OverloadBonusXp = 0,
+    int TimerBonusXp = 0
 );
 
 public record UnlockedBadgeDto(

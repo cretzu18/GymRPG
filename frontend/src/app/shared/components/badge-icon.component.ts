@@ -44,10 +44,23 @@ import { UnlockedBadgeDto } from '../../core/models/gymrpg.models';
             </svg>
           }
           @default {
-            <svg [attr.width]="size === 'sm' ? 15 : 21" [attr.height]="size === 'sm' ? 15 : 21" viewBox="0 0 24 24" fill="none" [attr.stroke]="locked ? '#555d69' : badge.auraColorHex" stroke-width="2.2">
-              <path d="M12 2 4 5v6c0 5.5 3.4 9.7 8 11 4.6-1.3 8-5.5 8-11V5l-8-3Z" />
-              <path d="M9 12l2 2 4-4" />
-            </svg>
+            @if (badge.svgIconKey.includes('back')) {
+              <svg [attr.width]="size === 'sm' ? 15 : 21" [attr.height]="size === 'sm' ? 15 : 21" viewBox="0 0 24 24" fill="none" [attr.stroke]="locked ? '#555d69' : badge.auraColorHex" stroke-width="2.1">
+                <path d="M4 6l5 3v9l-4-3V6Z" />
+                <path d="M20 6l-5 3v9l4-3V6Z" />
+                <path d="M12 4v16" />
+              </svg>
+            } @else if (badge.svgIconKey.includes('legs')) {
+              <svg [attr.width]="size === 'sm' ? 15 : 21" [attr.height]="size === 'sm' ? 15 : 21" viewBox="0 0 24 24" fill="none" [attr.stroke]="locked ? '#555d69' : badge.auraColorHex" stroke-width="2.1">
+                <path d="M6 4h12l-2 8-1 8h-2l-1-7-1 7H9l-1-8-2-8Z" />
+              </svg>
+            } @else {
+              <svg [attr.width]="size === 'sm' ? 15 : 21" [attr.height]="size === 'sm' ? 15 : 21" viewBox="0 0 24 24" fill="none" [attr.stroke]="locked ? '#555d69' : badge.auraColorHex" stroke-width="2.2">
+                <path d="M12 2 4 5v6c0 5.5 3.4 9.7 8 11 4.6-1.3 8-5.5 8-11V5l-8-3Z" />
+                <path d="M7.5 10.5c2.2 1.8 6.8 1.8 9 0" />
+                <path d="M12 6.5v9" />
+              </svg>
+            }
           }
         }
       </div>

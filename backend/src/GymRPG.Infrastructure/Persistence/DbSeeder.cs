@@ -146,7 +146,7 @@ public class DbSeeder
 
             // 4. Utilizatori noi (17 utilizatori: 1 Privat principal, 1 Public principal, 3 Antrenori, 1 Admin, 11 Rivali Arena)
             var privateAthlete = CreateUser("darius.munteanu", "darius.privat@gymrpg.ro", "Darius Munteanu", UserRole.Athlete, ProfileVisibility.Private, AvatarTier.NoviceBorder, 3, 6);
-            var publicAthlete = CreateUser("mara.arena", "mara.public@gymrpg.ro", "Mara Enescu", UserRole.Athlete, ProfileVisibility.Public, AvatarTier.SilverAthlete, 6, 9);
+            var publicAthlete = CreateUser("mara.arena", "mara.public@gymrpg.ro", "Mara Enescu", UserRole.Athlete, ProfileVisibility.Public, AvatarTier.SilverAthlete, 7, 9);
 
             var trainerBogdan = CreateUser("coach.bogdan", "bogdan.antrenor@gymrpg.ro", "Bogdan Sava", UserRole.Trainer, ProfileVisibility.Public, AvatarTier.GoldSpartanAura, 0, 0);
             var trainerIoana = CreateUser("coach.ioana", "ioana.antrenor@gymrpg.ro", "Ioana Călin", UserRole.Trainer, ProfileVisibility.Public, AvatarTier.SilverAthlete, 0, 0);
@@ -264,8 +264,8 @@ public class DbSeeder
                 "Push Day — Piept, Umeri & Triceps",
                 "Rutina principală de forță și hipertrofie pentru partea superioară (piramidă progresivă).",
                 1,
-                new TemplateExercise { ExerciseId = benchPress.Id, TargetSets = 3, TargetReps = 8, RestSec = 90, PlannedSetsJson = PlanSets((70, 8), (72.5, 8), (75, 6)) },
-                new TemplateExercise { ExerciseId = inclineDbPress.Id, TargetSets = 3, TargetReps = 10, RestSec = 75, PlannedSetsJson = PlanSets((24, 10), (26, 10), (26, 8)) },
+                new TemplateExercise { ExerciseId = benchPress.Id, TargetSets = 3, TargetReps = 8, RestSec = 90, PlannedSetsJson = PlanSets((70, 8), (70, 8), (72.5, 6)) },
+                new TemplateExercise { ExerciseId = inclineDbPress.Id, TargetSets = 3, TargetReps = 10, RestSec = 75, PlannedSetsJson = PlanSets((24, 10), (24, 10), (24, 9)) },
                 new TemplateExercise { ExerciseId = ohp.Id, TargetSets = 3, TargetReps = 10, RestSec = 75, PlannedSetsJson = PlanSets((40, 10), (42.5, 8), (42.5, 8)) },
                 new TemplateExercise { ExerciseId = tricepsPushdown.Id, TargetSets = 3, TargetReps = 12, RestSec = 60, PlannedSetsJson = PlanSets((25, 12), (27.5, 12), (27.5, 10)) }
             );
@@ -696,144 +696,252 @@ public class DbSeeder
 
             var historicalSessions = new List<WorkoutSession>
             {
-                // ================= DARIUS (16 sesiuni în ultimele 28 zile -> 4 pagini la pageSize=4!) =================
+                // ================= DARIUS (16 sesiuni în ultimele 29 zile + 4 sesiuni de acum >30 zile!) =================
+                // Progres clar pe Radar (30 zile): Piept/Umeri/Brațe/Abdomen +2..3 nivele, Spate +1 nivel, Picioare stagnare la L4 (S2)!
                 // Sesiunea cea mai recentă Push Day (acum 4 zile) — oferă pre-completarea exactă CF4 (70kg x 8 Bench, 24kg x 10 Incline)
                 BuildSession(privateAthlete, pushTemplatePrivate.Id, "Push Day — Piept, Umeri & Triceps", 4, 2940, 66.7, 680, 66.4, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = benchPress.Id, SetOrder = 1, WeightKg = 70, Reps = 8, ExecutionSec = 32, RestTakenSec = 115, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 70 },
-                    new() { ExerciseId = benchPress.Id, SetOrder = 2, WeightKg = 70, Reps = 8, ExecutionSec = 34, RestTakenSec = 95, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 77 },
-                    new() { ExerciseId = benchPress.Id, SetOrder = 3, WeightKg = 72.5, Reps = 6, ExecutionSec = 30, RestTakenSec = 130, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 54.4 },
-                    new() { ExerciseId = inclineDbPress.Id, SetOrder = 1, WeightKg = 24, Reps = 10, ExecutionSec = 35, RestTakenSec = 80, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 30.4 },
-                    new() { ExerciseId = inclineDbPress.Id, SetOrder = 2, WeightKg = 24, Reps = 10, ExecutionSec = 36, RestTakenSec = 78, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 30.4 },
-                    new() { ExerciseId = inclineDbPress.Id, SetOrder = 3, WeightKg = 24, Reps = 9, ExecutionSec = 34, RestTakenSec = 110, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 24.8 },
-                    new() { ExerciseId = ohp.Id, SetOrder = 1, WeightKg = 40, Reps = 10, ExecutionSec = 32, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 55 },
-                    new() { ExerciseId = ohp.Id, SetOrder = 2, WeightKg = 40, Reps = 9, ExecutionSec = 30, RestTakenSec = 125, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 45 },
-                    new() { ExerciseId = tricepsPushdown.Id, SetOrder = 1, WeightKg = 25, Reps = 12, ExecutionSec = 28, RestTakenSec = 65, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 29.7 },
-                    new() { ExerciseId = tricepsPushdown.Id, SetOrder = 2, WeightKg = 25, Reps = 12, ExecutionSec = 29, RestTakenSec = 62, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 29.7 }
+                    new() { ExerciseId = benchPress.Id, SetOrder = 1, WeightKg = 70, Reps = 8, ExecutionSec = 32, RestTakenSec = 115, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 185 },
+                    new() { ExerciseId = benchPress.Id, SetOrder = 2, WeightKg = 70, Reps = 8, ExecutionSec = 34, RestTakenSec = 95, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 195 },
+                    new() { ExerciseId = benchPress.Id, SetOrder = 3, WeightKg = 72.5, Reps = 6, ExecutionSec = 30, RestTakenSec = 130, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 165 },
+                    new() { ExerciseId = inclineDbPress.Id, SetOrder = 1, WeightKg = 24, Reps = 10, ExecutionSec = 35, RestTakenSec = 80, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 155 },
+                    new() { ExerciseId = inclineDbPress.Id, SetOrder = 2, WeightKg = 24, Reps = 10, ExecutionSec = 36, RestTakenSec = 78, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 155 },
+                    new() { ExerciseId = inclineDbPress.Id, SetOrder = 3, WeightKg = 24, Reps = 9, ExecutionSec = 34, RestTakenSec = 110, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 140 },
+                    new() { ExerciseId = ohp.Id, SetOrder = 1, WeightKg = 40, Reps = 10, ExecutionSec = 32, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 175 },
+                    new() { ExerciseId = ohp.Id, SetOrder = 2, WeightKg = 40, Reps = 9, ExecutionSec = 30, RestTakenSec = 125, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 155 },
+                    new() { ExerciseId = tricepsPushdown.Id, SetOrder = 1, WeightKg = 25, Reps = 12, ExecutionSec = 28, RestTakenSec = 65, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 150 },
+                    new() { ExerciseId = tricepsPushdown.Id, SetOrder = 2, WeightKg = 25, Reps = 12, ExecutionSec = 29, RestTakenSec = 62, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 150 }
                 }),
                 BuildSession(privateAthlete, armsShouldersPrivate.Id, "Deltoizi & Brațe Focus", 6, 2650, 72.0, 540, 66.8, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = lateralRaise.Id, SetOrder = 1, WeightKg = 12, Reps = 12, ExecutionSec = 28, RestTakenSec = 65, IsPrOverload = true, IsTimerCompliant = true, XpAwardedSnapshot = 16.4 },
-                    new() { ExerciseId = ezCurl.Id, SetOrder = 1, WeightKg = 32.5, Reps = 10, ExecutionSec = 29, RestTakenSec = 62, IsPrOverload = true, IsTimerCompliant = true, XpAwardedSnapshot = 39.2 },
-                    new() { ExerciseId = hammerCurl.Id, SetOrder = 1, WeightKg = 14, Reps = 12, ExecutionSec = 27, RestTakenSec = 85, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 15.1 }
+                    new() { ExerciseId = lateralRaise.Id, SetOrder = 1, WeightKg = 12, Reps = 12, ExecutionSec = 28, RestTakenSec = 65, IsPrOverload = true, IsTimerCompliant = true, XpAwardedSnapshot = 210 },
+                    new() { ExerciseId = lateralRaise.Id, SetOrder = 2, WeightKg = 12, Reps = 12, ExecutionSec = 28, RestTakenSec = 65, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 195 },
+                    new() { ExerciseId = lateralRaise.Id, SetOrder = 3, WeightKg = 12, Reps = 12, ExecutionSec = 28, RestTakenSec = 65, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 195 },
+                    new() { ExerciseId = ezCurl.Id, SetOrder = 1, WeightKg = 32.5, Reps = 10, ExecutionSec = 29, RestTakenSec = 62, IsPrOverload = true, IsTimerCompliant = true, XpAwardedSnapshot = 240 },
+                    new() { ExerciseId = ezCurl.Id, SetOrder = 2, WeightKg = 32.5, Reps = 10, ExecutionSec = 29, RestTakenSec = 65, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 220 },
+                    new() { ExerciseId = hammerCurl.Id, SetOrder = 1, WeightKg = 14, Reps = 12, ExecutionSec = 27, RestTakenSec = 85, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 190 },
+                    new() { ExerciseId = hammerCurl.Id, SetOrder = 2, WeightKg = 14, Reps = 12, ExecutionSec = 27, RestTakenSec = 65, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 190 }
                 }),
                 BuildSession(privateAthlete, upperPumpPrivate.Id, "Upper Body Pump 45m", 8, 2500, 68.5, 515, 67.0, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = chestPressMachine.Id, SetOrder = 1, WeightKg = 65, Reps = 10, ExecutionSec = 30, RestTakenSec = 78, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 75.0 },
-                    new() { ExerciseId = pecDeck.Id, SetOrder = 1, WeightKg = 45, Reps = 12, ExecutionSec = 28, RestTakenSec = 85, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 51.3 }
+                    new() { ExerciseId = chestPressMachine.Id, SetOrder = 1, WeightKg = 65, Reps = 10, ExecutionSec = 30, RestTakenSec = 78, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 220 },
+                    new() { ExerciseId = pecDeck.Id, SetOrder = 1, WeightKg = 45, Reps = 12, ExecutionSec = 28, RestTakenSec = 85, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 220 },
+                    new() { ExerciseId = pecDeck.Id, SetOrder = 2, WeightKg = 45, Reps = 12, ExecutionSec = 28, RestTakenSec = 62, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 220 },
+                    new() { ExerciseId = pecDeck.Id, SetOrder = 3, WeightKg = 45, Reps = 12, ExecutionSec = 28, RestTakenSec = 62, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 220 }
                 }),
                 BuildSession(privateAthlete, coreIsoPrivate.Id, "Core & Stabilitate Izometrică", 10, 1950, 75.0, 390, 67.1, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = plank.Id, SetOrder = 1, WeightKg = 50, Reps = 1, ExecutionSec = 60, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 66.0 },
-                    new() { ExerciseId = cableCrunch.Id, SetOrder = 1, WeightKg = 35, Reps = 15, ExecutionSec = 30, RestTakenSec = 65, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 54.8 }
+                    new() { ExerciseId = plank.Id, SetOrder = 1, WeightKg = 50, Reps = 1, ExecutionSec = 60, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 340 },
+                    new() { ExerciseId = plank.Id, SetOrder = 2, WeightKg = 50, Reps = 1, ExecutionSec = 60, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 340 },
+                    new() { ExerciseId = cableCrunch.Id, SetOrder = 1, WeightKg = 35, Reps = 15, ExecutionSec = 30, RestTakenSec = 65, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 290 },
+                    new() { ExerciseId = cableCrunch.Id, SetOrder = 2, WeightKg = 35, Reps = 15, ExecutionSec = 30, RestTakenSec = 65, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 290 }
                 }),
                 BuildSession(privateAthlete, chestPyramidPrivate.Id, "Forță Piept — Piramidă 5 Serii", 12, 3150, 64.0, 645, 66.9, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = benchPress.Id, SetOrder = 1, WeightKg = 67.5, Reps = 8, ExecutionSec = 30, RestTakenSec = 92, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 74.2 },
-                    new() { ExerciseId = benchPress.Id, SetOrder = 2, WeightKg = 67.5, Reps = 8, ExecutionSec = 31, RestTakenSec = 120, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 67.5 },
-                    new() { ExerciseId = chestDips.Id, SetOrder = 1, WeightKg = 75, Reps = 10, ExecutionSec = 32, RestTakenSec = 110, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 93.7 }
+                    new() { ExerciseId = benchPress.Id, SetOrder = 1, WeightKg = 67.5, Reps = 8, ExecutionSec = 30, RestTakenSec = 92, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 240 },
+                    new() { ExerciseId = benchPress.Id, SetOrder = 2, WeightKg = 67.5, Reps = 8, ExecutionSec = 31, RestTakenSec = 120, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 220 },
+                    new() { ExerciseId = benchPress.Id, SetOrder = 3, WeightKg = 70, Reps = 8, ExecutionSec = 32, RestTakenSec = 95, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 240 },
+                    new() { ExerciseId = chestDips.Id, SetOrder = 1, WeightKg = 75, Reps = 10, ExecutionSec = 32, RestTakenSec = 110, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 230 },
+                    new() { ExerciseId = chestDips.Id, SetOrder = 2, WeightKg = 75, Reps = 10, ExecutionSec = 32, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 230 }
                 }),
                 BuildSession(privateAthlete, pullPowerPrivate.Id, "Pull Power — Spate & Biceps", 14, 2800, 70.0, 560, 67.5, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = latPulldown.Id, SetOrder = 1, WeightKg = 52.5, Reps = 10, ExecutionSec = 30, RestTakenSec = 78, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 60.6 },
-                    new() { ExerciseId = ezCurl.Id, SetOrder = 1, WeightKg = 30, Reps = 10, ExecutionSec = 28, RestTakenSec = 65, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 31.3 }
+                    new() { ExerciseId = latPulldown.Id, SetOrder = 1, WeightKg = 52.5, Reps = 10, ExecutionSec = 30, RestTakenSec = 78, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 220 },
+                    new() { ExerciseId = latPulldown.Id, SetOrder = 2, WeightKg = 52.5, Reps = 10, ExecutionSec = 30, RestTakenSec = 78, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 220 },
+                    new() { ExerciseId = ezCurl.Id, SetOrder = 1, WeightKg = 30, Reps = 10, ExecutionSec = 28, RestTakenSec = 65, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 210 },
+                    new() { ExerciseId = ezCurl.Id, SetOrder = 2, WeightKg = 30, Reps = 10, ExecutionSec = 28, RestTakenSec = 65, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 210 }
                 }),
                 BuildSession(privateAthlete, pushTemplatePrivate.Id, "Push Day — Piept, Umeri & Triceps", 16, 2890, 65.0, 620, 67.3, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = benchPress.Id, SetOrder = 1, WeightKg = 67.5, Reps = 8, ExecutionSec = 31, RestTakenSec = 110, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 67.5 },
-                    new() { ExerciseId = inclineDbPress.Id, SetOrder = 1, WeightKg = 22, Reps = 10, ExecutionSec = 32, RestTakenSec = 75, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 27.8 }
+                    new() { ExerciseId = benchPress.Id, SetOrder = 1, WeightKg = 67.5, Reps = 8, ExecutionSec = 31, RestTakenSec = 110, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 230 },
+                    new() { ExerciseId = benchPress.Id, SetOrder = 2, WeightKg = 67.5, Reps = 8, ExecutionSec = 31, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 230 },
+                    new() { ExerciseId = inclineDbPress.Id, SetOrder = 1, WeightKg = 22, Reps = 10, ExecutionSec = 32, RestTakenSec = 75, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 190 },
+                    new() { ExerciseId = inclineDbPress.Id, SetOrder = 2, WeightKg = 22, Reps = 10, ExecutionSec = 32, RestTakenSec = 75, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 190 }
                 }),
                 BuildSession(privateAthlete, armsShouldersPrivate.Id, "Deltoizi & Brațe Focus", 18, 2450, 71.0, 490, 67.4, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = ohp.Id, SetOrder = 1, WeightKg = 37.5, Reps = 10, ExecutionSec = 30, RestTakenSec = 88, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 51.5 },
-                    new() { ExerciseId = tricepsPushdown.Id, SetOrder = 1, WeightKg = 25, Reps = 12, ExecutionSec = 27, RestTakenSec = 62, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 29.7 }
+                    new() { ExerciseId = ohp.Id, SetOrder = 1, WeightKg = 37.5, Reps = 10, ExecutionSec = 30, RestTakenSec = 88, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 230 },
+                    new() { ExerciseId = ohp.Id, SetOrder = 2, WeightKg = 37.5, Reps = 10, ExecutionSec = 30, RestTakenSec = 88, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 230 },
+                    new() { ExerciseId = tricepsPushdown.Id, SetOrder = 1, WeightKg = 25, Reps = 12, ExecutionSec = 27, RestTakenSec = 62, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 210 },
+                    new() { ExerciseId = tricepsPushdown.Id, SetOrder = 2, WeightKg = 25, Reps = 12, ExecutionSec = 27, RestTakenSec = 62, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 210 }
                 }),
                 BuildSession(privateAthlete, upperPumpPrivate.Id, "Upper Body Pump 45m", 19, 2400, 66.0, 470, 67.5, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = chestPressMachine.Id, SetOrder = 1, WeightKg = 62.5, Reps = 10, ExecutionSec = 29, RestTakenSec = 95, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 65.6 },
-                    new() { ExerciseId = facePull.Id, SetOrder = 1, WeightKg = 22.5, Reps = 15, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 31.5 }
+                    new() { ExerciseId = chestPressMachine.Id, SetOrder = 1, WeightKg = 62.5, Reps = 10, ExecutionSec = 29, RestTakenSec = 95, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 210 },
+                    new() { ExerciseId = pecDeck.Id, SetOrder = 1, WeightKg = 42.5, Reps = 12, ExecutionSec = 28, RestTakenSec = 62, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 220 },
+                    new() { ExerciseId = facePull.Id, SetOrder = 1, WeightKg = 22.5, Reps = 15, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 220 },
+                    new() { ExerciseId = facePull.Id, SetOrder = 2, WeightKg = 22.5, Reps = 15, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 220 }
                 }),
                 BuildSession(privateAthlete, pushTemplatePrivate.Id, "Push Day — Piept, Umeri & Triceps", 21, 3020, 68.0, 605, 67.8, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = benchPress.Id, SetOrder = 1, WeightKg = 65, Reps = 8, ExecutionSec = 31, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 71.5 },
-                    new() { ExerciseId = inclineDbPress.Id, SetOrder = 1, WeightKg = 22, Reps = 10, ExecutionSec = 33, RestTakenSec = 80, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 27.8 }
+                    new() { ExerciseId = benchPress.Id, SetOrder = 1, WeightKg = 65, Reps = 8, ExecutionSec = 31, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 230 },
+                    new() { ExerciseId = benchPress.Id, SetOrder = 2, WeightKg = 65, Reps = 8, ExecutionSec = 31, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 230 },
+                    new() { ExerciseId = inclineDbPress.Id, SetOrder = 1, WeightKg = 22, Reps = 10, ExecutionSec = 33, RestTakenSec = 80, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 190 },
+                    new() { ExerciseId = tricepsPushdown.Id, SetOrder = 1, WeightKg = 22.5, Reps = 12, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 190 }
                 }),
                 BuildSession(privateAthlete, legsBackTemplatePrivate.Id, "Corectare Simetrie — Picioare & Spate", 22, 2450, 64.0, 420, 68.4, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = barbellSquat.Id, SetOrder = 1, WeightKg = 60, Reps = 8, ExecutionSec = 34, RestTakenSec = 125, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 67.2 },
-                    new() { ExerciseId = barbellSquat.Id, SetOrder = 2, WeightKg = 60, Reps = 8, ExecutionSec = 35, RestTakenSec = 95, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 73.9 },
-                    new() { ExerciseId = latPulldown.Id, SetOrder = 1, WeightKg = 50, Reps = 10, ExecutionSec = 30, RestTakenSec = 80, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 57.7 }
+                    new() { ExerciseId = barbellSquat.Id, SetOrder = 1, WeightKg = 60, Reps = 8, ExecutionSec = 34, RestTakenSec = 125, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 95 },
+                    new() { ExerciseId = barbellSquat.Id, SetOrder = 2, WeightKg = 60, Reps = 8, ExecutionSec = 35, RestTakenSec = 95, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 105 },
+                    new() { ExerciseId = latPulldown.Id, SetOrder = 1, WeightKg = 50, Reps = 10, ExecutionSec = 30, RestTakenSec = 80, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 180 }
                 }),
                 BuildSession(privateAthlete, coreIsoPrivate.Id, "Core & Stabilitate Izometrică", 23, 1850, 74.0, 360, 68.3, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = plank.Id, SetOrder = 1, WeightKg = 50, Reps = 1, ExecutionSec = 55, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 60.5 }
+                    new() { ExerciseId = plank.Id, SetOrder = 1, WeightKg = 50, Reps = 1, ExecutionSec = 55, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 340 },
+                    new() { ExerciseId = plank.Id, SetOrder = 2, WeightKg = 50, Reps = 1, ExecutionSec = 55, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 340 },
+                    new() { ExerciseId = cableCrunch.Id, SetOrder = 1, WeightKg = 32.5, Reps = 15, ExecutionSec = 30, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 290 },
+                    new() { ExerciseId = cableCrunch.Id, SetOrder = 2, WeightKg = 32.5, Reps = 15, ExecutionSec = 30, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 290 }
                 }),
                 BuildSession(privateAthlete, fullBodyExpressPrivate.Id, "Full Body Express", 25, 2950, 69.0, 580, 68.6, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = benchPress.Id, SetOrder = 1, WeightKg = 65, Reps = 8, ExecutionSec = 30, RestTakenSec = 95, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 71.5 },
-                    new() { ExerciseId = barbellRow.Id, SetOrder = 1, WeightKg = 55, Reps = 8, ExecutionSec = 31, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 62.9 }
+                    new() { ExerciseId = benchPress.Id, SetOrder = 1, WeightKg = 65, Reps = 8, ExecutionSec = 30, RestTakenSec = 95, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 220 },
+                    new() { ExerciseId = barbellRow.Id, SetOrder = 1, WeightKg = 55, Reps = 8, ExecutionSec = 31, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 210 },
+                    new() { ExerciseId = barbellRow.Id, SetOrder = 2, WeightKg = 55, Reps = 8, ExecutionSec = 31, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 210 },
+                    new() { ExerciseId = lateralRaise.Id, SetOrder = 1, WeightKg = 10, Reps = 12, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 190 }
                 }),
                 BuildSession(privateAthlete, armsShouldersPrivate.Id, "Deltoizi & Brațe Focus", 26, 2380, 70.0, 455, 68.5, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = ezCurl.Id, SetOrder = 1, WeightKg = 27.5, Reps = 10, ExecutionSec = 28, RestTakenSec = 62, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 28.7 }
+                    new() { ExerciseId = ezCurl.Id, SetOrder = 1, WeightKg = 27.5, Reps = 10, ExecutionSec = 28, RestTakenSec = 62, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 230 },
+                    new() { ExerciseId = ezCurl.Id, SetOrder = 2, WeightKg = 27.5, Reps = 10, ExecutionSec = 28, RestTakenSec = 62, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 230 },
+                    new() { ExerciseId = hammerCurl.Id, SetOrder = 1, WeightKg = 12, Reps = 12, ExecutionSec = 27, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 210 },
+                    new() { ExerciseId = lateralRaise.Id, SetOrder = 1, WeightKg = 10, Reps = 12, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 210 }
                 }),
                 BuildSession(privateAthlete, chestPyramidPrivate.Id, "Forță Piept — Piramidă 5 Serii", 27, 3050, 62.5, 595, 68.2, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = benchPress.Id, SetOrder = 1, WeightKg = 62.5, Reps = 10, ExecutionSec = 32, RestTakenSec = 115, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 78.1 }
+                    new() { ExerciseId = benchPress.Id, SetOrder = 1, WeightKg = 62.5, Reps = 10, ExecutionSec = 32, RestTakenSec = 115, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 230 },
+                    new() { ExerciseId = benchPress.Id, SetOrder = 2, WeightKg = 65, Reps = 8, ExecutionSec = 31, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 230 },
+                    new() { ExerciseId = pecDeck.Id, SetOrder = 1, WeightKg = 42.5, Reps = 12, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 220 }
                 }),
                 BuildSession(privateAthlete, upperPumpPrivate.Id, "Upper Body Pump 45m", 29, 2300, 67.0, 440, 68.1, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = chestPressMachine.Id, SetOrder = 1, WeightKg = 60, Reps = 10, ExecutionSec = 29, RestTakenSec = 78, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 69.3 }
+                    new() { ExerciseId = chestPressMachine.Id, SetOrder = 1, WeightKg = 60, Reps = 10, ExecutionSec = 29, RestTakenSec = 78, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 220 },
+                    new() { ExerciseId = pecDeck.Id, SetOrder = 1, WeightKg = 40, Reps = 12, ExecutionSec = 28, RestTakenSec = 62, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 230 },
+                    new() { ExerciseId = tricepsPushdown.Id, SetOrder = 1, WeightKg = 22.5, Reps = 12, ExecutionSec = 27, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 200 }
+                }),
+                // Sesiuni de bază de acum >30 zile (istoric anterior ferestrei Radar de 30 zile!)
+                BuildSession(privateAthlete, pushTemplatePrivate.Id, "Push Day — Baseline (acum 34 zile)", 34, 2780, 64.0, 490, 72.1, new List<WorkoutSet>
+                {
+                    new() { ExerciseId = benchPress.Id, SetOrder = 1, WeightKg = 60, Reps = 8, ExecutionSec = 30, RestTakenSec = 110, IsPrOverload = false, IsTimerCompliant = false, XpAwardedSnapshot = 140 },
+                    new() { ExerciseId = inclineDbPress.Id, SetOrder = 1, WeightKg = 20, Reps = 10, ExecutionSec = 31, RestTakenSec = 80, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 110 }
+                }),
+                BuildSession(privateAthlete, legsBackTemplatePrivate.Id, "Picioare & Spate — Baseline (acum 38 zile)", 38, 2600, 66.0, 450, 73.4, new List<WorkoutSet>
+                {
+                    new() { ExerciseId = barbellSquat.Id, SetOrder = 1, WeightKg = 55, Reps = 8, ExecutionSec = 33, RestTakenSec = 105, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 120 },
+                    new() { ExerciseId = latPulldown.Id, SetOrder = 1, WeightKg = 47.5, Reps = 10, ExecutionSec = 30, RestTakenSec = 80, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 110 }
+                }),
+                BuildSession(privateAthlete, armsShouldersPrivate.Id, "Deltoizi & Brațe — Baseline (acum 42 zile)", 42, 2320, 68.0, 410, 73.8, new List<WorkoutSet>
+                {
+                    new() { ExerciseId = ohp.Id, SetOrder = 1, WeightKg = 35, Reps = 10, ExecutionSec = 30, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 120 },
+                    new() { ExerciseId = ezCurl.Id, SetOrder = 1, WeightKg = 25, Reps = 10, ExecutionSec = 28, RestTakenSec = 65, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 95 }
+                }),
+                BuildSession(privateAthlete, fullBodyExpressPrivate.Id, "Full Body Start (acum 47 zile)", 47, 2500, 65.0, 430, 74.5, new List<WorkoutSet>
+                {
+                    new() { ExerciseId = benchPress.Id, SetOrder = 1, WeightKg = 57.5, Reps = 8, ExecutionSec = 30, RestTakenSec = 95, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 130 },
+                    new() { ExerciseId = barbellRow.Id, SetOrder = 1, WeightKg = 50, Reps = 8, ExecutionSec = 30, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 115 }
                 }),
 
                 // ================= MARA (Public — S3: 2 sesiuni în ultimele 7 zile = 1.420 XP -> #4, doar 130 XP sub #3!) =================
+                // + 8 sesiuni în zilele 9..28 cu progres clar pe toate cele 6 axe Radar (+2..3 nivele) + 3 sesiuni de acum >30 zile!
                 BuildSession(publicAthlete, arenaTemplatePublic.Id, "Arena Full Power — Push & Legs", 2, 3300, 88.9, 740, 89.1, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = benchPress.Id, SetOrder = 1, WeightKg = 80, Reps = 8, ExecutionSec = 32, RestTakenSec = 90, IsPrOverload = true, IsTimerCompliant = true, XpAwardedSnapshot = 101.2 },
-                    new() { ExerciseId = benchPress.Id, SetOrder = 2, WeightKg = 80, Reps = 8, ExecutionSec = 33, RestTakenSec = 88, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 88.0 },
-                    new() { ExerciseId = barbellSquat.Id, SetOrder = 1, WeightKg = 95, Reps = 8, ExecutionSec = 36, RestTakenSec = 95, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 117.0 },
-                    new() { ExerciseId = barbellSquat.Id, SetOrder = 2, WeightKg = 95, Reps = 8, ExecutionSec = 37, RestTakenSec = 92, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 117.0 },
-                    new() { ExerciseId = barbellRow.Id, SetOrder = 1, WeightKg = 70, Reps = 10, ExecutionSec = 32, RestTakenSec = 85, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 100.1 },
-                    new() { ExerciseId = plank.Id, SetOrder = 1, WeightKg = 50, Reps = 1, ExecutionSec = 60, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 66.0 }
+                    new() { ExerciseId = benchPress.Id, SetOrder = 1, WeightKg = 80, Reps = 8, ExecutionSec = 32, RestTakenSec = 90, IsPrOverload = true, IsTimerCompliant = true, XpAwardedSnapshot = 210 },
+                    new() { ExerciseId = benchPress.Id, SetOrder = 2, WeightKg = 80, Reps = 8, ExecutionSec = 33, RestTakenSec = 88, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 190 },
+                    new() { ExerciseId = barbellSquat.Id, SetOrder = 1, WeightKg = 95, Reps = 8, ExecutionSec = 36, RestTakenSec = 95, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 180 },
+                    new() { ExerciseId = barbellSquat.Id, SetOrder = 2, WeightKg = 95, Reps = 8, ExecutionSec = 37, RestTakenSec = 92, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 180 },
+                    new() { ExerciseId = barbellRow.Id, SetOrder = 1, WeightKg = 70, Reps = 10, ExecutionSec = 32, RestTakenSec = 85, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 195 },
+                    new() { ExerciseId = plank.Id, SetOrder = 1, WeightKg = 50, Reps = 1, ExecutionSec = 60, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 220 }
                 }),
                 BuildSession(publicAthlete, arenaPullPublic.Id, "Arena Pull & Core", 4, 2950, 86.0, 680, 88.8, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = ohp.Id, SetOrder = 1, WeightKg = 50, Reps = 8, ExecutionSec = 30, RestTakenSec = 85, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 55.0 },
-                    new() { ExerciseId = pullUps.Id, SetOrder = 1, WeightKg = 75, Reps = 10, ExecutionSec = 34, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 111.4 }
+                    new() { ExerciseId = ohp.Id, SetOrder = 1, WeightKg = 50, Reps = 8, ExecutionSec = 30, RestTakenSec = 85, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 180 },
+                    new() { ExerciseId = pullUps.Id, SetOrder = 1, WeightKg = 75, Reps = 10, ExecutionSec = 34, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 220 },
+                    new() { ExerciseId = cableCrunch.Id, SetOrder = 1, WeightKg = 40, Reps = 15, ExecutionSec = 30, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 210 }
                 }),
-                // Sesiuni mai vechi (>7 zile) ale Marei pentru paginare Istoric (nu intră în XP săptămânal!)
+                // Sesiuni zilele 9..28 ale Marei (nu intră în XP săptămânal, dar construiesc progresul clar pe 30 de zile în Radar!)
                 BuildSession(publicAthlete, arenaLegsPublic.Id, "Arena Lower Strength", 9, 3200, 91.0, 760, 88.5, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = barbellSquat.Id, SetOrder = 1, WeightKg = 92.5, Reps = 8, ExecutionSec = 35, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 113.9 },
-                    new() { ExerciseId = rdl.Id, SetOrder = 1, WeightKg = 80, Reps = 8, ExecutionSec = 33, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 95.0 }
+                    new() { ExerciseId = barbellSquat.Id, SetOrder = 1, WeightKg = 92.5, Reps = 8, ExecutionSec = 35, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 210 },
+                    new() { ExerciseId = rdl.Id, SetOrder = 1, WeightKg = 80, Reps = 8, ExecutionSec = 33, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 210 },
+                    new() { ExerciseId = legExtension.Id, SetOrder = 1, WeightKg = 60, Reps = 12, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 240 },
+                    new() { ExerciseId = legCurl.Id, SetOrder = 1, WeightKg = 50, Reps = 12, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 240 }
                 }),
                 BuildSession(publicAthlete, arenaPushPublic.Id, "Arena Upper Push", 11, 2850, 88.0, 650, 88.3, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = inclineDbPress.Id, SetOrder = 1, WeightKg = 28, Reps = 10, ExecutionSec = 32, RestTakenSec = 75, IsPrOverload = true, IsTimerCompliant = true, XpAwardedSnapshot = 40.8 }
+                    new() { ExerciseId = benchPress.Id, SetOrder = 1, WeightKg = 77.5, Reps = 8, ExecutionSec = 31, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 380 },
+                    new() { ExerciseId = inclineDbPress.Id, SetOrder = 1, WeightKg = 28, Reps = 10, ExecutionSec = 32, RestTakenSec = 75, IsPrOverload = true, IsTimerCompliant = true, XpAwardedSnapshot = 340 },
+                    new() { ExerciseId = inclineDbPress.Id, SetOrder = 2, WeightKg = 28, Reps = 10, ExecutionSec = 32, RestTakenSec = 75, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 340 },
+                    new() { ExerciseId = pecDeck.Id, SetOrder = 1, WeightKg = 55, Reps = 12, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 380 },
+                    new() { ExerciseId = pecDeck.Id, SetOrder = 2, WeightKg = 55, Reps = 12, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 380 },
+                    new() { ExerciseId = lateralRaise.Id, SetOrder = 1, WeightKg = 14, Reps = 15, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 340 },
+                    new() { ExerciseId = lateralRaise.Id, SetOrder = 2, WeightKg = 14, Reps = 15, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 340 }
                 }),
                 BuildSession(publicAthlete, arenaArmsPublic.Id, "Arena Arms & Conditioning", 14, 2500, 90.0, 540, 88.0, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = ezCurl.Id, SetOrder = 1, WeightKg = 35, Reps = 10, ExecutionSec = 29, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 36.6 }
+                    new() { ExerciseId = ezCurl.Id, SetOrder = 1, WeightKg = 35, Reps = 10, ExecutionSec = 29, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 380 },
+                    new() { ExerciseId = tricepsPushdown.Id, SetOrder = 1, WeightKg = 32.5, Reps = 12, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 380 },
+                    new() { ExerciseId = hammerCurl.Id, SetOrder = 1, WeightKg = 16, Reps = 12, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 360 },
+                    new() { ExerciseId = plank.Id, SetOrder = 1, WeightKg = 50, Reps = 1, ExecutionSec = 75, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 420 }
                 }),
                 BuildSession(publicAthlete, arenaMetabolicPublic.Id, "Arena Symmetry Balance", 17, 2700, 87.5, 610, 87.8, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = cableRow.Id, SetOrder = 1, WeightKg = 60, Reps = 12, ExecutionSec = 30, RestTakenSec = 75, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 79.2 }
+                    new() { ExerciseId = cableRow.Id, SetOrder = 1, WeightKg = 60, Reps = 12, ExecutionSec = 30, RestTakenSec = 75, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 400 },
+                    new() { ExerciseId = cableRow.Id, SetOrder = 2, WeightKg = 60, Reps = 12, ExecutionSec = 30, RestTakenSec = 75, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 400 },
+                    new() { ExerciseId = latPulldown.Id, SetOrder = 1, WeightKg = 62.5, Reps = 10, ExecutionSec = 30, RestTakenSec = 75, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 400 },
+                    new() { ExerciseId = latPulldown.Id, SetOrder = 2, WeightKg = 62.5, Reps = 10, ExecutionSec = 30, RestTakenSec = 75, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 400 },
+                    new() { ExerciseId = legExtension.Id, SetOrder = 1, WeightKg = 57.5, Reps = 12, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 320 },
+                    new() { ExerciseId = cableCrunch.Id, SetOrder = 1, WeightKg = 37.5, Reps = 15, ExecutionSec = 29, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 380 }
                 }),
                 BuildSession(publicAthlete, arenaTemplatePublic.Id, "Arena Full Power — Push & Legs", 20, 3250, 89.0, 710, 87.5, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = benchPress.Id, SetOrder = 1, WeightKg = 77.5, Reps = 8, ExecutionSec = 31, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 85.2 }
+                    new() { ExerciseId = benchPress.Id, SetOrder = 1, WeightKg = 77.5, Reps = 8, ExecutionSec = 31, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 400 },
+                    new() { ExerciseId = benchPress.Id, SetOrder = 2, WeightKg = 77.5, Reps = 8, ExecutionSec = 31, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 400 },
+                    new() { ExerciseId = chestPressMachine.Id, SetOrder = 1, WeightKg = 75, Reps = 10, ExecutionSec = 30, RestTakenSec = 75, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 400 },
+                    new() { ExerciseId = pecDeck.Id, SetOrder = 1, WeightKg = 52.5, Reps = 12, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 400 },
+                    new() { ExerciseId = lunges.Id, SetOrder = 1, WeightKg = 24, Reps = 10, ExecutionSec = 32, RestTakenSec = 75, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 320 },
+                    new() { ExerciseId = legCurl.Id, SetOrder = 1, WeightKg = 47.5, Reps = 12, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 320 }
                 }),
                 BuildSession(publicAthlete, arenaPullPublic.Id, "Arena Pull & Core", 23, 2900, 86.0, 640, 87.2, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = tBarRow.Id, SetOrder = 1, WeightKg = 65, Reps = 10, ExecutionSec = 31, RestTakenSec = 88, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 89.4 }
+                    new() { ExerciseId = tBarRow.Id, SetOrder = 1, WeightKg = 65, Reps = 10, ExecutionSec = 31, RestTakenSec = 88, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 400 },
+                    new() { ExerciseId = tBarRow.Id, SetOrder = 2, WeightKg = 65, Reps = 10, ExecutionSec = 31, RestTakenSec = 88, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 400 },
+                    new() { ExerciseId = pullUps.Id, SetOrder = 1, WeightKg = 72, Reps = 10, ExecutionSec = 32, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 400 },
+                    new() { ExerciseId = pullUps.Id, SetOrder = 2, WeightKg = 72, Reps = 10, ExecutionSec = 32, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 400 },
+                    new() { ExerciseId = barbellRow.Id, SetOrder = 1, WeightKg = 67.5, Reps = 10, ExecutionSec = 31, RestTakenSec = 85, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 400 },
+                    new() { ExerciseId = facePull.Id, SetOrder = 1, WeightKg = 27.5, Reps = 15, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 360 },
+                    new() { ExerciseId = cableCrunch.Id, SetOrder = 1, WeightKg = 37.5, Reps = 15, ExecutionSec = 30, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 420 }
                 }),
                 BuildSession(publicAthlete, arenaLegsPublic.Id, "Arena Lower Strength", 26, 3150, 90.0, 700, 86.9, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = lunges.Id, SetOrder = 1, WeightKg = 22, Reps = 10, ExecutionSec = 32, RestTakenSec = 75, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 29.0 }
+                    new() { ExerciseId = lunges.Id, SetOrder = 1, WeightKg = 22, Reps = 10, ExecutionSec = 32, RestTakenSec = 75, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 340 },
+                    new() { ExerciseId = legExtension.Id, SetOrder = 1, WeightKg = 55, Reps = 12, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 320 },
+                    new() { ExerciseId = legCurl.Id, SetOrder = 1, WeightKg = 45, Reps = 12, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 320 },
+                    new() { ExerciseId = plank.Id, SetOrder = 1, WeightKg = 50, Reps = 1, ExecutionSec = 70, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 420 }
                 }),
                 BuildSession(publicAthlete, arenaPushPublic.Id, "Arena Upper Push", 28, 2800, 85.0, 600, 86.7, new List<WorkoutSet>
                 {
-                    new() { ExerciseId = chestDips.Id, SetOrder = 1, WeightKg = 75, Reps = 10, ExecutionSec = 30, RestTakenSec = 75, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 103.1 }
+                    new() { ExerciseId = chestDips.Id, SetOrder = 1, WeightKg = 75, Reps = 10, ExecutionSec = 30, RestTakenSec = 75, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 400 },
+                    new() { ExerciseId = chestDips.Id, SetOrder = 2, WeightKg = 75, Reps = 10, ExecutionSec = 30, RestTakenSec = 75, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 400 },
+                    new() { ExerciseId = pecDeck.Id, SetOrder = 1, WeightKg = 50, Reps = 12, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 420 },
+                    new() { ExerciseId = cableRow.Id, SetOrder = 1, WeightKg = 57.5, Reps = 12, ExecutionSec = 30, RestTakenSec = 75, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 420 },
+                    new() { ExerciseId = ohp.Id, SetOrder = 1, WeightKg = 47.5, Reps = 8, ExecutionSec = 30, RestTakenSec = 88, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 380 },
+                    new() { ExerciseId = tricepsPushdown.Id, SetOrder = 1, WeightKg = 30, Reps = 12, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 380 },
+                    new() { ExerciseId = ezCurl.Id, SetOrder = 1, WeightKg = 32.5, Reps = 10, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 380 }
+                }),
+                // Sesiuni de bază de acum >30 zile ale Marei
+                BuildSession(publicAthlete, arenaTemplatePublic.Id, "Arena Baseline — Push & Legs (acum 34 zile)", 34, 3100, 84.0, 580, 84.5, new List<WorkoutSet>
+                {
+                    new() { ExerciseId = benchPress.Id, SetOrder = 1, WeightKg = 72.5, Reps = 8, ExecutionSec = 31, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 160 },
+                    new() { ExerciseId = barbellSquat.Id, SetOrder = 1, WeightKg = 87.5, Reps = 8, ExecutionSec = 34, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 175 }
+                }),
+                BuildSession(publicAthlete, arenaPullPublic.Id, "Arena Baseline — Pull & Core (acum 39 zile)", 39, 2850, 86.0, 550, 84.1, new List<WorkoutSet>
+                {
+                    new() { ExerciseId = pullUps.Id, SetOrder = 1, WeightKg = 68, Reps = 10, ExecutionSec = 32, RestTakenSec = 90, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 165 },
+                    new() { ExerciseId = plank.Id, SetOrder = 1, WeightKg = 50, Reps = 1, ExecutionSec = 60, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 150 }
+                }),
+                BuildSession(publicAthlete, arenaArmsPublic.Id, "Arena Baseline — Arms & Shoulders (acum 44 zile)", 44, 2450, 85.0, 510, 83.6, new List<WorkoutSet>
+                {
+                    new() { ExerciseId = ohp.Id, SetOrder = 1, WeightKg = 45, Reps = 8, ExecutionSec = 30, RestTakenSec = 88, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 145 },
+                    new() { ExerciseId = ezCurl.Id, SetOrder = 1, WeightKg = 30, Reps = 10, ExecutionSec = 28, RestTakenSec = 60, IsPrOverload = false, IsTimerCompliant = true, XpAwardedSnapshot = 120 }
                 }),
 
                 // ================= RIVALI ARENA (Săptămâna curentă + Anomalie Leg Press S4) =================

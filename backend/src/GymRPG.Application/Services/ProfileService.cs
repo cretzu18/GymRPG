@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using GymRPG.Application.DTOs.Auth;
 using GymRPG.Application.DTOs.Profile;
 using GymRPG.Application.Interfaces;
@@ -23,6 +24,7 @@ public interface IProfileService
 
 public class ProfileService : IProfileService
 {
+    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> UserClaimLocks = new();
     private readonly IUnitOfWork _uow;
     private readonly IGymRpgQueries _queries;
     private readonly IXpCalculationService _xpService;
@@ -271,43 +273,52 @@ public class ProfileService : IProfileService
 
     public async Task<ClaimQuestRewardResponse> ClaimPersonalQuestRewardAsync(Guid userId, Guid questId, CancellationToken ct = default)
     {
-        return await _uow.ExecuteInTransactionAsync(async token =>
+        var userLock = UserClaimLocks.GetOrAdd(userId, _ => new SemaphoreSlim(1, 1));
+        await userLock.WaitAsync(ct);
+        try
         {
-            var quest = await _uow.PersonalQuests.GetByIdAsync(questId, token)
-                ?? throw new NotFoundException(nameof(PersonalQuest), questId);
+            return await _uow.ExecuteInTransactionAsync(async token =>
+            {
+                var quest = await _uow.PersonalQuests.GetByIdAsync(questId, token)
+                    ?? throw new NotFoundException(nameof(PersonalQuest), questId);
 
-            if (quest.UserId != userId)
-                throw new ForbiddenAccessException("Nu aveți acces la această misiune.");
+                if (quest.UserId != userId)
+                    throw new ForbiddenAccessException("Nu aveți acces la această misiune.");
 
-            if (!quest.IsCompleted)
-                throw new ValidationException("Misiunea nu este încă finalizată.");
+                if (!quest.IsCompleted)
+                    throw new ValidationException("Misiunea nu este încă finalizată.");
 
-            if (quest.IsRewardClaimed)
-                throw new ValidationException("Recompensa XP pentru această misiune a fost deja revendicată.");
+                if (quest.IsRewardClaimed)
+                    throw new ValidationException("Recompensa XP pentru această misiune a fost deja revendicată.");
 
-            var user = await _uow.Users.GetByIdAsync(userId, token)
-                ?? throw new NotFoundException(nameof(User), userId);
+                var user = await _uow.Users.GetByIdAsync(userId, token)
+                    ?? throw new NotFoundException(nameof(User), userId);
 
-            var prevTier = user.AvatarTier;
-            quest.IsRewardClaimed = true;
-            quest.ClaimedAtUtc = DateTime.UtcNow;
-            _uow.PersonalQuests.Update(quest);
+                var prevTier = user.AvatarTier;
+                quest.IsRewardClaimed = true;
+                quest.ClaimedAtUtc = DateTime.UtcNow;
+                _uow.PersonalQuests.Update(quest);
 
-            user.TotalXp += quest.XpReward;
-            user.AvatarTier = _rewardService.EvaluateAvatarTier(user);
-            _uow.Users.Update(user);
+                user.TotalXp += quest.XpReward;
+                user.AvatarTier = _rewardService.EvaluateAvatarTier(user);
+                _uow.Users.Update(user);
 
-            await _uow.SaveChangesAsync(token);
+                await _uow.SaveChangesAsync(token);
 
-            if (quest.MuscleGroupId.HasValue && quest.MuscleGroup is null)
-                quest.MuscleGroup = await _uow.MuscleGroups.GetByIdAsync(quest.MuscleGroupId.Value, token);
+                if (quest.MuscleGroupId.HasValue && quest.MuscleGroup is null)
+                    quest.MuscleGroup = await _uow.MuscleGroups.GetByIdAsync(quest.MuscleGroupId.Value, token);
 
-            return new ClaimQuestRewardResponse(
-                DomainMappers.MapQuest(quest),
-                MapCurrentUser(user),
-                quest.XpReward,
-                user.AvatarTier > prevTier);
-        }, ct);
+                return new ClaimQuestRewardResponse(
+                    DomainMappers.MapQuest(quest),
+                    MapCurrentUser(user),
+                    quest.XpReward,
+                    user.AvatarTier > prevTier);
+            }, ct);
+        }
+        finally
+        {
+            userLock.Release();
+        }
     }
 
     public async Task DeletePersonalQuestAsync(Guid userId, Guid questId, CancellationToken ct = default)

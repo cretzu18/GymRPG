@@ -39,8 +39,8 @@ import { UserRole } from '../../core/models/gymrpg.models';
 
           <!-- Brand Header -->
           <div class="text-center mb-6 pt-2">
-            <div class="inline-flex items-center justify-center w-16 h-16 hex bg-volt mb-3 shadow-[0_0_28px_rgba(200,255,61,0.4)]">
-              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#08090b" stroke-width="2.5" stroke-linecap="round">
+            <div class="inline-flex items-center justify-center w-16 h-16 hex bg-volt text-iron-950 mb-3 shadow-[0_0_28px_rgba(200,255,61,0.4)]">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
                 <path d="M6.5 6.5h11M6.5 17.5h11M3.5 9.5v5M20.5 9.5v5M7 7v10M17 7v10" />
               </svg>
             </div>

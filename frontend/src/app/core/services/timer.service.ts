@@ -45,6 +45,7 @@ export class TimerService {
   private tickSub?: Subscription;
   private wakeLockSentinel: WakeLockSentinelLike | null = null;
   private autoCycleEnabled = true;
+  private restEnteredFromAutoExec = false;
   private readonly _phaseCompleted$ = new Subject<'execution' | 'rest'>();
 
   readonly phaseCompleted$ = this._phaseCompleted$.asObservable();
@@ -160,6 +161,7 @@ export class TimerService {
     this.targetRestSec.set(Math.max(15, Math.round(restSec)));
     this.mode.set('execution');
     this.isPaused.set(false);
+    this.restEnteredFromAutoExec = false;
     this.startedAtMs.set(Date.now());
     this.elapsedSec.set(0);
     this.persist();
@@ -177,6 +179,7 @@ export class TimerService {
     this.targetRestSec.set(Math.max(15, Math.round(restSec)));
     this.mode.set('rest');
     this.isPaused.set(false);
+    this.restEnteredFromAutoExec = false;
     this.startedAtMs.set(Date.now());
     this.elapsedSec.set(0);
     this.persist();
@@ -272,12 +275,13 @@ export class TimerService {
 
     const recordedRest = this.lastRestTakenSec();
     const measuredRest =
-      this.mode() === 'rest'
+      this.mode() === 'rest' && !this.restEnteredFromAutoExec
         ? this.elapsedSec()
         : recordedRest !== null
           ? recordedRest
           : targetRestSec;
 
+    this.restEnteredFromAutoExec = false;
     this.lastExecutionSec.set(measuredExec);
     this.lastRestTakenSec.set(null);
 
@@ -386,6 +390,7 @@ export class TimerService {
       if (currentMode === 'execution' && diffSec >= this.targetExecutionSec()) {
         this.lastExecutionSec.set(this.targetExecutionSec());
         this.mode.set('rest');
+        this.restEnteredFromAutoExec = true;
         this.startedAtMs.set(Date.now());
         this.elapsedSec.set(0);
         this.persist();

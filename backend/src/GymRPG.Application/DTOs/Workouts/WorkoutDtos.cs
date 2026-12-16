@@ -109,7 +109,9 @@ public record WorkoutSummaryDto(
     IReadOnlyList<MuscleXpDeltaDto> MuscleDeltas,
     IReadOnlyList<CompletedQuestDto> CompletedQuests,
     IReadOnlyList<UnlockedBadgeDto> NewlyUnlockedBadges,
-    LeaderboardShiftDto? LeaderboardShift
+    LeaderboardShiftDto? LeaderboardShift,
+    int OverloadBonusXp = 0,
+    int TimerBonusXp = 0
 );
 
 public record WorkoutSessionHistoryDto(
@@ -123,5 +125,6 @@ public record WorkoutSessionHistoryDto(
     int SetsCount,
     int PrCount,
     int? RankBefore,
-    int? RankAfter
+    int? RankAfter,
+    double TotalVolumeKg = 0
 );

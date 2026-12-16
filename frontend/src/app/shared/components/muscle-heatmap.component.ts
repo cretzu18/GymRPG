@@ -14,8 +14,8 @@ import { I18nService } from '../../core/services/i18n.service';
         <div class="flex flex-col items-center">
           <svg [attr.width]="compact ? 82 : 114" [attr.height]="compact ? 142 : 196" viewBox="0 0 120 215" class="overflow-visible">
             <!-- Cap & Gât -->
-            <ellipse cx="60" cy="19" rx="11.5" ry="13.5" fill="#1b1f24" stroke="#363c45" stroke-width="1.2" />
-            <path d="M53 32 L67 32 L69 41 L51 41 Z" fill="#1b1f24" stroke="#262b32" stroke-width="1" />
+            <ellipse cx="60" cy="19" rx="11.5" ry="13.5" class="muscle-inactive" />
+            <path d="M53 32 L67 32 L69 41 L51 41 Z" class="muscle-inactive" />
 
             <!-- Umeri (Deltoizi anterior/lateral) -->
             <path d="M23 47 Q30 39 40 43 L38 59 Q26 60 22 54 Z" [attr.class]="zoneClass('shoulders')" />
@@ -51,8 +51,8 @@ import { I18nService } from '../../core/services/i18n.service';
         <!-- SPATE (Posterior: Umeri, Trapez/Dorsali, Triceps, Fesieri/Biceps femural) -->
         <div class="flex flex-col items-center">
           <svg [attr.width]="compact ? 82 : 114" [attr.height]="compact ? 142 : 196" viewBox="0 0 120 215" class="overflow-visible">
-            <ellipse cx="60" cy="19" rx="11.5" ry="13.5" fill="#1b1f24" stroke="#363c45" stroke-width="1.2" />
-            <path d="M53 32 L67 32 L69 41 L51 41 Z" fill="#1b1f24" stroke="#262b32" stroke-width="1" />
+            <ellipse cx="60" cy="19" rx="11.5" ry="13.5" class="muscle-inactive" />
+            <path d="M53 32 L67 32 L69 41 L51 41 Z" class="muscle-inactive" />
 
             <!-- Umeri posterior -->
             <path d="M23 47 Q30 39 40 43 L38 59 Q26 60 22 54 Z" [attr.class]="zoneClass('shoulders')" />

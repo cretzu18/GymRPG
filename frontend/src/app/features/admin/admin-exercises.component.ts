@@ -165,6 +165,14 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
                         class="btn btn-danger px-2.5 py-1.5 text-[11px]">
                         ✕
                       </button>
+                    } @else {
+                      <button
+                        type="button"
+                        [disabled]="deletingId() === ex.id"
+                        (click)="reactivateExercise(ex)"
+                        class="btn btn-ghost !border-volt/50 !text-volt px-2.5 py-1.5 text-[11px]">
+                        {{ i18n.t('adm.reactivate') }}
+                      </button>
                     }
                   </div>
                 </div>
@@ -444,9 +452,9 @@ export class AdminExercisesComponent implements OnInit {
           const coeff = Number(this.formEffortCoeff);
           if (!Number.isFinite(coeff) || coeff < 0.8 || coeff > 1.5) return of(null);
 
-          const safeWeight = Math.max(0, Number(this.simWeight) || 0);
-          const safeReps = Math.max(1, Math.round(Number(this.simReps) || 1));
-          const safeExec = Math.max(1, Math.round(Number(this.simExecSec) || 60));
+          const safeWeight = Math.min(1000, Math.max(0, Number(this.simWeight) || 0));
+          const safeReps = Math.min(500, Math.max(1, Math.round(Number(this.simReps) || 1)));
+          const safeExec = Math.min(3600, Math.max(1, Math.round(Number(this.simExecSec) || 60)));
 
           const currentReq = this.api
             .previewXp({
@@ -484,7 +492,7 @@ export class AdminExercisesComponent implements OnInit {
       )
       .subscribe((res) => {
         if (!res) return;
-        if (res.current) this.previewResult.set(res.current);
+        this.previewResult.set(res.current);
         if (res.baseline !== undefined) this.initialPreviewResult.set(res.baseline);
       });
 
@@ -590,7 +598,7 @@ export class AdminExercisesComponent implements OnInit {
       name: this.formName.trim(),
       description: this.formDesc.trim(),
       effortCoeff: Number(this.formEffortCoeff),
-      defaultRestSec: Math.round(Number(this.formRestSec) || 75),
+      defaultRestSec: Math.round(Number(this.formRestSec)),
       isTimed: this.formIsTimed,
       svgMapKey: this.formSvgMapKey,
       primaryMuscleGroupId: this.formPrimaryMgId(),
@@ -635,6 +643,23 @@ export class AdminExercisesComponent implements OnInit {
       error: (err) => {
         this.deletingId.set(null);
         this.errorMsg.set(err?.error?.detail ?? this.i18n.t('adm.deleteErr'));
+      },
+    });
+  }
+
+  reactivateExercise(ex: AdminExerciseAnalyticsDto): void {
+    if (this.deletingId() || ex.isActive) return;
+    this.deletingId.set(ex.id);
+    this.errorMsg.set('');
+    this.api.reactivateExercise(ex.id).subscribe({
+      next: () => {
+        this.deletingId.set(null);
+        this.toastMsg.set(this.i18n.t('adm.toastReactivated', { name: ex.name }));
+        this.loadExercises(true);
+      },
+      error: (err) => {
+        this.deletingId.set(null);
+        this.errorMsg.set(err?.error?.detail ?? this.i18n.t('common.saveError'));
       },
     });
   }

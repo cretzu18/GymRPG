@@ -12,6 +12,7 @@ public interface IAdminExerciseService
     Task<IReadOnlyList<AdminExerciseAnalyticsDto>> GetExercisesWithAnalyticsAsync(CancellationToken ct = default);
     Task<ExerciseDto> CreateExerciseAsync(SaveExerciseRequest request, CancellationToken ct = default);
     Task<ExerciseDto> UpdateExerciseAsync(Guid exerciseId, SaveExerciseRequest request, CancellationToken ct = default);
+    Task<ExerciseDto> ReactivateExerciseAsync(Guid exerciseId, CancellationToken ct = default);
     Task DeleteExerciseAsync(Guid exerciseId, CancellationToken ct = default);
     XpPreviewResponse PreviewXp(XpPreviewRequest request);
 }
@@ -58,7 +59,12 @@ public class AdminExerciseService : IAdminExerciseService
             .Select(x =>
             {
                 double groupAvg = groupBenchmarks.GetValueOrDefault(x.PrimaryMgId, 0.0);
-                bool isAnomaly = x.SessionsCount >= 2 && groupAvg > 0 && x.AvgXpPerSession > groupAvg * 1.85 && x.AvgXpPerSession >= 250;
+                bool isAnomaly = x.Exercise.IsActive
+                    && x.SessionsCount >= 2
+                    && groupAvg > 0
+                    && x.Exercise.EffortCoeff >= 1.20
+                    && x.AvgXpPerSession > groupAvg * 1.85
+                    && x.AvgXpPerSession >= 250;
                 string? reason = isAnomaly
                     ? $"XP mediu/sesiune ({x.AvgXpPerSession}) depășește cu >85% media grupei ({groupAvg}) la Ci={x.Exercise.EffortCoeff:0.00} — posibil coeficient supraevaluat."
                     : null;
@@ -140,12 +146,25 @@ public class AdminExerciseService : IAdminExerciseService
                 desiredMappings[secId] = false;
         }
 
+        int previousRestSec = exercise.DefaultRestSec;
         exercise.Name = normalizedName;
         exercise.Description = description;
         exercise.EffortCoeff = request.EffortCoeff;
         exercise.DefaultRestSec = request.DefaultRestSec;
         exercise.IsTimed = request.IsTimed;
         exercise.SvgMapKey = svgMapKey;
+
+        // Propagăm noul timp de pauză calibrat către șabloanele care foloseau valoarea implicită anterioară (Scenariul 4!)
+        if (request.DefaultRestSec != previousRestSec)
+        {
+            var matchingTemplateExercises = await _uow.TemplateExercises.ListAsync(
+                te => te.ExerciseId == exerciseId && te.RestSec == previousRestSec, ct);
+            foreach (var te in matchingTemplateExercises)
+            {
+                te.RestSec = request.DefaultRestSec;
+                _uow.TemplateExercises.Update(te);
+            }
+        }
 
         var toRemove = exercise.ExerciseMuscleGroups
             .Where(m => !desiredMappings.ContainsKey(m.MuscleGroupId))
@@ -183,6 +202,21 @@ public class AdminExerciseService : IAdminExerciseService
         var reloaded = await _queries.GetExerciseWithMusclesAsync(exerciseId, ct)
             ?? throw new NotFoundException(nameof(Exercise), exerciseId);
         return DomainMappers.MapExercise(reloaded);
+    }
+
+    public async Task<ExerciseDto> ReactivateExerciseAsync(Guid exerciseId, CancellationToken ct = default)
+    {
+        var exercise = await _queries.GetExerciseWithMusclesAsync(exerciseId, ct)
+            ?? throw new NotFoundException(nameof(Exercise), exerciseId);
+
+        if (!exercise.IsActive)
+        {
+            exercise.IsActive = true;
+            _uow.Exercises.Update(exercise);
+            await _uow.SaveChangesAsync(ct);
+        }
+
+        return DomainMappers.MapExercise(exercise);
     }
 
     public async Task DeleteExerciseAsync(Guid exerciseId, CancellationToken ct = default)

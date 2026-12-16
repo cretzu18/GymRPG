@@ -270,7 +270,8 @@ public class GymRpgQueries : IGymRpgQueries
             athletes = athletes
                 .Where(u =>
                     u.Username.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                    u.FullName.Contains(term, StringComparison.OrdinalIgnoreCase))
+                    u.FullName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                    u.Id.ToString().Contains(term, StringComparison.OrdinalIgnoreCase))
                 .ToList();
         }
 

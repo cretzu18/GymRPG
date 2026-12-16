@@ -289,7 +289,11 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
                     <div class="min-w-0">
                       <div class="text-sm font-bold text-white truncate">{{ s.name }}</div>
                       <div class="text-[11px] text-iron-400 mt-1">
-                        {{ s.completedAtUtc | date: 'dd MMM yyyy, HH:mm' : undefined : i18n.dateLocale() }} · {{ s.setsCount }} {{ i18n.t('dash.sets') }} · Sym {{ s.symmetrySnapshot }}%
+                        {{ s.completedAtUtc | date: 'dd MMM yyyy, HH:mm' : undefined : i18n.dateLocale() }} · {{ s.setsCount }} {{ i18n.t('dash.sets') }}
+                        @if ((s.totalVolumeKg ?? 0) > 0) {
+                          · {{ s.totalVolumeKg | number: '1.0-0' }} kg
+                        }
+                        · Sym {{ s.symmetrySnapshot }}%
                       </div>
                     </div>
                     <div class="text-right shrink-0">
