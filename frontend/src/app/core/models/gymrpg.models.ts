@@ -88,6 +88,12 @@ export interface XpPreviewResponse {
   totalXpAllMuscles: number;
 }
 
+export interface TemplatePlannedSetDto {
+  setOrder: number;
+  weightKg: number;
+  reps: number;
+}
+
 export interface TemplateExerciseDto {
   id: string;
   exerciseId: string;
@@ -100,6 +106,7 @@ export interface TemplateExerciseDto {
   isTimed: boolean;
   svgMapKey: string;
   muscleGroups: ExerciseMuscleMappingDto[];
+  plannedSets: TemplatePlannedSetDto[];
 }
 
 export interface WorkoutTemplateDto {
@@ -117,6 +124,7 @@ export interface CreateWorkoutTemplateRequest {
     targetSets: number;
     targetReps: number;
     restSec: number;
+    plannedSets?: TemplatePlannedSetDto[];
   }[];
 }
 
@@ -141,6 +149,7 @@ export interface PreparedTemplateExerciseDto {
   svgMapKey: string;
   muscleGroups: ExerciseMuscleMappingDto[];
   previousSets: PreviousSetDto[];
+  plannedSets: TemplatePlannedSetDto[];
 }
 
 export interface PreparedWorkoutDto {

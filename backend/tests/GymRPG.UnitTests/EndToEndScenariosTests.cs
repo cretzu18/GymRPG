@@ -282,6 +282,96 @@ public class EndToEndScenariosTests : IDisposable
         Assert.Equal(2, created.MuscleGroups.Count);
     }
 
+    [Fact]
+    public async Task Templates_CreateEditDelete_PersistsPerSetWeightsAndReps()
+    {
+        var athlete = await _db.Users.FirstAsync(u => u.Email == "sportiv.privat@gymrpg.ro");
+        var otherAthlete = await _db.Users.FirstAsync(u => u.Role == GymRPG.Domain.Enums.UserRole.Athlete && u.Id != athlete.Id);
+        var exercises = await _db.Exercises.Where(e => e.IsActive).OrderBy(e => e.Name).Take(2).ToListAsync();
+
+        var created = await _workoutService.CreateTemplateAsync(athlete.Id, new CreateWorkoutTemplateRequest(
+            "Upper Power Custom",
+            "Greutăți progresive per serie",
+            new[]
+            {
+                new CreateTemplateExerciseRequest(
+                    exercises[0].Id,
+                    3,
+                    8,
+                    90,
+                    new[]
+                    {
+                        new TemplatePlannedSetDto(1, 60, 10),
+                        new TemplatePlannedSetDto(2, 70, 8),
+                        new TemplatePlannedSetDto(3, 80, 6)
+                    })
+            }));
+
+        Assert.Equal("Upper Power Custom", created.Name);
+        Assert.Single(created.Exercises);
+        Assert.Equal(3, created.Exercises[0].TargetSets);
+        Assert.Equal(10, created.Exercises[0].TargetReps);
+        Assert.Equal(3, created.Exercises[0].PlannedSets.Count);
+        Assert.Equal(80, created.Exercises[0].PlannedSets[2].WeightKg);
+        Assert.Equal(6, created.Exercises[0].PlannedSets[2].Reps);
+
+        var prepared = await _workoutService.PrepareWorkoutFromTemplateAsync(athlete.Id, created.Id);
+        Assert.Equal(3, prepared.Exercises[0].PlannedSets.Count);
+        Assert.Equal(70, prepared.Exercises[0].PlannedSets[1].WeightKg);
+
+        // Alt sportiv nu poate edita sau șterge șablonul
+        await Assert.ThrowsAsync<ForbiddenAccessException>(() => _workoutService.UpdateTemplateAsync(
+            otherAthlete.Id,
+            created.Id,
+            new CreateWorkoutTemplateRequest("Hijack", "Desc", new[]
+            {
+                new CreateTemplateExerciseRequest(exercises[0].Id, 2, 10, 60)
+            })));
+
+        // Editare șablon: nume nou, exercițiu suplimentar, seturi actualizate
+        var updated = await _workoutService.UpdateTemplateAsync(athlete.Id, created.Id, new CreateWorkoutTemplateRequest(
+            "Upper Power V2",
+            "Actualizat cu 4 serii",
+            new[]
+            {
+                new CreateTemplateExerciseRequest(
+                    exercises[0].Id,
+                    4,
+                    8,
+                    105,
+                    new[]
+                    {
+                        new TemplatePlannedSetDto(1, 62.5, 10),
+                        new TemplatePlannedSetDto(2, 72.5, 8),
+                        new TemplatePlannedSetDto(3, 82.5, 6),
+                        new TemplatePlannedSetDto(4, 85, 5)
+                    }),
+                new CreateTemplateExerciseRequest(
+                    exercises[1].Id,
+                    2,
+                    12,
+                    60,
+                    new[]
+                    {
+                        new TemplatePlannedSetDto(1, 30, 12),
+                        new TemplatePlannedSetDto(2, 35, 10)
+                    })
+            }));
+
+        Assert.Equal("Upper Power V2", updated.Name);
+        Assert.Equal(2, updated.Exercises.Count);
+        Assert.Equal(4, updated.Exercises[0].TargetSets);
+        Assert.Equal(105, updated.Exercises[0].RestSec);
+        Assert.Equal(85, updated.Exercises[0].PlannedSets[3].WeightKg);
+        Assert.Equal(5, updated.Exercises[0].PlannedSets[3].Reps);
+        Assert.Equal(2, updated.Exercises[1].PlannedSets.Count);
+
+        // Ștergere șablon
+        await _workoutService.DeleteTemplateAsync(athlete.Id, created.Id);
+        var mine = await _workoutService.GetUserTemplatesAsync(athlete.Id);
+        Assert.DoesNotContain(mine, t => t.Id == created.Id);
+    }
+
     public void Dispose()
     {
         _uow.Dispose();

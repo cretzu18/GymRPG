@@ -3,6 +3,12 @@ using GymRPG.Application.DTOs.Gamification;
 
 namespace GymRPG.Application.DTOs.Workouts;
 
+public record TemplatePlannedSetDto(
+    int SetOrder,
+    double WeightKg,
+    int Reps
+);
+
 public record TemplateExerciseDto(
     Guid Id,
     Guid ExerciseId,
@@ -14,7 +20,8 @@ public record TemplateExerciseDto(
     double EffortCoeff,
     bool IsTimed,
     string SvgMapKey,
-    IReadOnlyList<ExerciseMuscleMappingDto> MuscleGroups
+    IReadOnlyList<ExerciseMuscleMappingDto> MuscleGroups,
+    IReadOnlyList<TemplatePlannedSetDto> PlannedSets
 );
 
 public record WorkoutTemplateDto(
@@ -28,7 +35,8 @@ public record CreateTemplateExerciseRequest(
     Guid ExerciseId,
     int TargetSets,
     int TargetReps,
-    int RestSec
+    int RestSec,
+    IReadOnlyList<TemplatePlannedSetDto>? PlannedSets = null
 );
 
 public record CreateWorkoutTemplateRequest(
@@ -57,7 +65,8 @@ public record PreparedTemplateExerciseDto(
     bool IsTimed,
     string SvgMapKey,
     IReadOnlyList<ExerciseMuscleMappingDto> MuscleGroups,
-    IReadOnlyList<PreviousSetDto> PreviousSets
+    IReadOnlyList<PreviousSetDto> PreviousSets,
+    IReadOnlyList<TemplatePlannedSetDto> PlannedSets
 );
 
 public record PreparedWorkoutDto(

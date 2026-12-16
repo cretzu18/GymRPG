@@ -18,6 +18,7 @@ public interface IWorkoutService
 
     Task<IReadOnlyList<WorkoutTemplateDto>> GetUserTemplatesAsync(Guid userId, CancellationToken ct = default);
     Task<WorkoutTemplateDto> CreateTemplateAsync(Guid userId, CreateWorkoutTemplateRequest request, CancellationToken ct = default);
+    Task<WorkoutTemplateDto> UpdateTemplateAsync(Guid userId, Guid templateId, CreateWorkoutTemplateRequest request, CancellationToken ct = default);
     Task DeleteTemplateAsync(Guid userId, Guid templateId, CancellationToken ct = default);
 
     Task<PreparedWorkoutDto> PrepareWorkoutFromTemplateAsync(Guid userId, Guid templateId, CancellationToken ct = default);
@@ -86,6 +87,66 @@ public class WorkoutService : IWorkoutService
 
     public async Task<WorkoutTemplateDto> CreateTemplateAsync(Guid userId, CreateWorkoutTemplateRequest request, CancellationToken ct = default)
     {
+        var (name, description, builtExercises) = await ValidateAndBuildTemplateAsync(request, ct);
+
+        var template = new WorkoutTemplate
+        {
+            UserId = userId,
+            Name = name,
+            Description = description,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+
+        foreach (var ex in builtExercises)
+        {
+            ex.TemplateId = template.Id;
+            template.Exercises.Add(ex);
+        }
+
+        await _uow.WorkoutTemplates.AddAsync(template, ct);
+        await _uow.SaveChangesAsync(ct);
+
+        var loaded = await _queries.GetTemplateWithExercisesAsync(template.Id, ct)
+            ?? throw new NotFoundException(nameof(WorkoutTemplate), template.Id);
+        return DomainMappers.MapTemplate(loaded);
+    }
+
+    public async Task<WorkoutTemplateDto> UpdateTemplateAsync(Guid userId, Guid templateId, CreateWorkoutTemplateRequest request, CancellationToken ct = default)
+    {
+        var (name, description, builtExercises) = await ValidateAndBuildTemplateAsync(request, ct);
+
+        await _uow.ExecuteInTransactionAsync(async token =>
+        {
+            var template = await _uow.WorkoutTemplates.GetByIdAsync(templateId, token)
+                ?? throw new NotFoundException(nameof(WorkoutTemplate), templateId);
+
+            if (template.UserId != userId)
+                throw new ForbiddenAccessException("Nu puteți modifica șablonul altui utilizator.");
+
+            template.Name = name;
+            template.Description = description;
+            _uow.WorkoutTemplates.Update(template);
+
+            var existingItems = await _uow.TemplateExercises.ListAsync(te => te.TemplateId == templateId, token);
+            if (existingItems.Count > 0)
+                _uow.TemplateExercises.RemoveRange(existingItems);
+
+            foreach (var ex in builtExercises)
+                ex.TemplateId = template.Id;
+
+            await _uow.TemplateExercises.AddRangeAsync(builtExercises, token);
+            await _uow.SaveChangesAsync(token);
+        }, ct);
+
+        var loaded = await _queries.GetTemplateWithExercisesAsync(templateId, ct)
+            ?? throw new NotFoundException(nameof(WorkoutTemplate), templateId);
+        return DomainMappers.MapTemplate(loaded);
+    }
+
+    private async Task<(string Name, string Description, List<TemplateExercise> Exercises)> ValidateAndBuildTemplateAsync(
+        CreateWorkoutTemplateRequest request,
+        CancellationToken ct)
+    {
         if (string.IsNullOrWhiteSpace(request.Name))
             throw new ValidationException("Numele șablonului este obligatoriu.");
         var name = request.Name.Trim();
@@ -102,34 +163,41 @@ public class WorkoutService : IWorkoutService
         if (existing.Count != exerciseIds.Count)
             throw new ValidationException("Unul sau mai multe exerciții selectate nu există sau sunt dezactivate.");
 
-        var template = new WorkoutTemplate
-        {
-            UserId = userId,
-            Name = name,
-            Description = description,
-            CreatedAtUtc = DateTime.UtcNow
-        };
-
+        var built = new List<TemplateExercise>(request.Exercises.Count);
         int sort = 1;
         foreach (var item in request.Exercises)
         {
-            template.Exercises.Add(new TemplateExercise
+            List<TemplatePlannedSetDto>? normalizedSets = null;
+            if (item.PlannedSets is { Count: > 0 })
             {
-                TemplateId = template.Id,
+                if (item.PlannedSets.Count > 10)
+                    throw new ValidationException("Un exercițiu din șablon poate avea cel mult 10 serii.");
+
+                normalizedSets = new List<TemplatePlannedSetDto>(item.PlannedSets.Count);
+                int setOrder = 1;
+                foreach (var s in item.PlannedSets.OrderBy(x => x.SetOrder))
+                {
+                    if (!double.IsFinite(s.WeightKg) || s.WeightKg < 0 || s.WeightKg > 1000)
+                        throw new ValidationException("Greutatea unei serii din șablon trebuie să fie între 0 și 1000 kg.");
+                    if (s.Reps < 1 || s.Reps > 300)
+                        throw new ValidationException("Numărul de repetări/secunde al unei serii trebuie să fie între 1 și 300.");
+
+                    normalizedSets.Add(new TemplatePlannedSetDto(setOrder++, Math.Round(s.WeightKg, 2), s.Reps));
+                }
+            }
+
+            built.Add(new TemplateExercise
+            {
                 ExerciseId = item.ExerciseId,
                 SortOrder = sort++,
-                TargetSets = Math.Clamp(item.TargetSets, 1, 10),
-                TargetReps = Math.Clamp(item.TargetReps, 1, 300),
-                RestSec = Math.Clamp(item.RestSec, 15, 300)
+                TargetSets = normalizedSets is not null ? normalizedSets.Count : Math.Clamp(item.TargetSets, 1, 10),
+                TargetReps = normalizedSets is not null ? normalizedSets[0].Reps : Math.Clamp(item.TargetReps, 1, 300),
+                RestSec = Math.Clamp(item.RestSec, 15, 300),
+                PlannedSetsJson = DomainMappers.SerializePlannedSets(normalizedSets)
             });
         }
 
-        await _uow.WorkoutTemplates.AddAsync(template, ct);
-        await _uow.SaveChangesAsync(ct);
-
-        var loaded = await _queries.GetTemplateWithExercisesAsync(template.Id, ct)
-            ?? throw new NotFoundException(nameof(WorkoutTemplate), template.Id);
-        return DomainMappers.MapTemplate(loaded);
+        return (name, description, built);
     }
 
     public async Task DeleteTemplateAsync(Guid userId, Guid templateId, CancellationToken ct = default)
@@ -180,7 +248,8 @@ public class WorkoutService : IWorkoutService
                     te.Exercise.IsTimed,
                     te.Exercise.SvgMapKey,
                     DomainMappers.MapMuscleMappings(te.Exercise.ExerciseMuscleGroups),
-                    prevSets);
+                    prevSets,
+                    DomainMappers.DeserializePlannedSets(te.PlannedSetsJson));
             })
             .ToList();
 

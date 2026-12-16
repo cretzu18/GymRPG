@@ -1,3 +1,4 @@
+using System.Data;
 using GymRPG.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -235,5 +236,55 @@ public class AppDbContext : DbContext
                 .HasForeignKey(x => x.BadgeId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+    }
+
+    public async Task EnsureSchemaUpgradesAsync(CancellationToken ct = default)
+    {
+        if (Database.IsNpgsql())
+        {
+            await Database.ExecuteSqlRawAsync(
+                @"ALTER TABLE ""TemplateExercises"" ADD COLUMN IF NOT EXISTS ""PlannedSetsJson"" text NULL;",
+                ct);
+            return;
+        }
+
+        if (Database.IsSqlite())
+        {
+            var conn = Database.GetDbConnection();
+            bool shouldClose = conn.State != ConnectionState.Open;
+            if (shouldClose)
+                await conn.OpenAsync(ct);
+
+            try
+            {
+                bool hasColumn = false;
+                await using (var cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = @"PRAGMA table_info(""TemplateExercises"");";
+                    await using var reader = await cmd.ExecuteReaderAsync(ct);
+                    while (await reader.ReadAsync(ct))
+                    {
+                        var colName = reader.GetString(1);
+                        if (string.Equals(colName, "PlannedSetsJson", StringComparison.OrdinalIgnoreCase))
+                        {
+                            hasColumn = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (!hasColumn)
+                {
+                    await using var alterCmd = conn.CreateCommand();
+                    alterCmd.CommandText = @"ALTER TABLE ""TemplateExercises"" ADD COLUMN ""PlannedSetsJson"" TEXT NULL;";
+                    await alterCmd.ExecuteNonQueryAsync(ct);
+                }
+            }
+            finally
+            {
+                if (shouldClose)
+                    await conn.CloseAsync();
+            }
+        }
     }
 }

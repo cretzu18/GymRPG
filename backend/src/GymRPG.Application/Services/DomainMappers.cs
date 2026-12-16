@@ -1,3 +1,4 @@
+using System.Text.Json;
 using GymRPG.Application.DTOs.Exercises;
 using GymRPG.Application.DTOs.Gamification;
 using GymRPG.Application.DTOs.Profile;
@@ -9,6 +10,36 @@ namespace GymRPG.Application.Services;
 
 internal static class DomainMappers
 {
+    private static readonly JsonSerializerOptions PlannedSetsJsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true
+    };
+
+    public static string? SerializePlannedSets(IReadOnlyList<TemplatePlannedSetDto>? plannedSets)
+    {
+        if (plannedSets is null || plannedSets.Count == 0)
+            return null;
+        return JsonSerializer.Serialize(plannedSets, PlannedSetsJsonOptions);
+    }
+
+    public static IReadOnlyList<TemplatePlannedSetDto> DeserializePlannedSets(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return Array.Empty<TemplatePlannedSetDto>();
+        try
+        {
+            var list = JsonSerializer.Deserialize<List<TemplatePlannedSetDto>>(json, PlannedSetsJsonOptions);
+            if (list is null || list.Count == 0)
+                return Array.Empty<TemplatePlannedSetDto>();
+            return list.OrderBy(s => s.SetOrder).ToList();
+        }
+        catch
+        {
+            return Array.Empty<TemplatePlannedSetDto>();
+        }
+    }
+
     public static List<ExerciseMuscleMappingDto> MapMuscleMappings(IEnumerable<ExerciseMuscleGroup> mappings)
         => mappings
             .OrderByDescending(m => m.IsPrimary)
@@ -50,7 +81,8 @@ internal static class DomainMappers
                 te.Exercise.EffortCoeff,
                 te.Exercise.IsTimed,
                 te.Exercise.SvgMapKey,
-                MapMuscleMappings(te.Exercise.ExerciseMuscleGroups)))
+                MapMuscleMappings(te.Exercise.ExerciseMuscleGroups),
+                DeserializePlannedSets(te.PlannedSetsJson)))
             .ToList());
 
     public static PersonalQuestDto MapQuest(PersonalQuest q) => new(

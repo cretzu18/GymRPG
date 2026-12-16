@@ -800,17 +800,29 @@ export class ActiveWorkoutComponent implements OnInit {
       next: (prep) => {
         const exercises: ActiveExerciseItem[] = prep.exercises.map((ex) => {
           const rows: ActiveSetRow[] = [];
-          const count = Math.max(ex.targetSets, ex.previousSets.length, 1);
+          const plannedSets = ex.plannedSets ?? [];
+          const count =
+            plannedSets.length > 0
+              ? plannedSets.length
+              : Math.max(ex.targetSets, ex.previousSets.length, 1);
           const fallbackLast = ex.previousSets[ex.previousSets.length - 1];
           for (let i = 1; i <= count; i++) {
+            const planned = plannedSets.find((p) => p.setOrder === i);
             const exactPrev = ex.previousSets.find((p) => p.setOrder === i);
             const prefill = exactPrev ?? fallbackLast;
             rows.push({
               setOrder: i,
               setType: 'working',
-              weightKg: prefill ? prefill.weightKg : ex.isTimed ? 50 : 40,
-              reps: prefill ? prefill.reps : ex.isTimed ? 1 : ex.targetReps,
-              executionSec: prefill && ex.isTimed ? prefill.executionSec : ex.isTimed ? (ex.targetReps || 60) : 32,
+              weightKg: planned ? planned.weightKg : prefill ? prefill.weightKg : ex.isTimed ? 50 : 40,
+              reps: planned ? (ex.isTimed ? 1 : planned.reps) : prefill ? prefill.reps : ex.isTimed ? 1 : ex.targetReps,
+              executionSec:
+                planned && ex.isTimed
+                  ? planned.reps
+                  : prefill && ex.isTimed
+                    ? prefill.executionSec
+                    : ex.isTimed
+                      ? ex.targetReps || 60
+                      : 32,
               restTakenSec: ex.restSec,
               completed: false,
               previousWeightKg: exactPrev?.weightKg,

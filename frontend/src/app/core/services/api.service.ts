@@ -56,6 +56,10 @@ export class ApiService {
     return this.http.post<WorkoutTemplateDto>('/api/templates', req);
   }
 
+  updateTemplate(templateId: string, req: CreateWorkoutTemplateRequest): Observable<WorkoutTemplateDto> {
+    return this.http.put<WorkoutTemplateDto>(`/api/templates/${templateId}`, req);
+  }
+
   deleteTemplate(templateId: string): Observable<void> {
     return this.http.delete<void>(`/api/templates/${templateId}`);
   }

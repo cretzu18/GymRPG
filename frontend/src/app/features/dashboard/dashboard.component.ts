@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -11,8 +11,22 @@ import {
   ExerciseDto,
   MuscleGroupDto,
   QuestType,
+  TemplateExerciseDto,
   WorkoutTemplateDto,
 } from '../../core/models/gymrpg.models';
+
+interface TemplateDraftSet {
+  weightKg: number;
+  reps: number;
+}
+
+interface TemplateDraftExercise {
+  exerciseId: string;
+  name: string;
+  isTimed: boolean;
+  restSec: number;
+  sets: TemplateDraftSet[];
+}
 
 @Component({
   selector: 'app-dashboard',
@@ -163,7 +177,16 @@ import {
                         <span class="chip chip-iron">{{ i18n.t('dash.exCount', { count: tpl.exercises.length }) }}</span>
                         <button
                           type="button"
+                          (click)="openEditTemplateModal(tpl)"
+                          [title]="i18n.t('dash.editTemplate')"
+                          class="px-2.5 py-1 rounded-lg bg-iron-950 border border-iron-800 hover:border-volt/60 hover:text-volt text-iron-300 font-display font-bold uppercase text-[10px] tracking-wider transition">
+                          ✎ {{ i18n.t('dash.editTemplate') }}
+                        </button>
+                        <button
+                          type="button"
+                          [disabled]="deletingTemplateId() === tpl.id"
                           (click)="deleteTemplate(tpl)"
+                          [title]="i18n.t('dash.deleteTemplate')"
                           class="w-7 h-7 rounded-lg bg-iron-950 border border-iron-800 hover:border-blood/60 hover:text-blood text-iron-500 text-xs flex items-center justify-center transition">
                           ✕
                         </button>
@@ -174,7 +197,7 @@ import {
                       @for (ex of tpl.exercises; track ex.id) {
                         <span class="px-2.5 py-1 rounded-xl bg-iron-950/80 border border-iron-800/80 text-xs text-iron-300">
                           {{ ex.exerciseName.split('(')[0].trim() }}
-                          <span class="text-volt font-semibold ml-1">{{ ex.targetSets }}×{{ ex.targetReps }}</span>
+                          <span class="text-volt font-semibold ml-1">{{ formatTemplateExerciseSummary(ex) }}</span>
                         </span>
                       }
                     </div>
@@ -376,16 +399,18 @@ import {
       </div>
     }
 
-    <!-- Modal New Template -->
+    <!-- Modal Create / Edit Template -->
     @if (showTemplateModal()) {
       <div class="backdrop">
-        <div class="sheet space-y-4">
+        <div class="sheet !max-w-lg space-y-4">
           <div class="flex items-center justify-between">
             <div>
               <span class="eyebrow text-volt">{{ i18n.t('dash.tplModalTag') }}</span>
-              <h3 class="display text-2xl text-white mt-0.5">{{ i18n.t('dash.tplModalTitle') }}</h3>
+              <h3 class="display text-2xl text-white mt-0.5">
+                {{ editingTemplateId() ? i18n.t('dash.tplModalEditTitle') : i18n.t('dash.tplModalTitle') }}
+              </h3>
             </div>
-            <button type="button" (click)="showTemplateModal.set(false)" class="btn btn-ghost w-8 h-8 text-base">&times;</button>
+            <button type="button" (click)="closeTemplateModal()" class="btn btn-ghost w-8 h-8 text-base">&times;</button>
           </div>
 
           @if (tplError()) {
@@ -394,29 +419,143 @@ import {
             </div>
           }
 
-          <div class="space-y-3">
-            <div>
-              <label class="field-label">{{ i18n.t('dash.tplName') }}</label>
-              <input [(ngModel)]="tplName" [placeholder]="i18n.t('dash.tplNamePh')" class="field" />
-            </div>
-            <div>
-              <label class="field-label">{{ i18n.t('dash.desc') }}</label>
-              <input [(ngModel)]="tplDesc" [placeholder]="i18n.t('dash.tplDescPh')" class="field" />
+          <div class="space-y-4">
+            <div class="grid grid-cols-1 gap-2.5">
+              <div>
+                <label class="field-label">{{ i18n.t('dash.tplName') }}</label>
+                <input [(ngModel)]="tplName" [placeholder]="i18n.t('dash.tplNamePh')" class="field" />
+              </div>
+              <div>
+                <label class="field-label">{{ i18n.t('dash.desc') }}</label>
+                <input [(ngModel)]="tplDesc" [placeholder]="i18n.t('dash.tplDescPh')" class="field" />
+              </div>
             </div>
 
-            <div>
-              <label class="field-label">{{ i18n.t('dash.selectExercises', { count: selectedExIds().size }) }}</label>
-              <div class="max-h-52 overflow-y-auto space-y-1.5 pr-1">
-                @for (ex of catalogExercises(); track ex.id) {
+            <!-- Configured Exercises with per-set Weight & Reps -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <label class="field-label !mb-0">
+                  {{ i18n.t('dash.tplConfiguredExercises', { count: templateDraftExercises().length }) }}
+                </label>
+              </div>
+
+              @if (templateDraftExercises().length === 0) {
+                <div class="card-inset p-4 text-center text-xs text-iron-400">
+                  {{ i18n.t('dash.tplNoExercisesYet') }}
+                </div>
+              } @else {
+                <div class="space-y-3">
+                  @for (ex of templateDraftExercises(); track ex.exerciseId; let ei = $index) {
+                    <div class="card-inset p-3.5 space-y-3">
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                          <div class="text-xs font-bold text-white truncate">
+                            <span class="text-volt mr-1">#{{ ei + 1 }}</span>{{ ex.name }}
+                          </div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                          <label class="text-[10px] text-iron-400 font-display uppercase tracking-wider">{{ i18n.t('dash.tplRestSec') }}</label>
+                          <input
+                            type="number"
+                            min="15"
+                            max="300"
+                            step="15"
+                            [(ngModel)]="ex.restSec"
+                            class="w-14 px-1.5 py-1 rounded-lg bg-iron-950 border border-iron-700 text-center num text-sm text-ice focus:border-volt focus:outline-none" />
+                          <button
+                            type="button"
+                            [disabled]="ei === 0"
+                            (click)="moveDraftExercise(ei, -1)"
+                            class="w-6 h-6 rounded-md bg-iron-900 border border-iron-800 text-iron-400 hover:text-white disabled:opacity-30 text-xs">
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            [disabled]="ei === templateDraftExercises().length - 1"
+                            (click)="moveDraftExercise(ei, 1)"
+                            class="w-6 h-6 rounded-md bg-iron-900 border border-iron-800 text-iron-400 hover:text-white disabled:opacity-30 text-xs">
+                            ↓
+                          </button>
+                          <button
+                            type="button"
+                            (click)="removeDraftExercise(ex.exerciseId)"
+                            class="w-6 h-6 rounded-md bg-iron-900 border border-iron-800 text-iron-400 hover:border-blood/60 hover:text-blood text-xs">
+                            ✕
+                          </button>
+                        </div>
+                      </div>
+
+                      <!-- Per-set inputs -->
+                      <div class="space-y-1.5">
+                        <div class="grid grid-cols-[2.2rem_1fr_1fr_1.75rem] gap-2 px-1 text-[10px] font-display font-bold uppercase tracking-wider text-iron-400">
+                          <span>{{ i18n.t('dash.tplSetCol') }}</span>
+                          <span class="text-center">{{ i18n.t('dash.tplWeightCol') }}</span>
+                          <span class="text-center">{{ ex.isTimed ? i18n.t('dash.tplSecCol') : i18n.t('dash.tplRepsCol') }}</span>
+                          <span></span>
+                        </div>
+
+                        @for (s of ex.sets; track $index; let si = $index) {
+                          <div class="grid grid-cols-[2.2rem_1fr_1fr_1.75rem] gap-2 items-center">
+                            <span class="num text-base text-iron-400 text-center">{{ si + 1 }}</span>
+                            <input
+                              type="number"
+                              min="0"
+                              max="1000"
+                              step="2.5"
+                              [(ngModel)]="s.weightKg"
+                              class="field !py-1.5 !px-2 text-center num text-base" />
+                            <input
+                              type="number"
+                              min="1"
+                              max="300"
+                              step="1"
+                              [(ngModel)]="s.reps"
+                              class="field !py-1.5 !px-2 text-center num text-base" />
+                            <button
+                              type="button"
+                              [disabled]="ex.sets.length <= 1"
+                              (click)="removeDraftSet(ei, si)"
+                              class="w-7 h-7 rounded-lg bg-iron-950 border border-iron-800 text-iron-500 hover:text-blood hover:border-blood/50 disabled:opacity-30 text-xs flex items-center justify-center">
+                              ✕
+                            </button>
+                          </div>
+                        }
+                      </div>
+
+                      <button
+                        type="button"
+                        [disabled]="ex.sets.length >= 10"
+                        (click)="addDraftSet(ei)"
+                        class="w-full py-1.5 rounded-xl border border-dashed border-iron-700 hover:border-volt/60 text-[11px] font-display font-bold uppercase tracking-wider text-iron-300 hover:text-volt disabled:opacity-35 transition">
+                        {{ i18n.t('dash.tplAddSet') }}
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+
+            <!-- Add Exercise from Catalog -->
+            <div class="space-y-2 pt-2 border-t border-iron-800/80">
+              <label class="field-label !mb-0">{{ i18n.t('dash.tplAddFromCatalog') }}</label>
+              <input
+                [ngModel]="catalogSearch()"
+                (ngModelChange)="catalogSearch.set($event)"
+                [placeholder]="i18n.t('dash.tplSearchExPh')"
+                class="field !py-2 text-xs" />
+              <div class="max-h-40 overflow-y-auto space-y-1.5 pr-1">
+                @for (ex of filteredCatalogExercises(); track ex.id) {
                   <button
                     type="button"
-                    (click)="toggleTemplateExercise(ex.id)"
-                    class="w-full text-left p-2.5 rounded-xl border text-xs flex items-center justify-between transition"
-                    [class]="selectedExIds().has(ex.id)
-                      ? 'bg-volt/15 border-volt text-white font-semibold'
+                    (click)="toggleDraftExercise(ex)"
+                    class="w-full text-left p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 transition"
+                    [class]="selectedDraftExIds().has(ex.id)
+                      ? 'bg-volt/12 border-volt/60 text-white font-semibold'
                       : 'bg-iron-950 border-iron-800 text-iron-300 hover:border-iron-600'">
-                    <span class="truncate pr-2">{{ ex.name }}</span>
-                    <span class="chip chip-iron shrink-0">{{ ex.defaultRestSec }}s</span>
+                    <span class="truncate">{{ ex.name }}</span>
+                    <span class="chip shrink-0" [class]="selectedDraftExIds().has(ex.id) ? 'chip-volt' : 'chip-iron'">
+                      {{ selectedDraftExIds().has(ex.id) ? i18n.t('dash.tplAdded') : i18n.t('dash.tplAddExBtn') }}
+                    </span>
                   </button>
                 }
               </div>
@@ -426,9 +565,9 @@ import {
           <button
             type="button"
             (click)="saveTemplate()"
-            [disabled]="savingTemplate() || !tplName.trim() || selectedExIds().size === 0"
+            [disabled]="savingTemplate() || !tplName.trim() || templateDraftExercises().length === 0"
             class="btn btn-volt w-full py-3 text-sm">
-            {{ i18n.t('dash.saveTemplate') }}
+            {{ editingTemplateId() ? i18n.t('dash.updateTemplate') : i18n.t('dash.saveTemplate') }}
           </button>
         </div>
       </div>
@@ -462,12 +601,24 @@ export class DashboardComponent implements OnInit {
   questTarget = 2500;
 
   readonly showTemplateModal = signal(false);
+  readonly editingTemplateId = signal<string | null>(null);
+  readonly deletingTemplateId = signal<string | null>(null);
   readonly savingTemplate = signal(false);
   readonly tplError = signal('');
   readonly catalogExercises = signal<ExerciseDto[]>([]);
-  readonly selectedExIds = signal<Set<string>>(new Set());
+  readonly catalogSearch = signal('');
+  readonly templateDraftExercises = signal<TemplateDraftExercise[]>([]);
   tplName = '';
   tplDesc = '';
+
+  readonly selectedDraftExIds = computed(() => new Set(this.templateDraftExercises().map((e) => e.exerciseId)));
+
+  readonly filteredCatalogExercises = computed(() => {
+    const q = this.catalogSearch().trim().toLowerCase();
+    const list = this.catalogExercises();
+    if (!q) return list;
+    return list.filter((e) => e.name.toLowerCase().includes(q));
+  });
 
   ngOnInit(): void {
     const uid = this.auth.currentUser()?.id;
@@ -502,13 +653,43 @@ export class DashboardComponent implements OnInit {
   }
 
   deleteTemplate(tpl: WorkoutTemplateDto): void {
+    if (this.deletingTemplateId()) return;
     if (typeof window !== 'undefined' && !window.confirm(this.i18n.t('dash.deleteTemplateConfirm', { name: tpl.name }))) {
       return;
     }
+    this.deletingTemplateId.set(tpl.id);
     this.api.deleteTemplate(tpl.id).subscribe({
-      next: () => this.loadDashboard(true),
-      error: (err) => this.loadError.set(err?.error?.detail ?? this.i18n.t('common.saveError')),
+      next: () => {
+        this.deletingTemplateId.set(null);
+        this.loadDashboard(true);
+      },
+      error: (err) => {
+        this.deletingTemplateId.set(null);
+        this.loadError.set(err?.error?.detail ?? this.i18n.t('common.saveError'));
+      },
     });
+  }
+
+  formatTemplateExerciseSummary(ex: TemplateExerciseDto): string {
+    const unit = ex.isTimed ? 's' : '';
+    const planned = ex.plannedSets ?? [];
+    if (planned.length === 0) {
+      return `${ex.targetSets}×${ex.targetReps}${unit}`;
+    }
+
+    const repsVals = planned.map((s) => s.reps);
+    const minReps = Math.min(...repsVals);
+    const maxReps = Math.max(...repsVals);
+    const repsPart = minReps === maxReps ? `${minReps}${unit}` : `${minReps}-${maxReps}${unit}`;
+
+    const weights = planned.map((s) => s.weightKg).filter((w) => w > 0);
+    if (weights.length === 0) {
+      return `${planned.length}×${repsPart}`;
+    }
+    const minW = Math.min(...weights);
+    const maxW = Math.max(...weights);
+    const weightPart = minW === maxW ? `${minW}kg` : `${minW}-${maxW}kg`;
+    return `${planned.length}×${repsPart} · ${weightPart}`;
   }
 
   syncPending(): void {
@@ -597,57 +778,162 @@ export class DashboardComponent implements OnInit {
       });
   }
 
-  openTemplateModal(): void {
+  private ensureCatalogLoaded(): void {
     if (this.catalogExercises().length === 0) {
       this.api.getExercises().subscribe({
         next: (exs) => this.catalogExercises.set(exs),
         error: () => {},
       });
     }
+  }
+
+  openTemplateModal(): void {
+    this.ensureCatalogLoaded();
+    this.editingTemplateId.set(null);
     this.tplName = '';
     this.tplDesc = '';
+    this.catalogSearch.set('');
     this.tplError.set('');
-    this.selectedExIds.set(new Set());
+    this.templateDraftExercises.set([]);
     this.showTemplateModal.set(true);
   }
 
-  toggleTemplateExercise(id: string): void {
-    const copy = new Set(this.selectedExIds());
-    if (copy.has(id)) copy.delete(id);
-    else copy.add(id);
-    this.selectedExIds.set(copy);
+  openEditTemplateModal(tpl: WorkoutTemplateDto): void {
+    this.ensureCatalogLoaded();
+    this.editingTemplateId.set(tpl.id);
+    this.tplName = tpl.name;
+    this.tplDesc = tpl.description;
+    this.catalogSearch.set('');
+    this.tplError.set('');
+
+    const mapped: TemplateDraftExercise[] = tpl.exercises.map((ex) => {
+      const planned = ex.plannedSets ?? [];
+      const sets: TemplateDraftSet[] =
+        planned.length > 0
+          ? planned.map((s) => ({ weightKg: s.weightKg, reps: s.reps }))
+          : Array.from({ length: Math.max(1, ex.targetSets) }, () => ({
+              weightKg: ex.isTimed ? 0 : 40,
+              reps: ex.targetReps || (ex.isTimed ? 60 : 10),
+            }));
+      return {
+        exerciseId: ex.exerciseId,
+        name: ex.exerciseName,
+        isTimed: ex.isTimed,
+        restSec: ex.restSec || 75,
+        sets,
+      };
+    });
+
+    this.templateDraftExercises.set(mapped);
+    this.showTemplateModal.set(true);
+  }
+
+  closeTemplateModal(): void {
+    this.showTemplateModal.set(false);
+    this.editingTemplateId.set(null);
+  }
+
+  toggleDraftExercise(ex: ExerciseDto): void {
+    const list = this.templateDraftExercises();
+    if (list.some((item) => item.exerciseId === ex.id)) {
+      this.templateDraftExercises.set(list.filter((item) => item.exerciseId !== ex.id));
+      return;
+    }
+
+    const defaultSet: TemplateDraftSet = {
+      weightKg: ex.isTimed ? 0 : 40,
+      reps: ex.isTimed ? 60 : 10,
+    };
+    this.templateDraftExercises.set([
+      ...list,
+      {
+        exerciseId: ex.id,
+        name: ex.name,
+        isTimed: ex.isTimed,
+        restSec: ex.defaultRestSec || 75,
+        sets: [
+          { ...defaultSet },
+          { ...defaultSet },
+          { ...defaultSet },
+        ],
+      },
+    ]);
+  }
+
+  removeDraftExercise(exerciseId: string): void {
+    this.templateDraftExercises.set(this.templateDraftExercises().filter((e) => e.exerciseId !== exerciseId));
+  }
+
+  moveDraftExercise(index: number, delta: -1 | 1): void {
+    const list = [...this.templateDraftExercises()];
+    const target = index + delta;
+    if (target < 0 || target >= list.length) return;
+    [list[index], list[target]] = [list[target], list[index]];
+    this.templateDraftExercises.set(list);
+  }
+
+  addDraftSet(exerciseIndex: number): void {
+    const list = this.templateDraftExercises();
+    const target = list[exerciseIndex];
+    if (!target || target.sets.length >= 10) return;
+    const last = target.sets[target.sets.length - 1] ?? { weightKg: target.isTimed ? 0 : 40, reps: target.isTimed ? 60 : 10 };
+    const updated = list.map((ex, i) =>
+      i === exerciseIndex ? { ...ex, sets: [...ex.sets, { weightKg: last.weightKg, reps: last.reps }] } : ex
+    );
+    this.templateDraftExercises.set(updated);
+  }
+
+  removeDraftSet(exerciseIndex: number, setIndex: number): void {
+    const list = this.templateDraftExercises();
+    const target = list[exerciseIndex];
+    if (!target || target.sets.length <= 1) return;
+    const updated = list.map((ex, i) =>
+      i === exerciseIndex ? { ...ex, sets: ex.sets.filter((_, si) => si !== setIndex) } : ex
+    );
+    this.templateDraftExercises.set(updated);
   }
 
   saveTemplate(): void {
-    if (this.savingTemplate() || !this.tplName.trim() || this.selectedExIds().size === 0) return;
+    const draftExercises = this.templateDraftExercises();
+    if (this.savingTemplate() || !this.tplName.trim() || draftExercises.length === 0) return;
 
-    const exMap = new Map<string, ExerciseDto>(this.catalogExercises().map((e) => [e.id, e] as const));
-    const exercises = Array.from(this.selectedExIds()).map((id) => ({
-      exerciseId: id,
-      targetSets: 3,
-      targetReps: 10,
-      restSec: exMap.get(id)?.defaultRestSec ?? 75,
-    }));
+    const exercises = draftExercises.map((ex) => {
+      const plannedSets = ex.sets.map((s, idx) => ({
+        setOrder: idx + 1,
+        weightKg: Math.max(0, Math.min(1000, Number(s.weightKg) || 0)),
+        reps: Math.max(1, Math.min(300, Math.round(Number(s.reps) || 1))),
+      }));
+      return {
+        exerciseId: ex.exerciseId,
+        targetSets: plannedSets.length,
+        targetReps: plannedSets[0]?.reps ?? 10,
+        restSec: Math.max(15, Math.min(300, Math.round(Number(ex.restSec) || 75))),
+        plannedSets,
+      };
+    });
+
+    const payload = {
+      name: this.tplName.trim(),
+      description: this.tplDesc.trim() || 'Custom template',
+      exercises,
+    };
+
+    const editId = this.editingTemplateId();
+    const req$ = editId ? this.api.updateTemplate(editId, payload) : this.api.createTemplate(payload);
 
     this.savingTemplate.set(true);
     this.tplError.set('');
-    this.api
-      .createTemplate({
-        name: this.tplName.trim(),
-        description: this.tplDesc.trim() || 'Custom template',
-        exercises,
-      })
-      .subscribe({
-        next: () => {
-          this.savingTemplate.set(false);
-          this.showTemplateModal.set(false);
-          this.activeTab.set('templates');
-          this.loadDashboard(true);
-        },
-        error: (err) => {
-          this.savingTemplate.set(false);
-          this.tplError.set(err?.error?.detail ?? this.i18n.t('common.saveError'));
-        },
-      });
+    req$.subscribe({
+      next: () => {
+        this.savingTemplate.set(false);
+        this.closeTemplateModal();
+        this.activeTab.set('templates');
+        this.loadDashboard(true);
+      },
+      error: (err) => {
+        this.savingTemplate.set(false);
+        this.tplError.set(err?.error?.detail ?? this.i18n.t('common.saveError'));
+      },
+    });
   }
 }

@@ -133,6 +133,7 @@ for (int attempt = 1; attempt <= maxAttempts; attempt++)
     try
     {
         await db.Database.EnsureCreatedAsync();
+        await db.EnsureSchemaUpgradesAsync();
         if (seedEnabled)
         {
             await seeder.SeedAsync();

@@ -33,6 +33,10 @@ public class TemplatesController : ControllerBase
         return CreatedAtAction(nameof(Prepare), new { id = created.Id }, created);
     }
 
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<WorkoutTemplateDto>> Update(Guid id, [FromBody] CreateWorkoutTemplateRequest request, CancellationToken ct)
+        => Ok(await _workoutService.UpdateTemplateAsync(User.GetUserId(), id, request, ct));
+
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
