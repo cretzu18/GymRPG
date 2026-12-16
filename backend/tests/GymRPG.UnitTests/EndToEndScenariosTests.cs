@@ -45,9 +45,11 @@ public class EndToEndScenariosTests : IDisposable
             new CompetitiveGamificationStrategy()
         });
 
+        var weeklyQuestService = new WeeklyQuestService(_uow, _queries);
+
         _leaderboardService = new LeaderboardService(_uow, _queries, xpService);
-        _workoutService = new WorkoutService(_uow, _queries, xpService, rewardService, strategyResolver);
-        _profileService = new ProfileService(_uow, _queries, xpService, rewardService, strategyResolver, _leaderboardService);
+        _workoutService = new WorkoutService(_uow, _queries, xpService, rewardService, strategyResolver, weeklyQuestService);
+        _profileService = new ProfileService(_uow, _queries, xpService, rewardService, strategyResolver, _leaderboardService, weeklyQuestService);
         _trainerService = new TrainerService(_uow, _queries, privacyGuard, xpService);
         _adminService = new AdminExerciseService(_uow, _queries, xpService);
 
@@ -438,6 +440,53 @@ public class EndToEndScenariosTests : IDisposable
         var dashAfterDelete = await _profileService.GetDashboardAsync(athlete.Id);
         Assert.DoesNotContain(dashAfterDelete.Quests, q => q.Id == completable.Id || q.Id == incomplete.Id);
         Assert.Equal(xpBeforeClaim + 250, dashAfterDelete.User.TotalXp);
+    }
+
+    [Fact]
+    public async Task WeeklyQuests_AutoGenerateThreeTailoredQuests_IdempotentAndNonDeletable()
+    {
+        var athlete = await _db.Users.FirstAsync(u => u.Email == "sportiv.privat@gymrpg.ro");
+
+        // 1. Prima accesare a Dashboard-ului generează 3 misiuni săptămânale
+        var dash1 = await _profileService.GetDashboardAsync(athlete.Id);
+        var weekly1 = dash1.Quests.Where(q => q.IsSystemWeekly).ToList();
+        Assert.Equal(3, weekly1.Count);
+        Assert.All(weekly1, q =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(q.WeekKey));
+            Assert.NotNull(q.ExpiresAtUtc);
+            Assert.True(q.ExpiresAtUtc > DateTime.UtcNow);
+        });
+
+        // Una dintre ele vizează automat grupa musculară cea mai slabă pe Radar (Picioare = 3)
+        Assert.Contains(weekly1, q => q.Type == "Volume" && q.MuscleGroupId == 3);
+        Assert.Contains(weekly1, q => q.Type == "Timer");
+        Assert.Contains(weekly1, q => q.Type == "Volume" && q.MuscleGroupId == null);
+
+        // 2. A doua accesare NU dublează misiunile săptămânale
+        var dash2 = await _profileService.GetDashboardAsync(athlete.Id);
+        Assert.Equal(3, dash2.Quests.Count(q => q.IsSystemWeekly));
+
+        // 3. Misiunile săptămânale nu pot fi șterse de utilizator
+        var timerWeekly = weekly1.First(q => q.Type == "Timer");
+        await Assert.ThrowsAsync<ValidationException>(() => _profileService.DeletePersonalQuestAsync(athlete.Id, timerWeekly.Id));
+
+        // 4. O sesiune cu 100% cronometru completează misiunea săptămânală de cronometru și permite revendicarea XP-ului
+        var anyEx = await _db.Exercises.FirstAsync(e => e.IsActive && !e.IsTimed);
+        var summary = await _workoutService.CompleteWorkoutAsync(athlete.Id, new CompleteWorkoutRequest(
+            null,
+            "Weekly Timer Run",
+            DateTime.UtcNow.AddMinutes(-15),
+            900,
+            new List<CompleteWorkoutSetRequest>
+            {
+                new(anyEx.Id, 1, 50, 10, 30, anyEx.DefaultRestSec)
+            }));
+
+        Assert.Contains(summary.CompletedQuests, q => q.QuestId == timerWeekly.Id);
+        var claimed = await _profileService.ClaimPersonalQuestRewardAsync(athlete.Id, timerWeekly.Id);
+        Assert.Equal(200, claimed.XpAwarded);
+        Assert.True(claimed.Quest.IsRewardClaimed);
     }
 
     public void Dispose()

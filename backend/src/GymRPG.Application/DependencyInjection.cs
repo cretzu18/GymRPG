@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddSingleton<IGamificationStrategyResolver, GamificationStrategyResolver>();
 
         // Servicii de orchestrare (Use Cases)
+        services.AddScoped<IWeeklyQuestService, WeeklyQuestService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IWorkoutService, WorkoutService>();
         services.AddScoped<IProfileService, ProfileService>();

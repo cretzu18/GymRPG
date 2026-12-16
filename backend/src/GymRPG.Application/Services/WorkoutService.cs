@@ -35,19 +35,22 @@ public class WorkoutService : IWorkoutService
     private readonly IXpCalculationService _xpService;
     private readonly ISymbolicRewardService _rewardService;
     private readonly IGamificationStrategyResolver _strategyResolver;
+    private readonly IWeeklyQuestService _weeklyQuestService;
 
     public WorkoutService(
         IUnitOfWork uow,
         IGymRpgQueries queries,
         IXpCalculationService xpService,
         ISymbolicRewardService rewardService,
-        IGamificationStrategyResolver strategyResolver)
+        IGamificationStrategyResolver strategyResolver,
+        IWeeklyQuestService weeklyQuestService)
     {
         _uow = uow;
         _queries = queries;
         _xpService = xpService;
         _rewardService = rewardService;
         _strategyResolver = strategyResolver;
+        _weeklyQuestService = weeklyQuestService;
     }
 
     public async Task<IReadOnlyList<MuscleGroupDto>> GetMuscleGroupsAsync(CancellationToken ct = default)
@@ -303,6 +306,8 @@ public class WorkoutService : IWorkoutService
         await userLock.WaitAsync(ct);
         try
         {
+            await _weeklyQuestService.EnsureWeeklyQuestsForUserAsync(userId, ct);
+
             return await _uow.ExecuteInTransactionAsync(async token =>
             {
                 var user = await _uow.Users.GetByIdAsync(userId, token)

@@ -99,7 +99,10 @@ internal static class DomainMappers
         q.IsCompleted,
         q.CompletedAtUtc,
         q.IsRewardClaimed,
-        q.ClaimedAtUtc);
+        q.ClaimedAtUtc,
+        q.IsSystemWeekly,
+        q.WeekKey,
+        q.ExpiresAtUtc);
 
     public static UnlockedBadgeDto MapBadge(SymbolicBadge b, bool isEquipped, DateTime? unlockedAtUtc) => new(
         b.Id,

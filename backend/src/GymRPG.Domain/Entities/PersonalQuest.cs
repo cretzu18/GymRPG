@@ -15,6 +15,9 @@ public class PersonalQuest
     public int XpReward { get; set; }
     public bool IsCompleted { get; set; }
     public bool IsRewardClaimed { get; set; }
+    public bool IsSystemWeekly { get; set; }
+    public string? WeekKey { get; set; }
+    public DateTime? ExpiresAtUtc { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime? CompletedAtUtc { get; set; }
     public DateTime? ClaimedAtUtc { get; set; }

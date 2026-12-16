@@ -245,26 +245,93 @@ interface TemplateDraftExercise {
           </section>
         }
 
-        <!-- Sub-tab 2: Misiuni Personale -->
+        <!-- Sub-tab 2: Misiuni (Săptămânale Aplicație + Personale) -->
         @if (activeTab() === 'quests') {
-          <section class="space-y-4 animate-[rise_0.25s_ease_both]">
-            <div class="flex items-center justify-between px-1">
-              <h2 class="eyebrow text-iron-300">{{ i18n.t('dash.quests') }}</h2>
-              <button
-                type="button"
-                (click)="openQuestModal()"
-                class="font-display font-bold uppercase text-xs tracking-wider text-ice hover:text-white">
-                {{ i18n.t('dash.newQuest') }}
-              </button>
-            </div>
-
-            @if (d.quests.length === 0) {
-              <div class="card p-8 text-center text-xs text-iron-400">
-                {{ i18n.t('dash.noQuests') }}
-              </div>
-            } @else {
+          <section class="space-y-6 animate-[rise_0.25s_ease_both]">
+            <!-- Weekly App Quests -->
+            @if (weeklyQuests().length > 0) {
               <div class="space-y-3.5">
-                @for (q of sortedQuests(); track q.id) {
+                <div class="flex items-center justify-between px-1 gap-2">
+                  <h2 class="eyebrow text-ice">{{ i18n.t('dash.weeklyQuestsTitle') }}</h2>
+                  @if (weeklyQuests()[0].expiresAtUtc; as exp) {
+                    <span class="chip chip-ice">⏱ {{ formatExpiry(exp) }}</span>
+                  }
+                </div>
+
+                @for (q of weeklyQuests(); track q.id) {
+                  <div
+                    class="card p-5 space-y-3.5 transition"
+                    [class]="q.isCompleted && !q.isRewardClaimed
+                      ? '!border-gold/70 shadow-[0_0_26px_-8px_rgba(255,200,61,0.35)]'
+                      : q.isCompleted
+                        ? '!border-volt/45'
+                        : '!border-ice/30'">
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <span class="chip chip-ice">{{ i18n.t('dash.weeklyBadge') }}</span>
+                          @if (q.muscleGroupName) {
+                            <span class="chip chip-iron">{{ i18n.muscleName(q.muscleGroupName) }}</span>
+                          }
+                        </div>
+                        <div class="text-base font-bold text-white mt-2">{{ q.title }}</div>
+                        <p class="text-xs text-iron-400 mt-1 leading-relaxed">{{ q.description }}</p>
+                      </div>
+                      <div class="shrink-0">
+                        @if (q.isCompleted && !q.isRewardClaimed) {
+                          <span class="chip chip-gold">{{ i18n.t('dash.readyToClaim') }}</span>
+                        } @else if (q.isCompleted && q.isRewardClaimed) {
+                          <span class="chip chip-volt">{{ i18n.t('dash.claimed', { xp: q.xpReward }) }}</span>
+                        } @else {
+                          <span class="chip chip-gold">+{{ q.xpReward }} XP</span>
+                        }
+                      </div>
+                    </div>
+
+                    <div>
+                      <div class="flex justify-between text-xs text-iron-400 mb-2">
+                        <span>{{ i18n.t('dash.progress') }}: <strong class="text-iron-200">{{ q.currentProgress }}</strong> / {{ q.targetValue }}</span>
+                        <span class="num text-base" [class]="q.isCompleted && !q.isRewardClaimed ? 'text-gold' : 'text-ice'">
+                          {{ q.progressPercent }}%
+                        </span>
+                      </div>
+                      <div class="bar">
+                        <span [style.width.%]="q.progressPercent"></span>
+                      </div>
+                    </div>
+
+                    @if (q.isCompleted && !q.isRewardClaimed) {
+                      <button
+                        type="button"
+                        [disabled]="claimingQuestId() === q.id"
+                        (click)="claimQuestReward(q)"
+                        class="btn btn-gold btn-shine w-full py-3 text-sm tracking-wider">
+                        {{ claimingQuestId() === q.id ? i18n.t('dash.claiming') : i18n.t('dash.claimXpBtn', { xp: q.xpReward }) }}
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- Personal & Coach Quests -->
+            <div class="space-y-3.5">
+              <div class="flex items-center justify-between px-1">
+                <h2 class="eyebrow text-iron-300">{{ i18n.t('dash.personalQuestsTitle') }}</h2>
+                <button
+                  type="button"
+                  (click)="openQuestModal()"
+                  class="font-display font-bold uppercase text-xs tracking-wider text-volt hover:text-volt-300">
+                  {{ i18n.t('dash.newQuest') }}
+                </button>
+              </div>
+
+              @if (personalQuests().length === 0) {
+                <div class="card p-7 text-center text-xs text-iron-400">
+                  {{ i18n.t('dash.noPersonalQuests') }}
+                </div>
+              } @else {
+                @for (q of personalQuests(); track q.id) {
                   <div
                     class="card p-5 space-y-3.5 transition"
                     [class]="q.isCompleted && !q.isRewardClaimed
@@ -323,8 +390,8 @@ interface TemplateDraftExercise {
                     }
                   </div>
                 }
-              </div>
-            }
+              }
+            </div>
           </section>
         }
 
@@ -783,13 +850,26 @@ export class DashboardComponent implements OnInit {
     () => (this.data()?.quests ?? []).filter((q) => q.isCompleted && !q.isRewardClaimed).length
   );
 
-  readonly sortedQuests = computed(() => {
-    const quests = this.data()?.quests ?? [];
-    return [...quests].sort((a, b) => {
+  readonly weeklyQuests = computed(() => this.sortQuestList((this.data()?.quests ?? []).filter((q) => q.isSystemWeekly)));
+  readonly personalQuests = computed(() => this.sortQuestList((this.data()?.quests ?? []).filter((q) => !q.isSystemWeekly)));
+
+  private sortQuestList(list: PersonalQuestDto[]): PersonalQuestDto[] {
+    return [...list].sort((a, b) => {
       const rank = (q: PersonalQuestDto) => (q.isCompleted && !q.isRewardClaimed ? 0 : !q.isCompleted ? 1 : 2);
       return rank(a) - rank(b);
     });
-  });
+  }
+
+  formatExpiry(expiresAtUtc?: string | null): string {
+    if (!expiresAtUtc) return '';
+    const diffMs = Math.max(0, new Date(expiresAtUtc).getTime() - Date.now());
+    const hours = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60)));
+    if (hours < 24) {
+      return this.i18n.t('dash.weeklyExpiresHours', { hours });
+    }
+    const days = Math.ceil(hours / 24);
+    return this.i18n.t('dash.weeklyExpiresDays', { days });
+  }
 
   readonly showQuestModal = signal(false);
   readonly savingQuest = signal(false);

@@ -268,6 +268,9 @@ export interface PersonalQuestDto {
   completedAtUtc?: string | null;
   isRewardClaimed: boolean;
   claimedAtUtc?: string | null;
+  isSystemWeekly: boolean;
+  weekKey?: string | null;
+  expiresAtUtc?: string | null;
 }
 
 export interface ClaimQuestRewardResponse {

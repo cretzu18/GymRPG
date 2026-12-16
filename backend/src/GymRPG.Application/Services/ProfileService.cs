@@ -29,6 +29,7 @@ public class ProfileService : IProfileService
     private readonly ISymbolicRewardService _rewardService;
     private readonly IGamificationStrategyResolver _strategyResolver;
     private readonly ILeaderboardService _leaderboardService;
+    private readonly IWeeklyQuestService _weeklyQuestService;
 
     public ProfileService(
         IUnitOfWork uow,
@@ -36,7 +37,8 @@ public class ProfileService : IProfileService
         IXpCalculationService xpService,
         ISymbolicRewardService rewardService,
         IGamificationStrategyResolver strategyResolver,
-        ILeaderboardService leaderboardService)
+        ILeaderboardService leaderboardService,
+        IWeeklyQuestService weeklyQuestService)
     {
         _uow = uow;
         _queries = queries;
@@ -44,12 +46,16 @@ public class ProfileService : IProfileService
         _rewardService = rewardService;
         _strategyResolver = strategyResolver;
         _leaderboardService = leaderboardService;
+        _weeklyQuestService = weeklyQuestService;
     }
 
     public async Task<DashboardDto> GetDashboardAsync(Guid userId, CancellationToken ct = default)
     {
         var user = await _uow.Users.GetByIdAsync(userId, ct)
             ?? throw new NotFoundException(nameof(User), userId);
+
+        if (user.Role == UserRole.Athlete)
+            await _weeklyQuestService.EnsureWeeklyQuestsForUserAsync(userId, ct);
 
         var progress = await _queries.GetUserMuscleProgressAsync(userId, track: false, ct);
         var quests = await _queries.GetUserQuestsWithMusclesAsync(userId, track: false, ct);
@@ -311,6 +317,9 @@ public class ProfileService : IProfileService
 
         if (quest.UserId != userId)
             throw new ForbiddenAccessException("Nu puteți șterge misiunea altui utilizator.");
+
+        if (quest.IsSystemWeekly)
+            throw new ValidationException("Misiunile săptămânale ale aplicației nu pot fi șterse — se resetează automat lunea.");
 
         _uow.PersonalQuests.Remove(quest);
         await _uow.SaveChangesAsync(ct);

@@ -67,8 +67,10 @@ public class AppDbContext : DbContext
             e.Property(x => x.Title).HasMaxLength(160).IsRequired();
             e.Property(x => x.Description).HasMaxLength(400);
             e.Property(x => x.Type).HasConversion<string>().HasMaxLength(24);
+            e.Property(x => x.WeekKey).HasMaxLength(16);
 
             e.HasIndex(x => new { x.UserId, x.IsCompleted });
+            e.HasIndex(x => new { x.UserId, x.WeekKey });
 
             e.HasOne(x => x.User)
                 .WithMany(u => u.PersonalQuests)
@@ -272,6 +274,16 @@ public class AppDbContext : DbContext
                         @"ALTER TABLE ""PersonalQuests"" ADD COLUMN IF NOT EXISTS ""ClaimedAtUtc"" timestamp with time zone NULL;",
                         ct);
                 }
+
+                await Database.ExecuteSqlRawAsync(
+                    @"ALTER TABLE ""PersonalQuests"" ADD COLUMN IF NOT EXISTS ""IsSystemWeekly"" boolean NOT NULL DEFAULT FALSE;",
+                    ct);
+                await Database.ExecuteSqlRawAsync(
+                    @"ALTER TABLE ""PersonalQuests"" ADD COLUMN IF NOT EXISTS ""WeekKey"" character varying(16) NULL;",
+                    ct);
+                await Database.ExecuteSqlRawAsync(
+                    @"ALTER TABLE ""PersonalQuests"" ADD COLUMN IF NOT EXISTS ""ExpiresAtUtc"" timestamp with time zone NULL;",
+                    ct);
             }
             finally
             {
@@ -321,6 +333,25 @@ public class AppDbContext : DbContext
                 {
                     await using var alterCmd = conn.CreateCommand();
                     alterCmd.CommandText = @"ALTER TABLE ""PersonalQuests"" ADD COLUMN ""ClaimedAtUtc"" TEXT NULL;";
+                    await alterCmd.ExecuteNonQueryAsync(ct);
+                }
+
+                if (!await SqliteColumnExistsAsync(conn, "PersonalQuests", "IsSystemWeekly", ct))
+                {
+                    await using var alterCmd = conn.CreateCommand();
+                    alterCmd.CommandText = @"ALTER TABLE ""PersonalQuests"" ADD COLUMN ""IsSystemWeekly"" INTEGER NOT NULL DEFAULT 0;";
+                    await alterCmd.ExecuteNonQueryAsync(ct);
+                }
+                if (!await SqliteColumnExistsAsync(conn, "PersonalQuests", "WeekKey", ct))
+                {
+                    await using var alterCmd = conn.CreateCommand();
+                    alterCmd.CommandText = @"ALTER TABLE ""PersonalQuests"" ADD COLUMN ""WeekKey"" TEXT NULL;";
+                    await alterCmd.ExecuteNonQueryAsync(ct);
+                }
+                if (!await SqliteColumnExistsAsync(conn, "PersonalQuests", "ExpiresAtUtc", ct))
+                {
+                    await using var alterCmd = conn.CreateCommand();
+                    alterCmd.CommandText = @"ALTER TABLE ""PersonalQuests"" ADD COLUMN ""ExpiresAtUtc"" TEXT NULL;";
                     await alterCmd.ExecuteNonQueryAsync(ct);
                 }
             }

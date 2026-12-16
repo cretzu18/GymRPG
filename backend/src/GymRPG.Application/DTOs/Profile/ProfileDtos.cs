@@ -29,7 +29,10 @@ public record PersonalQuestDto(
     bool IsCompleted,
     DateTime? CompletedAtUtc,
     bool IsRewardClaimed = false,
-    DateTime? ClaimedAtUtc = null
+    DateTime? ClaimedAtUtc = null,
+    bool IsSystemWeekly = false,
+    string? WeekKey = null,
+    DateTime? ExpiresAtUtc = null
 );
 
 public record ClaimQuestRewardResponse(
