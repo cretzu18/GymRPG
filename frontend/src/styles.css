@@ -66,6 +66,16 @@
   }
 }
 
+@keyframes pulse-ember {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 107, 44, 0.32), 0 24px 64px -20px rgba(0, 0, 0, 0.9);
+  }
+  50% {
+    box-shadow: 0 0 36px 4px rgba(255, 107, 44, 0.28), 0 24px 64px -20px rgba(0, 0, 0, 0.9);
+  }
+}
+
 @keyframes flicker {
   0%,
   100% {
@@ -577,6 +587,22 @@
   animation: pulse-pr 1.6s ease-in-out infinite;
 }
 
+.animate-exec-glow {
+  animation: pulse-ember 2.2s ease-in-out infinite;
+}
+
+.exec-popout-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.85rem;
+  background: radial-gradient(circle at 50% 35%, rgba(255, 107, 44, 0.14), rgba(4, 5, 6, 0.92) 70%);
+  backdrop-filter: blur(12px);
+}
+
 .animate-flicker {
   animation: flicker 1.8s ease-in-out infinite;
   transform-origin: 50% 90%;
@@ -712,6 +738,10 @@ html[data-theme="light"] .sheet {
   background: #ffffff;
   border: 1px solid #cbd5e1;
   box-shadow: 0 24px 60px -20px rgba(15, 23, 42, 0.35);
+}
+
+html[data-theme="light"] .exec-popout-backdrop {
+  background: radial-gradient(circle at 50% 35%, rgba(217, 78, 15, 0.12), rgba(15, 23, 42, 0.65) 75%);
 }
 
 html[data-theme="light"] .field {

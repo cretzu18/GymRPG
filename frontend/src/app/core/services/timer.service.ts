@@ -46,6 +46,7 @@ export class TimerService {
   private wakeLockSentinel: WakeLockSentinelLike | null = null;
   private autoCycleEnabled = true;
   private restEnteredFromAutoExec = false;
+  private lastCountdownCueSec: number | null = null;
   private readonly _phaseCompleted$ = new Subject<'execution' | 'rest'>();
 
   readonly phaseCompleted$ = this._phaseCompleted$.asObservable();
@@ -110,6 +111,14 @@ export class TimerService {
   }
 
   /**
+   * Tempo realist (secunde per repetare) în funcție de complexitatea biomecanică (Ci).
+   */
+  static getSecPerRep(effortCoeff: number): number {
+    const coeff = Number(effortCoeff) || 1.0;
+    return coeff >= 1.3 ? 4.0 : coeff >= 1.1 ? 3.5 : coeff >= 0.95 ? 3.0 : 2.5;
+  }
+
+  /**
    * Calculează durata estimată de execuție (secunde) pe baza biomecanicii exercițiului (Ci / izometric)
    * și a numărului de repetări (sau a duratei țintă pentru exercițiile cronometrate).
    */
@@ -124,11 +133,7 @@ export class TimerService {
     }
 
     const safeReps = Math.max(1, Math.round(Number(params.reps) || 1));
-    const coeff = Number(params.effortCoeff) || 1.0;
-
-    // Tempo realist per repetare în funcție de complexitatea biomecanică (Ci)
-    const secPerRep =
-      coeff >= 1.3 ? 4.0 : coeff >= 1.1 ? 3.5 : coeff >= 0.95 ? 3.0 : 2.5;
+    const secPerRep = TimerService.getSecPerRep(params.effortCoeff);
 
     return Math.max(10, Math.round(safeReps * secPerRep));
   }
@@ -162,6 +167,7 @@ export class TimerService {
     this.mode.set('execution');
     this.isPaused.set(false);
     this.restEnteredFromAutoExec = false;
+    this.lastCountdownCueSec = null;
     this.startedAtMs.set(Date.now());
     this.elapsedSec.set(0);
     this.persist();
@@ -180,11 +186,45 @@ export class TimerService {
     this.mode.set('rest');
     this.isPaused.set(false);
     this.restEnteredFromAutoExec = false;
+    this.lastCountdownCueSec = null;
     this.startedAtMs.set(Date.now());
     this.elapsedSec.set(0);
     this.persist();
     this.ensureTicking();
     void this.acquireWakeLock();
+  }
+
+  /**
+   * Ajustează rapid durata execuției active (ex. +10s pentru un tempo mai lent sau repetări suplimentare).
+   */
+  adjustExecutionTime(deltaSec: number): void {
+    if (this.mode() !== 'execution') return;
+
+    const currentElapsed = this.isPaused()
+      ? this.elapsedSec()
+      : Math.max(0, Math.floor((Date.now() - this.startedAtMs()) / 1000));
+
+    const nextTarget = Math.min(600, Math.max(5, this.targetExecutionSec() + deltaSec));
+    this.targetExecutionSec.set(nextTarget);
+    this.lastCountdownCueSec = null;
+
+    if (currentElapsed >= nextTarget) {
+      this.lastExecutionSec.set(Math.max(1, currentElapsed));
+      this.mode.set('rest');
+      this.isPaused.set(false);
+      this.restEnteredFromAutoExec = true;
+      this.startedAtMs.set(Date.now());
+      this.elapsedSec.set(0);
+      this.persist();
+      this.ensureTicking();
+      void this.acquireWakeLock();
+      this.playCue('execution');
+      this._phaseCompleted$.next('execution');
+      return;
+    }
+
+    this.elapsedSec.set(currentElapsed);
+    this.persist();
   }
 
   /**
@@ -199,6 +239,7 @@ export class TimerService {
 
     const nextTarget = Math.min(600, Math.max(15, this.targetRestSec() + deltaSec));
     this.targetRestSec.set(nextTarget);
+    this.lastCountdownCueSec = null;
 
     if (currentElapsed >= nextTarget) {
       this.lastRestTakenSec.set(currentElapsed);
@@ -282,6 +323,7 @@ export class TimerService {
           : targetRestSec;
 
     this.restEnteredFromAutoExec = false;
+    this.lastCountdownCueSec = null;
     this.lastExecutionSec.set(measuredExec);
     this.lastRestTakenSec.set(null);
 
@@ -311,6 +353,7 @@ export class TimerService {
   stop(): void {
     this.mode.set('idle');
     this.isPaused.set(false);
+    this.lastCountdownCueSec = null;
     this.startedAtMs.set(0);
     this.elapsedSec.set(0);
     this.targetRestSec.set(TimerService.DEFAULT_REST_SEC);
@@ -322,6 +365,7 @@ export class TimerService {
   reset(): void {
     this.mode.set('idle');
     this.isPaused.set(false);
+    this.lastCountdownCueSec = null;
     this.startedAtMs.set(0);
     this.elapsedSec.set(0);
     this.targetExecutionSec.set(TimerService.DEFAULT_EXECUTION_SEC);
@@ -376,6 +420,45 @@ export class TimerService {
     }
   }
 
+  /**
+   * Semnal audio + vibrație subtilă pentru ultimele 3 secunde (3-2-1), util când telefonul nu e în mână.
+   */
+  private playCountdownTick(): void {
+    if (!this.settings.timerSoundEnabled()) return;
+
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(30);
+      }
+    } catch {
+      // ignore vibration errors
+    }
+
+    try {
+      if (typeof window === 'undefined') return;
+      const AudioCtx =
+        window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 520;
+      gain.gain.setValueAtTime(0.045, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.09);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.1);
+      osc.onended = () => {
+        void ctx.close();
+      };
+    } catch {
+      // ignore audio autoplay restrictions
+    }
+  }
+
   private ensureTicking(): void {
     if (this.tickSub) return;
     this.tickSub = interval(250).subscribe(() => {
@@ -391,6 +474,7 @@ export class TimerService {
         this.lastExecutionSec.set(this.targetExecutionSec());
         this.mode.set('rest');
         this.restEnteredFromAutoExec = true;
+        this.lastCountdownCueSec = null;
         this.startedAtMs.set(Date.now());
         this.elapsedSec.set(0);
         this.persist();
@@ -401,6 +485,7 @@ export class TimerService {
 
       if (currentMode === 'rest' && diffSec >= this.targetRestSec()) {
         this.lastRestTakenSec.set(this.targetRestSec());
+        this.lastCountdownCueSec = null;
         if (this.autoCycleEnabled) {
           this.mode.set('execution');
           this.startedAtMs.set(Date.now());
@@ -412,6 +497,13 @@ export class TimerService {
         this.playCue('rest');
         this._phaseCompleted$.next('rest');
         return;
+      }
+
+      const targetSec = currentMode === 'execution' ? this.targetExecutionSec() : this.targetRestSec();
+      const remaining = targetSec - diffSec;
+      if (remaining >= 1 && remaining <= 3 && this.lastCountdownCueSec !== remaining) {
+        this.lastCountdownCueSec = remaining;
+        this.playCountdownTick();
       }
 
       this.elapsedSec.set(diffSec);
