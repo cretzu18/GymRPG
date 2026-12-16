@@ -59,27 +59,8 @@ public class SelfGamificationStrategy : IGamificationStrategy
         double sessionTimerCompliance,
         IReadOnlyDictionary<int, double> sessionVolumeByPrimaryMuscle)
     {
-        int nextStreak = ComputeNextStreak(currentStreak, lastSessionCompletedAtUtc, completedAtUtc);
-        int bonusXp = 0;
-
-        foreach (var quest in activeQuests.Where(q => !q.IsCompleted))
-        {
-            double projectedProgress = quest.Type switch
-            {
-                QuestType.Volume => Math.Round(
-                    quest.CurrentProgress + (quest.MuscleGroupId.HasValue
-                        ? (sessionVolumeByPrimaryMuscle.TryGetValue(quest.MuscleGroupId.Value, out var v) ? v : 0)
-                        : sessionVolumeByPrimaryMuscle.Values.Sum()), 1),
-                QuestType.Timer => Math.Max(quest.CurrentProgress, sessionTimerCompliance),
-                QuestType.Streak => nextStreak,
-                _ => quest.CurrentProgress
-            };
-
-            if (projectedProgress >= quest.TargetValue)
-                bonusXp += quest.XpReward;
-        }
-
-        return bonusXp;
+        // Recompensa XP a misiunilor finalizate este revendicată explicit de sportiv din tab-ul Acasă -> Misiuni.
+        return 0;
     }
 
     internal static (List<CompletedQuestDto> Completed, int BonusXp) UpdateStreakAndQuests(GamificationContext context)
@@ -115,8 +96,8 @@ public class SelfGamificationStrategy : IGamificationStrategy
             {
                 quest.CurrentProgress = quest.TargetValue;
                 quest.IsCompleted = true;
+                quest.IsRewardClaimed = false;
                 quest.CompletedAtUtc = DateTime.UtcNow;
-                bonusXp += quest.XpReward;
                 completed.Add(new CompletedQuestDto(quest.Id, quest.Title, quest.XpReward));
             }
         }

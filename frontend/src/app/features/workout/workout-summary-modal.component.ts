@@ -84,15 +84,16 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
 
           @if (summary.completedQuests.length > 0) {
             <div>
-              <h3 class="eyebrow text-volt mb-1.5">{{ i18n.t('sum.completedQuests') }}</h3>
+              <h3 class="eyebrow text-gold mb-1.5">{{ i18n.t('sum.completedQuests') }}</h3>
               <div class="space-y-1.5">
                 @for (q of summary.completedQuests; track q.questId) {
-                  <div class="px-3 py-2 rounded-xl bg-volt/10 border border-volt/40 flex items-center justify-between text-xs">
-                    <span class="text-white font-semibold">✓ {{ q.title }}</span>
-                    <span class="num text-base text-volt">+{{ q.xpReward }} XP</span>
+                  <div class="px-3 py-2 rounded-xl bg-gold/10 border border-gold/45 flex items-center justify-between text-xs">
+                    <span class="text-white font-semibold">🏆 {{ q.title }}</span>
+                    <span class="num text-base text-gold">+{{ q.xpReward }} XP</span>
                   </div>
                 }
               </div>
+              <p class="text-[11px] text-gold/90 mt-1.5">{{ i18n.t('sum.claimInHomeHint') }}</p>
             </div>
           }
 

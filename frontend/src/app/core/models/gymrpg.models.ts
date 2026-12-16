@@ -266,6 +266,15 @@ export interface PersonalQuestDto {
   xpReward: number;
   isCompleted: boolean;
   completedAtUtc?: string | null;
+  isRewardClaimed: boolean;
+  claimedAtUtc?: string | null;
+}
+
+export interface ClaimQuestRewardResponse {
+  quest: PersonalQuestDto;
+  user: CurrentUser;
+  xpAwarded: number;
+  avatarTierUpgraded: boolean;
 }
 
 export interface CreatePersonalQuestRequest {

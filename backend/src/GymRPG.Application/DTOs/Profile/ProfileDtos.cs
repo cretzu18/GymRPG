@@ -27,7 +27,16 @@ public record PersonalQuestDto(
     double ProgressPercent,
     int XpReward,
     bool IsCompleted,
-    DateTime? CompletedAtUtc
+    DateTime? CompletedAtUtc,
+    bool IsRewardClaimed = false,
+    DateTime? ClaimedAtUtc = null
+);
+
+public record ClaimQuestRewardResponse(
+    PersonalQuestDto Quest,
+    CurrentUserDto User,
+    int XpAwarded,
+    bool AvatarTierUpgraded
 );
 
 public record CreatePersonalQuestRequest(

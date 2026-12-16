@@ -47,7 +47,7 @@ public class EndToEndScenariosTests : IDisposable
 
         _leaderboardService = new LeaderboardService(_uow, _queries, xpService);
         _workoutService = new WorkoutService(_uow, _queries, xpService, rewardService, strategyResolver);
-        _profileService = new ProfileService(_uow, _queries, xpService, strategyResolver, _leaderboardService);
+        _profileService = new ProfileService(_uow, _queries, xpService, rewardService, strategyResolver, _leaderboardService);
         _trainerService = new TrainerService(_uow, _queries, privacyGuard, xpService);
         _adminService = new AdminExerciseService(_uow, _queries, xpService);
 
@@ -370,6 +370,74 @@ public class EndToEndScenariosTests : IDisposable
         await _workoutService.DeleteTemplateAsync(athlete.Id, created.Id);
         var mine = await _workoutService.GetUserTemplatesAsync(athlete.Id);
         Assert.DoesNotContain(mine, t => t.Id == created.Id);
+    }
+
+    [Fact]
+    public async Task Quests_CompleteClaimAndDelete_AwardsXpOnlyOnClaimAndSupportsAbandon()
+    {
+        var athlete = await _db.Users.FirstAsync(u => u.Email == "sportiv.privat@gymrpg.ro");
+        var otherAthlete = await _db.Users.FirstAsync(u => u.Role == GymRPG.Domain.Enums.UserRole.Athlete && u.Id != athlete.Id);
+        var chestEx = await _db.Exercises.FirstAsync(e => e.IsActive && e.ExerciseMuscleGroups.Any(m => m.IsPrimary && m.MuscleGroupId == 1));
+
+        // 1. Creează o misiune ușor de terminat (volum 500 kg Piept, 250 XP) și una neterminată
+        var completable = await _profileService.CreatePersonalQuestAsync(athlete.Id, new CreatePersonalQuestRequest(
+            "Volum Rapid Piept",
+            "500 kg la piept",
+            GymRPG.Domain.Enums.QuestType.Volume,
+            1,
+            500,
+            250));
+        var incomplete = await _profileService.CreatePersonalQuestAsync(athlete.Id, new CreatePersonalQuestRequest(
+            "Misiune Lungă Abandonată",
+            "50.000 kg",
+            GymRPG.Domain.Enums.QuestType.Volume,
+            1,
+            50000,
+            400));
+
+        // Nu se poate revendica o misiune neterminată
+        await Assert.ThrowsAsync<ValidationException>(() => _profileService.ClaimPersonalQuestRewardAsync(athlete.Id, completable.Id));
+
+        // 2. Finalizează un antrenament care completează misiunea -> XP-ul misiunii NU se adaugă automat
+        var summary = await _workoutService.CompleteWorkoutAsync(athlete.Id, new CompleteWorkoutRequest(
+            null,
+            "Test Quest Claim",
+            DateTime.UtcNow.AddMinutes(-20),
+            1200,
+            new List<CompleteWorkoutSetRequest>
+            {
+                new(chestEx.Id, 1, 60, 10, 30, 75) // 600 kg >= 500 kg
+            }));
+
+        Assert.Equal(0, summary.QuestBonusXp);
+        Assert.Contains(summary.CompletedQuests, q => q.QuestId == completable.Id);
+
+        var dashBeforeClaim = await _profileService.GetDashboardAsync(athlete.Id);
+        var readyQuest = dashBeforeClaim.Quests.First(q => q.Id == completable.Id);
+        Assert.True(readyQuest.IsCompleted);
+        Assert.False(readyQuest.IsRewardClaimed);
+        int xpBeforeClaim = dashBeforeClaim.User.TotalXp;
+
+        // Alt sportiv nu poate revendica sau șterge misiunea
+        await Assert.ThrowsAsync<ForbiddenAccessException>(() => _profileService.ClaimPersonalQuestRewardAsync(otherAthlete.Id, completable.Id));
+        await Assert.ThrowsAsync<ForbiddenAccessException>(() => _profileService.DeletePersonalQuestAsync(otherAthlete.Id, incomplete.Id));
+
+        // 3. Revendică XP-ul misiunii finalizate
+        var claimRes = await _profileService.ClaimPersonalQuestRewardAsync(athlete.Id, completable.Id);
+        Assert.Equal(250, claimRes.XpAwarded);
+        Assert.True(claimRes.Quest.IsRewardClaimed);
+        Assert.Equal(xpBeforeClaim + 250, claimRes.User.TotalXp);
+
+        // Revendicarea dublă este respinsă
+        await Assert.ThrowsAsync<ValidationException>(() => _profileService.ClaimPersonalQuestRewardAsync(athlete.Id, completable.Id));
+
+        // 4. Șterge misiunea finalizată + șterge (abandonează) misiunea neterminată
+        await _profileService.DeletePersonalQuestAsync(athlete.Id, completable.Id);
+        await _profileService.DeletePersonalQuestAsync(athlete.Id, incomplete.Id);
+
+        var dashAfterDelete = await _profileService.GetDashboardAsync(athlete.Id);
+        Assert.DoesNotContain(dashAfterDelete.Quests, q => q.Id == completable.Id || q.Id == incomplete.Id);
+        Assert.Equal(xpBeforeClaim + 250, dashAfterDelete.User.TotalXp);
     }
 
     public void Dispose()

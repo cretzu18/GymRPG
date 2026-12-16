@@ -245,6 +245,39 @@ public class AppDbContext : DbContext
             await Database.ExecuteSqlRawAsync(
                 @"ALTER TABLE ""TemplateExercises"" ADD COLUMN IF NOT EXISTS ""PlannedSetsJson"" text NULL;",
                 ct);
+
+            var conn = Database.GetDbConnection();
+            bool shouldClose = conn.State != ConnectionState.Open;
+            if (shouldClose)
+                await conn.OpenAsync(ct);
+
+            try
+            {
+                bool hasClaimedCol = await PostgresColumnExistsAsync(conn, "PersonalQuests", "IsRewardClaimed", ct);
+                if (!hasClaimedCol)
+                {
+                    await Database.ExecuteSqlRawAsync(
+                        @"ALTER TABLE ""PersonalQuests"" ADD COLUMN ""IsRewardClaimed"" boolean NOT NULL DEFAULT FALSE;",
+                        ct);
+                    await Database.ExecuteSqlRawAsync(
+                        @"ALTER TABLE ""PersonalQuests"" ADD COLUMN IF NOT EXISTS ""ClaimedAtUtc"" timestamp with time zone NULL;",
+                        ct);
+                    await Database.ExecuteSqlRawAsync(
+                        @"UPDATE ""PersonalQuests"" SET ""IsRewardClaimed"" = TRUE, ""ClaimedAtUtc"" = ""CompletedAtUtc"" WHERE ""IsCompleted"" = TRUE;",
+                        ct);
+                }
+                else
+                {
+                    await Database.ExecuteSqlRawAsync(
+                        @"ALTER TABLE ""PersonalQuests"" ADD COLUMN IF NOT EXISTS ""ClaimedAtUtc"" timestamp with time zone NULL;",
+                        ct);
+                }
+            }
+            finally
+            {
+                if (shouldClose)
+                    await conn.CloseAsync();
+            }
             return;
         }
 
@@ -257,26 +290,37 @@ public class AppDbContext : DbContext
 
             try
             {
-                bool hasColumn = false;
-                await using (var cmd = conn.CreateCommand())
-                {
-                    cmd.CommandText = @"PRAGMA table_info(""TemplateExercises"");";
-                    await using var reader = await cmd.ExecuteReaderAsync(ct);
-                    while (await reader.ReadAsync(ct))
-                    {
-                        var colName = reader.GetString(1);
-                        if (string.Equals(colName, "PlannedSetsJson", StringComparison.OrdinalIgnoreCase))
-                        {
-                            hasColumn = true;
-                            break;
-                        }
-                    }
-                }
-
-                if (!hasColumn)
+                if (!await SqliteColumnExistsAsync(conn, "TemplateExercises", "PlannedSetsJson", ct))
                 {
                     await using var alterCmd = conn.CreateCommand();
                     alterCmd.CommandText = @"ALTER TABLE ""TemplateExercises"" ADD COLUMN ""PlannedSetsJson"" TEXT NULL;";
+                    await alterCmd.ExecuteNonQueryAsync(ct);
+                }
+
+                bool hasClaimedCol = await SqliteColumnExistsAsync(conn, "PersonalQuests", "IsRewardClaimed", ct);
+                if (!hasClaimedCol)
+                {
+                    await using (var alterCmd = conn.CreateCommand())
+                    {
+                        alterCmd.CommandText = @"ALTER TABLE ""PersonalQuests"" ADD COLUMN ""IsRewardClaimed"" INTEGER NOT NULL DEFAULT 0;";
+                        await alterCmd.ExecuteNonQueryAsync(ct);
+                    }
+                    if (!await SqliteColumnExistsAsync(conn, "PersonalQuests", "ClaimedAtUtc", ct))
+                    {
+                        await using var alterCmd = conn.CreateCommand();
+                        alterCmd.CommandText = @"ALTER TABLE ""PersonalQuests"" ADD COLUMN ""ClaimedAtUtc"" TEXT NULL;";
+                        await alterCmd.ExecuteNonQueryAsync(ct);
+                    }
+                    await using (var updateCmd = conn.CreateCommand())
+                    {
+                        updateCmd.CommandText = @"UPDATE ""PersonalQuests"" SET ""IsRewardClaimed"" = 1, ""ClaimedAtUtc"" = ""CompletedAtUtc"" WHERE ""IsCompleted"" = 1;";
+                        await updateCmd.ExecuteNonQueryAsync(ct);
+                    }
+                }
+                else if (!await SqliteColumnExistsAsync(conn, "PersonalQuests", "ClaimedAtUtc", ct))
+                {
+                    await using var alterCmd = conn.CreateCommand();
+                    alterCmd.CommandText = @"ALTER TABLE ""PersonalQuests"" ADD COLUMN ""ClaimedAtUtc"" TEXT NULL;";
                     await alterCmd.ExecuteNonQueryAsync(ct);
                 }
             }
@@ -286,5 +330,34 @@ public class AppDbContext : DbContext
                     await conn.CloseAsync();
             }
         }
+    }
+
+    private static async Task<bool> PostgresColumnExistsAsync(System.Data.Common.DbConnection conn, string tableName, string columnName, CancellationToken ct)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"SELECT 1 FROM information_schema.columns WHERE table_name = @t AND column_name = @c LIMIT 1;";
+        var pTable = cmd.CreateParameter();
+        pTable.ParameterName = "@t";
+        pTable.Value = tableName;
+        cmd.Parameters.Add(pTable);
+        var pCol = cmd.CreateParameter();
+        pCol.ParameterName = "@c";
+        pCol.Value = columnName;
+        cmd.Parameters.Add(pCol);
+        var res = await cmd.ExecuteScalarAsync(ct);
+        return res is not null && res != DBNull.Value;
+    }
+
+    private static async Task<bool> SqliteColumnExistsAsync(System.Data.Common.DbConnection conn, string tableName, string columnName, CancellationToken ct)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = $@"PRAGMA table_info(""{tableName}"");";
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            if (string.Equals(reader.GetString(1), columnName, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
     }
 }

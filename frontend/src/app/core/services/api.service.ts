@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
   AdminExerciseAnalyticsDto,
+  ClaimQuestRewardResponse,
   CompleteWorkoutRequest,
   CreatePersonalQuestRequest,
   CreateWorkoutTemplateRequest,
@@ -100,6 +101,14 @@ export class ApiService {
 
   createPersonalQuest(req: CreatePersonalQuestRequest): Observable<PersonalQuestDto> {
     return this.http.post<PersonalQuestDto>('/api/profile/quests', req);
+  }
+
+  claimPersonalQuestReward(questId: string): Observable<ClaimQuestRewardResponse> {
+    return this.http.post<ClaimQuestRewardResponse>(`/api/profile/quests/${questId}/claim`, {});
+  }
+
+  deletePersonalQuest(questId: string): Observable<void> {
+    return this.http.delete<void>(`/api/profile/quests/${questId}`);
   }
 
   equipBadge(badgeId: string): Observable<void> {

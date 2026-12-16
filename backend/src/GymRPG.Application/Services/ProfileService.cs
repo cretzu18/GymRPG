@@ -16,6 +16,8 @@ public interface IProfileService
     Task GrantTrainerAccessAsync(Guid athleteId, Guid trainerId, CancellationToken ct = default);
     Task RevokeTrainerAccessAsync(Guid athleteId, Guid trainerId, CancellationToken ct = default);
     Task<PersonalQuestDto> CreatePersonalQuestAsync(Guid userId, CreatePersonalQuestRequest request, CancellationToken ct = default);
+    Task<ClaimQuestRewardResponse> ClaimPersonalQuestRewardAsync(Guid userId, Guid questId, CancellationToken ct = default);
+    Task DeletePersonalQuestAsync(Guid userId, Guid questId, CancellationToken ct = default);
     Task EquipBadgeAsync(Guid userId, Guid badgeId, CancellationToken ct = default);
 }
 
@@ -24,6 +26,7 @@ public class ProfileService : IProfileService
     private readonly IUnitOfWork _uow;
     private readonly IGymRpgQueries _queries;
     private readonly IXpCalculationService _xpService;
+    private readonly ISymbolicRewardService _rewardService;
     private readonly IGamificationStrategyResolver _strategyResolver;
     private readonly ILeaderboardService _leaderboardService;
 
@@ -31,12 +34,14 @@ public class ProfileService : IProfileService
         IUnitOfWork uow,
         IGymRpgQueries queries,
         IXpCalculationService xpService,
+        ISymbolicRewardService rewardService,
         IGamificationStrategyResolver strategyResolver,
         ILeaderboardService leaderboardService)
     {
         _uow = uow;
         _queries = queries;
         _xpService = xpService;
+        _rewardService = rewardService;
         _strategyResolver = strategyResolver;
         _leaderboardService = leaderboardService;
     }
@@ -256,6 +261,59 @@ public class ProfileService : IProfileService
         quest.MuscleGroup = muscleGroup;
 
         return DomainMappers.MapQuest(quest);
+    }
+
+    public async Task<ClaimQuestRewardResponse> ClaimPersonalQuestRewardAsync(Guid userId, Guid questId, CancellationToken ct = default)
+    {
+        return await _uow.ExecuteInTransactionAsync(async token =>
+        {
+            var quest = await _uow.PersonalQuests.GetByIdAsync(questId, token)
+                ?? throw new NotFoundException(nameof(PersonalQuest), questId);
+
+            if (quest.UserId != userId)
+                throw new ForbiddenAccessException("Nu aveți acces la această misiune.");
+
+            if (!quest.IsCompleted)
+                throw new ValidationException("Misiunea nu este încă finalizată.");
+
+            if (quest.IsRewardClaimed)
+                throw new ValidationException("Recompensa XP pentru această misiune a fost deja revendicată.");
+
+            var user = await _uow.Users.GetByIdAsync(userId, token)
+                ?? throw new NotFoundException(nameof(User), userId);
+
+            var prevTier = user.AvatarTier;
+            quest.IsRewardClaimed = true;
+            quest.ClaimedAtUtc = DateTime.UtcNow;
+            _uow.PersonalQuests.Update(quest);
+
+            user.TotalXp += quest.XpReward;
+            user.AvatarTier = _rewardService.EvaluateAvatarTier(user);
+            _uow.Users.Update(user);
+
+            await _uow.SaveChangesAsync(token);
+
+            if (quest.MuscleGroupId.HasValue && quest.MuscleGroup is null)
+                quest.MuscleGroup = await _uow.MuscleGroups.GetByIdAsync(quest.MuscleGroupId.Value, token);
+
+            return new ClaimQuestRewardResponse(
+                DomainMappers.MapQuest(quest),
+                MapCurrentUser(user),
+                quest.XpReward,
+                user.AvatarTier > prevTier);
+        }, ct);
+    }
+
+    public async Task DeletePersonalQuestAsync(Guid userId, Guid questId, CancellationToken ct = default)
+    {
+        var quest = await _uow.PersonalQuests.GetByIdAsync(questId, ct)
+            ?? throw new NotFoundException(nameof(PersonalQuest), questId);
+
+        if (quest.UserId != userId)
+            throw new ForbiddenAccessException("Nu puteți șterge misiunea altui utilizator.");
+
+        _uow.PersonalQuests.Remove(quest);
+        await _uow.SaveChangesAsync(ct);
     }
 
     public async Task EquipBadgeAsync(Guid userId, Guid badgeId, CancellationToken ct = default)

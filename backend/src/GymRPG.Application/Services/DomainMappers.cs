@@ -97,7 +97,9 @@ internal static class DomainMappers
         q.TargetValue > 0 ? Math.Min(100.0, Math.Round((q.CurrentProgress / q.TargetValue) * 100.0, 1)) : 0.0,
         q.XpReward,
         q.IsCompleted,
-        q.CompletedAtUtc);
+        q.CompletedAtUtc,
+        q.IsRewardClaimed,
+        q.ClaimedAtUtc);
 
     public static UnlockedBadgeDto MapBadge(SymbolicBadge b, bool isEquipped, DateTime? unlockedAtUtc) => new(
         b.Id,

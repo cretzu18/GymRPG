@@ -6,10 +6,12 @@ import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { OfflineWorkoutStore } from '../../core/services/offline-workout.store';
+import { QuestNotificationService } from '../../core/services/quest-notification.service';
 import {
   DashboardDto,
   ExerciseDto,
   MuscleGroupDto,
+  PersonalQuestDto,
   QuestType,
   TemplateExerciseDto,
   WorkoutTemplateDto,
@@ -34,6 +36,13 @@ interface TemplateDraftExercise {
   imports: [CommonModule, FormsModule, RouterLink],
   template: `
     <div class="space-y-6 pb-4 animate-[rise_0.4s_ease_both]">
+      @if (questToast()) {
+        <div class="p-4 rounded-2xl bg-volt/15 border border-volt/50 text-volt-300 text-xs flex items-center justify-between gap-3 font-semibold animate-[pop_0.35s_ease_both]">
+          <span>{{ questToast() }}</span>
+          <button type="button" (click)="questToast.set('')" class="text-volt font-bold text-base">&times;</button>
+        </div>
+      }
+
       @if (offlineNotice()) {
         <div class="p-4 rounded-2xl bg-ember/15 border border-ember/50 text-ember-300 text-xs flex items-center justify-between gap-3 font-medium">
           <span>{{ offlineNotice() }}</span>
@@ -134,13 +143,34 @@ interface TemplateDraftExercise {
           </div>
         </section>
 
+        @if (unclaimedQuestsCount() > 0 && activeTab() !== 'quests') {
+          <section class="p-4 rounded-2xl bg-gradient-to-r from-gold/18 via-ember/10 to-iron-900 border border-gold/55 flex items-center justify-between gap-3 shadow-[0_0_24px_rgba(255,200,61,0.16)] animate-[rise_0.3s_ease_both]">
+            <div class="min-w-0">
+              <div class="font-display font-extrabold uppercase text-sm text-gold tracking-wide">
+                🏆 {{ i18n.t('dash.unclaimedBanner', { count: unclaimedQuestsCount() }) }}
+              </div>
+            </div>
+            <button
+              type="button"
+              (click)="activeTab.set('quests')"
+              class="btn btn-gold px-3.5 py-2 text-xs shrink-0">
+              {{ i18n.t('dash.unclaimedCta') }}
+            </button>
+          </section>
+        }
+
         <!-- Sub-tabs Navigation -->
         <div class="segment grid-cols-3">
           <button type="button" (click)="activeTab.set('templates')" [class.on]="activeTab() === 'templates'">
             {{ i18n.t('dash.tabTemplates') }} ({{ d.templates.length }})
           </button>
-          <button type="button" (click)="activeTab.set('quests')" [class.on]="activeTab() === 'quests'">
-            {{ i18n.t('dash.tabQuests') }} ({{ d.quests.length }})
+          <button type="button" (click)="activeTab.set('quests')" [class.on]="activeTab() === 'quests'" class="relative inline-flex items-center justify-center gap-1.5">
+            <span>{{ i18n.t('dash.tabQuests') }} ({{ d.quests.length }})</span>
+            @if (unclaimedQuestsCount() > 0) {
+              <span class="min-w-[18px] h-[18px] px-1 rounded-full bg-gold text-iron-950 font-display font-extrabold text-[10px] leading-none inline-flex items-center justify-center animate-pulse">
+                {{ unclaimedQuestsCount() }}
+              </span>
+            }
           </button>
           <button type="button" (click)="activeTab.set('history')" [class.on]="activeTab() === 'history'">
             {{ i18n.t('dash.tabHistory') }}
@@ -234,8 +264,14 @@ interface TemplateDraftExercise {
               </div>
             } @else {
               <div class="space-y-3.5">
-                @for (q of d.quests; track q.id) {
-                  <div class="card p-5 space-y-3.5 transition" [class]="q.isCompleted ? '!border-volt/50' : ''">
+                @for (q of sortedQuests(); track q.id) {
+                  <div
+                    class="card p-5 space-y-3.5 transition"
+                    [class]="q.isCompleted && !q.isRewardClaimed
+                      ? '!border-gold/70 shadow-[0_0_26px_-8px_rgba(255,200,61,0.35)]'
+                      : q.isCompleted
+                        ? '!border-volt/45'
+                        : ''">
                     <div class="flex items-start justify-between gap-3">
                       <div class="min-w-0">
                         <div class="flex items-center gap-2 flex-wrap">
@@ -246,20 +282,45 @@ interface TemplateDraftExercise {
                         </div>
                         <p class="text-xs text-iron-400 mt-1 leading-relaxed">{{ q.description }}</p>
                       </div>
-                      <span class="chip shrink-0" [class]="q.isCompleted ? 'chip-volt' : 'chip-gold'">
-                        {{ q.isCompleted ? i18n.t('dash.completed') : '+' + q.xpReward + ' XP' }}
-                      </span>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        @if (q.isCompleted && !q.isRewardClaimed) {
+                          <span class="chip chip-gold">{{ i18n.t('dash.readyToClaim') }}</span>
+                        } @else if (q.isCompleted && q.isRewardClaimed) {
+                          <span class="chip chip-volt">{{ i18n.t('dash.claimed', { xp: q.xpReward }) }}</span>
+                        } @else {
+                          <span class="chip chip-gold">+{{ q.xpReward }} XP</span>
+                        }
+                        <button
+                          type="button"
+                          (click)="promptDeleteQuest(q)"
+                          [title]="i18n.t('dash.deleteQuest')"
+                          class="w-7 h-7 rounded-lg bg-iron-950 border border-iron-800 hover:border-blood/60 hover:text-blood text-iron-500 text-xs flex items-center justify-center transition">
+                          ✕
+                        </button>
+                      </div>
                     </div>
 
                     <div>
                       <div class="flex justify-between text-xs text-iron-400 mb-2">
                         <span>{{ i18n.t('dash.progress') }}: <strong class="text-iron-200">{{ q.currentProgress }}</strong> / {{ q.targetValue }}</span>
-                        <span class="num text-base text-volt">{{ q.progressPercent }}%</span>
+                        <span class="num text-base" [class]="q.isCompleted && !q.isRewardClaimed ? 'text-gold' : 'text-volt'">
+                          {{ q.progressPercent }}%
+                        </span>
                       </div>
                       <div class="bar">
                         <span [style.width.%]="q.progressPercent"></span>
                       </div>
                     </div>
+
+                    @if (q.isCompleted && !q.isRewardClaimed) {
+                      <button
+                        type="button"
+                        [disabled]="claimingQuestId() === q.id"
+                        (click)="claimQuestReward(q)"
+                        class="btn btn-gold btn-shine w-full py-3 text-sm tracking-wider">
+                        {{ claimingQuestId() === q.id ? i18n.t('dash.claiming') : i18n.t('dash.claimXpBtn', { xp: q.xpReward }) }}
+                      </button>
+                    }
                   </div>
                 }
               </div>
@@ -641,6 +702,59 @@ interface TemplateDraftExercise {
         </div>
       </div>
     }
+
+    <!-- Modal Confirm Delete Quest -->
+    @if (questToDelete(); as delQ) {
+      <div class="backdrop">
+        <div
+          class="sheet space-y-4"
+          [class]="!delQ.isCompleted || !delQ.isRewardClaimed ? '!border-blood/60' : '!border-iron-700'">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span
+                class="eyebrow"
+                [class]="!delQ.isCompleted || !delQ.isRewardClaimed ? 'text-blood' : 'text-iron-400'">
+                {{ !delQ.isCompleted || !delQ.isRewardClaimed ? i18n.t('dash.deleteQuestWarnTag') : i18n.t('dash.deleteClaimedTag') }}
+              </span>
+              <h3 class="display text-2xl text-white mt-0.5">
+                {{ !delQ.isCompleted || !delQ.isRewardClaimed ? i18n.t('dash.deleteQuestWarnTitle') : i18n.t('dash.deleteClaimedTitle') }}
+              </h3>
+            </div>
+            <button type="button" (click)="questToDelete.set(null)" class="btn btn-ghost w-8 h-8 text-base">&times;</button>
+          </div>
+
+          <div
+            class="p-3.5 rounded-xl border text-xs leading-relaxed"
+            [class]="!delQ.isCompleted || !delQ.isRewardClaimed
+              ? 'bg-blood/12 border-blood/45 text-rose-100'
+              : 'bg-iron-950 border-iron-800 text-iron-300'">
+            @if (!delQ.isCompleted) {
+              {{ i18n.t('dash.deleteQuestWarnBody', { title: delQ.title, current: delQ.currentProgress, target: delQ.targetValue, xp: delQ.xpReward }) }}
+            } @else if (!delQ.isRewardClaimed) {
+              {{ i18n.t('dash.deleteUnclaimedWarnBody', { title: delQ.title, xp: delQ.xpReward }) }}
+            } @else {
+              {{ i18n.t('dash.deleteClaimedBody', { title: delQ.title }) }}
+            }
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="button"
+              (click)="questToDelete.set(null)"
+              class="btn btn-ghost py-3 text-xs">
+              {{ i18n.t('dash.cancelAction') }}
+            </button>
+            <button
+              type="button"
+              [disabled]="deletingQuest()"
+              (click)="confirmDeleteQuest()"
+              class="btn btn-danger py-3 text-xs">
+              {{ i18n.t('dash.confirmDeleteQuest') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    }
   `,
 })
 export class DashboardComponent implements OnInit {
@@ -649,15 +763,33 @@ export class DashboardComponent implements OnInit {
   private readonly router = inject(Router);
   readonly offlineStore = inject(OfflineWorkoutStore);
   readonly i18n = inject(I18nService);
+  private readonly questNotifications = inject(QuestNotificationService);
 
   readonly activeTab = signal<'templates' | 'quests' | 'history'>('templates');
   readonly loading = signal(true);
   readonly loadError = signal('');
   readonly offlineNotice = signal('');
+  readonly questToast = signal('');
   readonly data = signal<DashboardDto | null>(null);
   readonly hasActiveDraft = signal(false);
   readonly syncing = signal(false);
   readonly syncError = signal('');
+
+  readonly claimingQuestId = signal<string | null>(null);
+  readonly questToDelete = signal<PersonalQuestDto | null>(null);
+  readonly deletingQuest = signal(false);
+
+  readonly unclaimedQuestsCount = computed(
+    () => (this.data()?.quests ?? []).filter((q) => q.isCompleted && !q.isRewardClaimed).length
+  );
+
+  readonly sortedQuests = computed(() => {
+    const quests = this.data()?.quests ?? [];
+    return [...quests].sort((a, b) => {
+      const rank = (q: PersonalQuestDto) => (q.isCompleted && !q.isRewardClaimed ? 0 : !q.isCompleted ? 1 : 2);
+      return rank(a) - rank(b);
+    });
+  });
 
   readonly showQuestModal = signal(false);
   readonly savingQuest = signal(false);
@@ -710,6 +842,7 @@ export class DashboardComponent implements OnInit {
       next: (res) => {
         this.data.set(res);
         this.auth.updateLocalUser(res.user);
+        this.questNotifications.syncFromQuests(res.quests);
         this.loading.set(false);
       },
       error: (err) => {
@@ -808,6 +941,45 @@ export class DashboardComponent implements OnInit {
     this.questTarget = 2500;
     this.questError.set('');
     this.showQuestModal.set(true);
+  }
+
+  claimQuestReward(q: PersonalQuestDto): void {
+    if (this.claimingQuestId() || !q.isCompleted || q.isRewardClaimed) return;
+    this.claimingQuestId.set(q.id);
+    this.api.claimPersonalQuestReward(q.id).subscribe({
+      next: (res) => {
+        this.claimingQuestId.set(null);
+        this.auth.updateLocalUser(res.user);
+        this.questToast.set(this.i18n.t('dash.claimedToast', { xp: res.xpAwarded, title: q.title }));
+        this.loadDashboard(true);
+      },
+      error: (err) => {
+        this.claimingQuestId.set(null);
+        this.loadError.set(err?.error?.detail ?? this.i18n.t('common.saveError'));
+      },
+    });
+  }
+
+  promptDeleteQuest(q: PersonalQuestDto): void {
+    this.questToDelete.set(q);
+  }
+
+  confirmDeleteQuest(): void {
+    const q = this.questToDelete();
+    if (!q || this.deletingQuest()) return;
+    this.deletingQuest.set(true);
+    this.api.deletePersonalQuest(q.id).subscribe({
+      next: () => {
+        this.deletingQuest.set(false);
+        this.questToDelete.set(null);
+        this.loadDashboard(true);
+      },
+      error: (err) => {
+        this.deletingQuest.set(false);
+        this.questToDelete.set(null);
+        this.loadError.set(err?.error?.detail ?? this.i18n.t('common.saveError'));
+      },
+    });
   }
 
   onQuestTypeChange(): void {

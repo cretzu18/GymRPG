@@ -70,11 +70,20 @@
           <a
             routerLink="/dashboard"
             routerLinkActive="is-active"
-            class="nav-tab">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
-              <rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" />
-              <rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" />
-            </svg>
+            class="nav-tab relative">
+            <div class="relative">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" />
+              </svg>
+              @if (questNotifications.unclaimedCount() > 0) {
+                <span
+                  class="absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-gold text-iron-950 font-display font-extrabold text-[10px] leading-none flex items-center justify-center shadow-[0_0_12px_rgba(255,200,61,0.8)] animate-pulse"
+                  [title]="i18n.t('dash.unclaimedBanner', { count: questNotifications.unclaimedCount() })">
+                  {{ questNotifications.unclaimedCount() }}
+                </span>
+              }
+            </div>
             <span class="font-display font-bold uppercase text-[10px] tracking-wider">{{ i18n.t('nav.home') }}</span>
           </a>
 

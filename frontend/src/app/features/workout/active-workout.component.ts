@@ -6,6 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { I18nService } from '../../core/services/i18n.service';
+import { QuestNotificationService } from '../../core/services/quest-notification.service';
 import { TimerService } from '../../core/services/timer.service';
 import {
   ActiveExerciseItem,
@@ -568,6 +569,7 @@ export class ActiveWorkoutComponent implements OnInit {
   readonly timer = inject(TimerService);
   readonly offlineStore = inject(OfflineWorkoutStore);
   readonly i18n = inject(I18nService);
+  private readonly questNotifications = inject(QuestNotificationService);
 
   readonly workoutTab = signal<'sets' | 'visuals'>('sets');
   readonly loading = signal(false);
@@ -1207,6 +1209,9 @@ export class ActiveWorkoutComponent implements OnInit {
             bestStreak: Math.max(curUser.bestStreak, summary.currentStreak),
             avatarTier: summary.avatarTier,
           });
+        }
+        if (summary.completedQuests.length > 0) {
+          this.questNotifications.increment(summary.completedQuests.length);
         }
         this.summaryResult.set(summary);
       },

@@ -14,8 +14,10 @@ public class PersonalQuest
     public double CurrentProgress { get; set; }
     public int XpReward { get; set; }
     public bool IsCompleted { get; set; }
+    public bool IsRewardClaimed { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime? CompletedAtUtc { get; set; }
+    public DateTime? ClaimedAtUtc { get; set; }
 
     public User User { get; set; } = null!;
     public MuscleGroup? MuscleGroup { get; set; }

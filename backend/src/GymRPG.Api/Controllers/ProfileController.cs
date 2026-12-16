@@ -52,6 +52,17 @@ public class ProfileController : ControllerBase
         return Created($"/api/profile/quests/{quest.Id}", quest);
     }
 
+    [HttpPost("quests/{questId:guid}/claim")]
+    public async Task<ActionResult<ClaimQuestRewardResponse>> ClaimQuestReward(Guid questId, CancellationToken ct)
+        => Ok(await _profileService.ClaimPersonalQuestRewardAsync(User.GetUserId(), questId, ct));
+
+    [HttpDelete("quests/{questId:guid}")]
+    public async Task<IActionResult> DeleteQuest(Guid questId, CancellationToken ct)
+    {
+        await _profileService.DeletePersonalQuestAsync(User.GetUserId(), questId, ct);
+        return NoContent();
+    }
+
     [HttpPut("badges/{badgeId:guid}/equip")]
     public async Task<IActionResult> EquipBadge(Guid badgeId, CancellationToken ct)
     {
