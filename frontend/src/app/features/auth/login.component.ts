@@ -88,7 +88,7 @@ import { UserRole } from '../../core/models/gymrpg.models';
             } @else {
               <div>
                 <label class="field-label">{{ i18n.t('login.emailOrUser') }}</label>
-                <input [(ngModel)]="emailOrUsername" name="emailOrUsername" required placeholder="sportiv.privat@gymrpg.ro" class="field" />
+                <input [(ngModel)]="emailOrUsername" name="emailOrUsername" required placeholder="darius.privat@gymrpg.ro" class="field" />
               </div>
             }
 
@@ -116,56 +116,56 @@ import { UserRole } from '../../core/models/gymrpg.models';
                 <button
                   type="button"
                   [disabled]="loading()"
-                  (click)="quickLogin('sportiv.privat@gymrpg.ro')"
+                  (click)="quickLogin('darius.privat@gymrpg.ro')"
                   class="card-inset p-2.5 text-left hover:border-volt/60 transition group disabled:opacity-50">
                   <div class="flex items-center justify-between">
                     <span class="font-display font-bold uppercase text-xs text-volt">{{ i18n.t('login.demoS1') }}</span>
                     <span class="text-iron-500 group-hover:text-volt text-xs">→</span>
                   </div>
-                  <div class="text-[11px] text-iron-400 truncate mt-0.5">andrei.privat</div>
+                  <div class="text-[11px] text-iron-400 truncate mt-0.5">darius.munteanu</div>
                 </button>
 
                 <button
                   type="button"
                   [disabled]="loading()"
-                  (click)="quickLogin('antrenor@gymrpg.ro')"
+                  (click)="quickLogin('bogdan.antrenor@gymrpg.ro')"
                   class="card-inset p-2.5 text-left hover:border-ice/60 transition group disabled:opacity-50">
                   <div class="flex items-center justify-between">
                     <span class="font-display font-bold uppercase text-xs text-ice">{{ i18n.t('login.demoS2') }}</span>
                     <span class="text-iron-500 group-hover:text-ice text-xs">→</span>
                   </div>
-                  <div class="text-[11px] text-iron-400 truncate mt-0.5">coach.mihai</div>
+                  <div class="text-[11px] text-iron-400 truncate mt-0.5">coach.bogdan</div>
                 </button>
 
                 <button
                   type="button"
                   [disabled]="loading()"
-                  (click)="quickLogin('sportiv.public@gymrpg.ro')"
+                  (click)="quickLogin('mara.public@gymrpg.ro')"
                   class="card-inset p-2.5 text-left hover:border-gold/60 transition group disabled:opacity-50">
                   <div class="flex items-center justify-between">
                     <span class="font-display font-bold uppercase text-xs text-gold">{{ i18n.t('login.demoS3') }}</span>
                     <span class="text-iron-500 group-hover:text-gold text-xs">→</span>
                   </div>
-                  <div class="text-[11px] text-iron-400 truncate mt-0.5">alex.arena</div>
+                  <div class="text-[11px] text-iron-400 truncate mt-0.5">mara.arena</div>
                 </button>
 
                 <button
                   type="button"
                   [disabled]="loading()"
-                  (click)="quickLogin('admin@gymrpg.ro')"
+                  (click)="quickLogin('admin.sorin@gymrpg.ro')"
                   class="card-inset p-2.5 text-left hover:border-ember/60 transition group disabled:opacity-50">
                   <div class="flex items-center justify-between">
                     <span class="font-display font-bold uppercase text-xs text-ember">{{ i18n.t('login.demoS4') }}</span>
                     <span class="text-iron-500 group-hover:text-ember text-xs">→</span>
                   </div>
-                  <div class="text-[11px] text-iron-400 truncate mt-0.5">admin.gymrpg</div>
+                  <div class="text-[11px] text-iron-400 truncate mt-0.5">admin.sorin</div>
                 </button>
               </div>
 
               <button
                 type="button"
                 [disabled]="loading()"
-                (click)="quickLogin('antrenor2@gymrpg.ro')"
+                (click)="quickLogin('ioana.antrenor@gymrpg.ro')"
                 class="mt-2 w-full py-2 px-3 rounded-xl bg-iron-950 border border-iron-800 hover:border-blood/50 text-[11px] text-iron-400 hover:text-iron-200 transition disabled:opacity-50">
                 {{ i18n.t('login.demo403') }}
               </button>
@@ -185,7 +185,7 @@ export class LoginComponent {
   readonly loading = signal(false);
   readonly errorMsg = signal('');
 
-  emailOrUsername = 'sportiv.privat@gymrpg.ro';
+  emailOrUsername = 'darius.privat@gymrpg.ro';
   password = 'Demo123!';
   fullName = '';
   username = '';

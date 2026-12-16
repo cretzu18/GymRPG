@@ -46,12 +46,12 @@ public class Phase1FoundationTests : IDisposable
         await seeder.SeedAsync(); // idempotency check
 
         Assert.Equal(6, await _db.MuscleGroups.CountAsync());
-        Assert.Equal(20, await _db.Exercises.CountAsync());
+        Assert.Equal(24, await _db.Exercises.CountAsync());
         Assert.Equal(10, await _db.SymbolicBadges.CountAsync());
-        Assert.Equal(10, await _db.Users.CountAsync());
-        Assert.Equal(3, await _db.WorkoutTemplates.CountAsync());
-        Assert.Equal(4, await _db.PersonalQuests.CountAsync());
-        Assert.True(await _db.WorkoutSessions.CountAsync() >= 13);
+        Assert.Equal(17, await _db.Users.CountAsync());
+        Assert.Equal(15, await _db.WorkoutTemplates.CountAsync());
+        Assert.Equal(18, await _db.PersonalQuests.CountAsync());
+        Assert.True(await _db.WorkoutSessions.CountAsync() >= 35);
 
         var legPress = await _db.Exercises.FirstAsync(e => e.SvgMapKey == "legs_press");
         Assert.Equal(1.40, legPress.EffortCoeff);
@@ -63,10 +63,10 @@ public class Phase1FoundationTests : IDisposable
         var seeder = new DbSeeder(_db, _passwordHasher);
         await seeder.SeedAsync();
 
-        var response = await _authService.LoginAsync(new LoginRequest("sportiv.privat@gymrpg.ro", "Demo123!"));
+        var response = await _authService.LoginAsync(new LoginRequest("darius.privat@gymrpg.ro", "Demo123!"));
 
         Assert.False(string.IsNullOrWhiteSpace(response.Token));
-        Assert.Equal("andrei.privat", response.User.Username);
+        Assert.Equal("darius.munteanu", response.User.Username);
         Assert.Equal("Athlete", response.User.Role);
         Assert.Equal("Private", response.User.VisibilityMode);
         Assert.True(response.User.TotalXp > 0);
@@ -79,7 +79,7 @@ public class Phase1FoundationTests : IDisposable
         await seeder.SeedAsync();
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            _authService.LoginAsync(new LoginRequest("sportiv.privat@gymrpg.ro", "WrongPass!")));
+            _authService.LoginAsync(new LoginRequest("darius.privat@gymrpg.ro", "WrongPass!")));
     }
 
     [Fact]

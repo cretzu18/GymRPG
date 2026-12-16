@@ -60,7 +60,7 @@ public class EndToEndScenariosTests : IDisposable
     [Fact]
     public async Task Scenario1_PrivateAthlete_TemplatePrefillSwapAndSelfGamificationCompletion()
     {
-        var athlete = await _db.Users.FirstAsync(u => u.Email == "sportiv.privat@gymrpg.ro");
+        var athlete = await _db.Users.FirstAsync(u => u.Email == "darius.privat@gymrpg.ro");
         var dashboard = await _profileService.GetDashboardAsync(athlete.Id);
 
         Assert.Equal("SelfGamification", dashboard.ActiveStrategy);
@@ -96,7 +96,7 @@ public class EndToEndScenariosTests : IDisposable
         Assert.Equal("SelfGamification", summary.StrategyName);
         Assert.Null(summary.LeaderboardShift); // profil privat -> exclus din clasamente
         Assert.True(summary.TotalXpEarned > 0);
-        Assert.Equal(3, summary.OverloadPrCount);
+        Assert.Equal(4, summary.OverloadPrCount);
         Assert.Equal(100.0, summary.TimerCompliancePercent);
         Assert.NotEmpty(summary.CompletedQuests);      // Misiunea de piept/cronometru/streak se completează!
         Assert.NotEmpty(summary.NewlyUnlockedBadges);  // Deblochează cel puțin o insignă de cronometru/streak
@@ -108,9 +108,9 @@ public class EndToEndScenariosTests : IDisposable
     [Fact]
     public async Task Scenario2_TrainerCollaboration_PrivacyGuardDiagnosticAndSymmetryCorrection()
     {
-        var athlete = await _db.Users.FirstAsync(u => u.Email == "sportiv.privat@gymrpg.ro");
-        var coachMihai = await _db.Users.FirstAsync(u => u.Email == "antrenor@gymrpg.ro");
-        var coachElena = await _db.Users.FirstAsync(u => u.Email == "antrenor2@gymrpg.ro");
+        var athlete = await _db.Users.FirstAsync(u => u.Email == "darius.privat@gymrpg.ro");
+        var coachMihai = await _db.Users.FirstAsync(u => u.Email == "bogdan.antrenor@gymrpg.ro");
+        var coachElena = await _db.Users.FirstAsync(u => u.Email == "ioana.antrenor@gymrpg.ro");
 
         // Înainte de acordarea accesului -> amândoi antrenorii primesc 403 Forbidden
         await Assert.ThrowsAsync<ForbiddenAccessException>(() =>
@@ -174,7 +174,7 @@ public class EndToEndScenariosTests : IDisposable
             _trainerService.CreateAthleteQuestAsync(coachElena.Id, athlete.Id, new CreatePersonalQuestRequest(
                 "Obiectiv Neautorizat", "", QuestType.Timer, null, 85, 200)));
 
-        var publicAthlete = await _db.Users.FirstAsync(u => u.Email == "sportiv.public@gymrpg.ro");
+        var publicAthlete = await _db.Users.FirstAsync(u => u.Email == "mara.public@gymrpg.ro");
         await Assert.ThrowsAsync<ForbiddenAccessException>(() =>
             _trainerService.CreateAthleteQuestAsync(coachMihai.Id, publicAthlete.Id, new CreatePersonalQuestRequest(
                 "Obiectiv pe profil public fără Whitelist", "", QuestType.Timer, null, 85, 200)));
@@ -183,7 +183,7 @@ public class EndToEndScenariosTests : IDisposable
     [Fact]
     public async Task Scenario3_PublicAthlete_ClimbsWeeklyLeaderboardOntoPodium()
     {
-        var publicAthlete = await _db.Users.FirstAsync(u => u.Email == "sportiv.public@gymrpg.ro");
+        var publicAthlete = await _db.Users.FirstAsync(u => u.Email == "mara.public@gymrpg.ro");
 
         // 1. Înainte de sesiune: locul #4 (la 120 XP sub locul #3)
         var lbBefore = await _leaderboardService.GetLeaderboardAsync(publicAthlete.Id, "xp");
@@ -287,7 +287,7 @@ public class EndToEndScenariosTests : IDisposable
     [Fact]
     public async Task Templates_CreateEditDelete_PersistsPerSetWeightsAndReps()
     {
-        var athlete = await _db.Users.FirstAsync(u => u.Email == "sportiv.privat@gymrpg.ro");
+        var athlete = await _db.Users.FirstAsync(u => u.Email == "darius.privat@gymrpg.ro");
         var otherAthlete = await _db.Users.FirstAsync(u => u.Role == GymRPG.Domain.Enums.UserRole.Athlete && u.Id != athlete.Id);
         var exercises = await _db.Exercises.Where(e => e.IsActive).OrderBy(e => e.Name).Take(2).ToListAsync();
 
@@ -377,7 +377,7 @@ public class EndToEndScenariosTests : IDisposable
     [Fact]
     public async Task Quests_CompleteClaimAndDelete_AwardsXpOnlyOnClaimAndSupportsAbandon()
     {
-        var athlete = await _db.Users.FirstAsync(u => u.Email == "sportiv.privat@gymrpg.ro");
+        var athlete = await _db.Users.FirstAsync(u => u.Email == "darius.privat@gymrpg.ro");
         var otherAthlete = await _db.Users.FirstAsync(u => u.Role == GymRPG.Domain.Enums.UserRole.Athlete && u.Id != athlete.Id);
         var chestEx = await _db.Exercises.FirstAsync(e => e.IsActive && e.ExerciseMuscleGroups.Any(m => m.IsPrimary && m.MuscleGroupId == 1));
 
@@ -445,7 +445,7 @@ public class EndToEndScenariosTests : IDisposable
     [Fact]
     public async Task WeeklyQuests_AutoGenerateThreeTailoredQuests_IdempotentAndNonDeletable()
     {
-        var athlete = await _db.Users.FirstAsync(u => u.Email == "sportiv.privat@gymrpg.ro");
+        var athlete = await _db.Users.FirstAsync(u => u.Email == "darius.privat@gymrpg.ro");
 
         // 1. Prima accesare a Dashboard-ului generează 3 misiuni săptămânale
         var dash1 = await _profileService.GetDashboardAsync(athlete.Id);

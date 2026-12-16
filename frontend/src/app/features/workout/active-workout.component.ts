@@ -310,48 +310,50 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                         </div>
                       </div>
 
-                      <div class="flex items-end gap-2">
+                      <div class="space-y-2.5">
                         @if (curEx.isTimed) {
-                          <div class="flex-1">
+                          <div>
                             <label class="field-label text-[10px]">{{ i18n.t('wk.durationSec') }}</label>
-                            <div class="flex items-center gap-1">
-                              <button type="button" (click)="stepValue(row, 'executionSec', -5)" class="btn btn-ghost w-9 h-10 text-base">-</button>
+                            <div class="flex items-center gap-1.5">
+                              <button type="button" (click)="stepValue(row, 'executionSec', -5)" class="btn btn-ghost w-10 h-10 text-base shrink-0">-</button>
                               <input
                                 type="number"
                                 min="5"
                                 [(ngModel)]="row.executionSec"
                                 (ngModelChange)="onSetFieldChanged()"
-                                class="field !py-2 text-center num text-xl" />
-                              <button type="button" (click)="stepValue(row, 'executionSec', 5)" class="btn btn-ghost w-9 h-10 text-base">+</button>
+                                class="field !py-2 text-center num text-xl flex-1 min-w-0" />
+                              <button type="button" (click)="stepValue(row, 'executionSec', 5)" class="btn btn-ghost w-10 h-10 text-base shrink-0">+</button>
                             </div>
                           </div>
                         } @else {
-                          <div class="flex-1 min-w-0">
-                            <label class="field-label text-[10px]">{{ i18n.t('wk.weightKg') }}</label>
-                            <div class="flex items-center gap-1">
-                              <button type="button" (click)="stepValue(row, 'weightKg', -settings.weightStepKg())" class="btn btn-ghost w-8 h-10 text-sm shrink-0">-</button>
-                              <input
-                                type="number"
-                                [attr.step]="settings.weightStepKg()"
-                                min="0"
-                                [(ngModel)]="row.weightKg"
-                                (ngModelChange)="onSetFieldChanged()"
-                                class="field !px-1 !py-2 text-center num text-lg min-w-0" />
-                              <button type="button" (click)="stepValue(row, 'weightKg', settings.weightStepKg())" class="btn btn-ghost w-8 h-10 text-sm shrink-0">+</button>
+                          <div class="grid grid-cols-2 gap-2.5">
+                            <div class="min-w-0">
+                              <label class="field-label text-[10px]">{{ i18n.t('wk.weightKg') }}</label>
+                              <div class="flex items-center gap-1">
+                                <button type="button" (click)="stepValue(row, 'weightKg', -settings.weightStepKg())" class="btn btn-ghost w-8 h-10 text-sm shrink-0">-</button>
+                                <input
+                                  type="number"
+                                  [attr.step]="settings.weightStepKg()"
+                                  min="0"
+                                  [(ngModel)]="row.weightKg"
+                                  (ngModelChange)="onSetFieldChanged()"
+                                  class="field !px-1.5 !py-2 text-center num text-lg flex-1 min-w-0" />
+                                <button type="button" (click)="stepValue(row, 'weightKg', settings.weightStepKg())" class="btn btn-ghost w-8 h-10 text-sm shrink-0">+</button>
+                              </div>
                             </div>
-                          </div>
 
-                          <div class="flex-1 min-w-0 max-w-[8.5rem]">
-                            <label class="field-label text-[10px]">{{ i18n.t('wk.reps') }}</label>
-                            <div class="flex items-center gap-1">
-                              <button type="button" (click)="stepValue(row, 'reps', -1)" class="btn btn-ghost w-7 h-10 text-sm shrink-0">-</button>
-                              <input
-                                type="number"
-                                min="1"
-                                [(ngModel)]="row.reps"
-                                (ngModelChange)="onSetFieldChanged()"
-                                class="field !px-1 !py-2 text-center num text-lg min-w-0" />
-                              <button type="button" (click)="stepValue(row, 'reps', 1)" class="btn btn-ghost w-7 h-10 text-sm shrink-0">+</button>
+                            <div class="min-w-0">
+                              <label class="field-label text-[10px]">{{ i18n.t('wk.reps') }}</label>
+                              <div class="flex items-center gap-1">
+                                <button type="button" (click)="stepValue(row, 'reps', -1)" class="btn btn-ghost w-8 h-10 text-sm shrink-0">-</button>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  [(ngModel)]="row.reps"
+                                  (ngModelChange)="onSetFieldChanged()"
+                                  class="field !px-1.5 !py-2 text-center num text-lg flex-1 min-w-0" />
+                                <button type="button" (click)="stepValue(row, 'reps', 1)" class="btn btn-ghost w-8 h-10 text-sm shrink-0">+</button>
+                              </div>
                             </div>
                           </div>
                         }
@@ -359,7 +361,7 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                         <button
                           type="button"
                           (click)="toggleSetCompleted(curEx, sIdx)"
-                          class="btn h-10 px-3.5 text-xs shrink-0"
+                          class="btn w-full py-2.5 text-xs tracking-wider"
                           [class]="row.completed ? 'btn-volt' : 'btn-ghost hover:!border-volt'">
                           {{ row.completed ? i18n.t('wk.done') : i18n.t('wk.checkSet') }}
                         </button>

@@ -61,7 +61,7 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'login.demoS2': 'S2 Antrenor',
     'login.demoS3': 'S3 Arena #4',
     'login.demoS4': 'S4 Admin',
-    'login.demo403': 'S2 Test Confidențialitate (HTTP 403): Antrenor neautorizat · coach.elena',
+    'login.demo403': 'S2 Test Confidențialitate (HTTP 403): Antrenor neautorizat · coach.ioana',
 
     // Dashboard
     'dash.tabTemplates': 'Șabloane',
@@ -508,7 +508,7 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'login.demoS2': 'S2 Trainer',
     'login.demoS3': 'S3 Arena #4',
     'login.demoS4': 'S4 Admin',
-    'login.demo403': 'S2 Privacy Test (HTTP 403): Unauthorized Trainer · coach.elena',
+    'login.demo403': 'S2 Privacy Test (HTTP 403): Unauthorized Trainer · coach.ioana',
 
     // Dashboard
     'dash.tabTemplates': 'Templates',
