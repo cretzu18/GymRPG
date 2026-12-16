@@ -399,176 +399,245 @@ interface TemplateDraftExercise {
       </div>
     }
 
-    <!-- Modal Create / Edit Template -->
+    <!-- Modal Create / Edit Template (Accordion + 2 Sub-tabs + Sticky Footer) -->
     @if (showTemplateModal()) {
       <div class="backdrop">
-        <div class="sheet !max-w-lg space-y-4">
-          <div class="flex items-center justify-between">
-            <div>
-              <span class="eyebrow text-volt">{{ i18n.t('dash.tplModalTag') }}</span>
-              <h3 class="display text-2xl text-white mt-0.5">
-                {{ editingTemplateId() ? i18n.t('dash.tplModalEditTitle') : i18n.t('dash.tplModalTitle') }}
-              </h3>
+        <div class="sheet !max-w-lg !p-0 flex flex-col !max-h-[88dvh] !overflow-hidden">
+          <!-- Fixed Header -->
+          <div class="px-5 pt-5 pb-3.5 border-b border-iron-800/80 space-y-3 shrink-0">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <span class="eyebrow text-volt">{{ i18n.t('dash.tplModalTag') }}</span>
+                <h3 class="display text-2xl text-white mt-0.5">
+                  {{ editingTemplateId() ? i18n.t('dash.tplModalEditTitle') : i18n.t('dash.tplModalTitle') }}
+                </h3>
+              </div>
+              <button type="button" (click)="closeTemplateModal()" class="btn btn-ghost w-8 h-8 text-base">&times;</button>
             </div>
-            <button type="button" (click)="closeTemplateModal()" class="btn btn-ghost w-8 h-8 text-base">&times;</button>
+
+            @if (tplError()) {
+              <div class="p-2.5 rounded-xl bg-blood/15 border border-blood/50 text-rose-200 text-xs">
+                {{ tplError() }}
+              </div>
+            }
+
+            <div class="segment grid-cols-2">
+              <button type="button" (click)="tplModalTab.set('plan')" [class.on]="tplModalTab() === 'plan'">
+                {{ i18n.t('dash.tplTabPlan', { count: templateDraftExercises().length }) }}
+              </button>
+              <button type="button" (click)="tplModalTab.set('catalog')" [class.on]="tplModalTab() === 'catalog'">
+                {{ i18n.t('dash.tplTabCatalog') }}
+              </button>
+            </div>
           </div>
 
-          @if (tplError()) {
-            <div class="p-2.5 rounded-xl bg-blood/15 border border-blood/50 text-rose-200 text-xs">
-              {{ tplError() }}
-            </div>
-          }
-
-          <div class="space-y-4">
-            <div class="grid grid-cols-1 gap-2.5">
-              <div>
-                <label class="field-label">{{ i18n.t('dash.tplName') }}</label>
-                <input [(ngModel)]="tplName" [placeholder]="i18n.t('dash.tplNamePh')" class="field" />
-              </div>
-              <div>
-                <label class="field-label">{{ i18n.t('dash.desc') }}</label>
-                <input [(ngModel)]="tplDesc" [placeholder]="i18n.t('dash.tplDescPh')" class="field" />
-              </div>
-            </div>
-
-            <!-- Configured Exercises with per-set Weight & Reps -->
-            <div class="space-y-2.5">
-              <div class="flex items-center justify-between">
-                <label class="field-label !mb-0">
-                  {{ i18n.t('dash.tplConfiguredExercises', { count: templateDraftExercises().length }) }}
-                </label>
-              </div>
-
-              @if (templateDraftExercises().length === 0) {
-                <div class="card-inset p-4 text-center text-xs text-iron-400">
-                  {{ i18n.t('dash.tplNoExercisesYet') }}
+          <!-- Scrollable Middle Body -->
+          <div class="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+            @if (tplModalTab() === 'plan') {
+              <div class="space-y-2.5">
+                <div>
+                  <label class="field-label">{{ i18n.t('dash.tplName') }}</label>
+                  <input [(ngModel)]="tplName" [placeholder]="i18n.t('dash.tplNamePh')" class="field !py-2" />
                 </div>
-              } @else {
-                <div class="space-y-3">
+                <div>
+                  <label class="field-label">{{ i18n.t('dash.desc') }}</label>
+                  <input [(ngModel)]="tplDesc" [placeholder]="i18n.t('dash.tplDescPh')" class="field !py-2" />
+                </div>
+              </div>
+
+              <!-- Accordion Exercises -->
+              <div class="space-y-2.5">
+                @if (templateDraftExercises().length === 0) {
+                  <div class="card-inset p-6 text-center space-y-3">
+                    <p class="text-xs text-iron-400">{{ i18n.t('dash.tplNoExercisesYet') }}</p>
+                    <button
+                      type="button"
+                      (click)="tplModalTab.set('catalog')"
+                      class="btn btn-ghost !border-volt/50 !text-volt px-4 py-2 text-xs">
+                      {{ i18n.t('dash.tplPickFromCatalog') }}
+                    </button>
+                  </div>
+                } @else {
                   @for (ex of templateDraftExercises(); track ex.exerciseId; let ei = $index) {
-                    <div class="card-inset p-3.5 space-y-3">
-                      <div class="flex items-center justify-between gap-2">
-                        <div class="min-w-0">
-                          <div class="text-xs font-bold text-white truncate">
-                            <span class="text-volt mr-1">#{{ ei + 1 }}</span>{{ ex.name }}
-                          </div>
-                        </div>
-                        <div class="flex items-center gap-1 shrink-0">
-                          <label class="text-[10px] text-iron-400 font-display uppercase tracking-wider">{{ i18n.t('dash.tplRestSec') }}</label>
-                          <input
-                            type="number"
-                            min="15"
-                            max="300"
-                            step="15"
-                            [(ngModel)]="ex.restSec"
-                            class="w-14 px-1.5 py-1 rounded-lg bg-iron-950 border border-iron-700 text-center num text-sm text-ice focus:border-volt focus:outline-none" />
-                          <button
-                            type="button"
-                            [disabled]="ei === 0"
-                            (click)="moveDraftExercise(ei, -1)"
-                            class="w-6 h-6 rounded-md bg-iron-900 border border-iron-800 text-iron-400 hover:text-white disabled:opacity-30 text-xs">
-                            ↑
-                          </button>
-                          <button
-                            type="button"
-                            [disabled]="ei === templateDraftExercises().length - 1"
-                            (click)="moveDraftExercise(ei, 1)"
-                            class="w-6 h-6 rounded-md bg-iron-900 border border-iron-800 text-iron-400 hover:text-white disabled:opacity-30 text-xs">
-                            ↓
-                          </button>
-                          <button
-                            type="button"
-                            (click)="removeDraftExercise(ex.exerciseId)"
-                            class="w-6 h-6 rounded-md bg-iron-900 border border-iron-800 text-iron-400 hover:border-blood/60 hover:text-blood text-xs">
-                            ✕
-                          </button>
-                        </div>
-                      </div>
-
-                      <!-- Per-set inputs -->
-                      <div class="space-y-1.5">
-                        <div class="grid grid-cols-[2.2rem_1fr_1fr_1.75rem] gap-2 px-1 text-[10px] font-display font-bold uppercase tracking-wider text-iron-400">
-                          <span>{{ i18n.t('dash.tplSetCol') }}</span>
-                          <span class="text-center">{{ i18n.t('dash.tplWeightCol') }}</span>
-                          <span class="text-center">{{ ex.isTimed ? i18n.t('dash.tplSecCol') : i18n.t('dash.tplRepsCol') }}</span>
-                          <span></span>
-                        </div>
-
-                        @for (s of ex.sets; track $index; let si = $index) {
-                          <div class="grid grid-cols-[2.2rem_1fr_1fr_1.75rem] gap-2 items-center">
-                            <span class="num text-base text-iron-400 text-center">{{ si + 1 }}</span>
-                            <input
-                              type="number"
-                              min="0"
-                              max="1000"
-                              step="2.5"
-                              [(ngModel)]="s.weightKg"
-                              class="field !py-1.5 !px-2 text-center num text-base" />
-                            <input
-                              type="number"
-                              min="1"
-                              max="300"
-                              step="1"
-                              [(ngModel)]="s.reps"
-                              class="field !py-1.5 !px-2 text-center num text-base" />
-                            <button
-                              type="button"
-                              [disabled]="ex.sets.length <= 1"
-                              (click)="removeDraftSet(ei, si)"
-                              class="w-7 h-7 rounded-lg bg-iron-950 border border-iron-800 text-iron-500 hover:text-blood hover:border-blood/50 disabled:opacity-30 text-xs flex items-center justify-center">
-                              ✕
-                            </button>
-                          </div>
-                        }
-                      </div>
-
+                    <div
+                      class="card-inset overflow-hidden transition"
+                      [class]="expandedDraftExId() === ex.exerciseId ? '!border-volt/50' : ''">
+                      <!-- Compact Accordion Header -->
                       <button
                         type="button"
-                        [disabled]="ex.sets.length >= 10"
-                        (click)="addDraftSet(ei)"
-                        class="w-full py-1.5 rounded-xl border border-dashed border-iron-700 hover:border-volt/60 text-[11px] font-display font-bold uppercase tracking-wider text-iron-300 hover:text-volt disabled:opacity-35 transition">
-                        {{ i18n.t('dash.tplAddSet') }}
+                        (click)="toggleExpandedDraftExercise(ex.exerciseId)"
+                        class="w-full p-3.5 text-left flex items-center justify-between gap-2.5 hover:bg-iron-900/50 transition">
+                        <div class="min-w-0">
+                          <div class="text-xs font-bold text-white truncate">
+                            <span class="text-volt mr-1.5">#{{ ei + 1 }}</span>{{ ex.name }}
+                          </div>
+                          <div class="text-[11px] text-iron-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                            <span class="text-volt font-semibold">{{ formatDraftExerciseSummary(ex) }}</span>
+                            <span>·</span>
+                            <span class="text-ice">{{ ex.restSec }}s</span>
+                          </div>
+                        </div>
+                        <span class="text-iron-400 text-xs shrink-0 px-1">
+                          {{ expandedDraftExId() === ex.exerciseId ? '▾' : '▸' }}
+                        </span>
                       </button>
+
+                      <!-- Expanded Per-Set Editor -->
+                      @if (expandedDraftExId() === ex.exerciseId) {
+                        <div class="px-3.5 pb-3.5 pt-2.5 border-t border-iron-800/80 space-y-3 bg-iron-950/50">
+                          <!-- Exercise Controls Toolbar -->
+                          <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <div class="flex items-center gap-1.5">
+                              <label class="text-[10px] text-iron-400 font-display uppercase tracking-wider">
+                                {{ i18n.t('dash.tplRestSec') }}
+                              </label>
+                              <input
+                                type="number"
+                                min="15"
+                                max="300"
+                                step="15"
+                                [(ngModel)]="ex.restSec"
+                                class="w-14 px-1.5 py-1 rounded-lg bg-iron-950 border border-iron-700 text-center num text-sm text-ice focus:border-volt focus:outline-none" />
+                            </div>
+
+                            <div class="flex items-center gap-1">
+                              @if (ex.sets.length > 1) {
+                                <button
+                                  type="button"
+                                  (click)="applyFirstSetToAll(ei)"
+                                  class="px-2 py-1 rounded-lg bg-iron-900 border border-iron-700 hover:border-volt/60 hover:text-volt text-[10px] font-display font-bold uppercase tracking-wider text-iron-300 transition">
+                                  {{ i18n.t('dash.tplApplyFirstToAll') }}
+                                </button>
+                              }
+                              <button
+                                type="button"
+                                [disabled]="ei === 0"
+                                (click)="moveDraftExercise(ei, -1)"
+                                class="w-6 h-6 rounded-md bg-iron-900 border border-iron-800 text-iron-400 hover:text-white disabled:opacity-30 text-xs">
+                                ↑
+                              </button>
+                              <button
+                                type="button"
+                                [disabled]="ei === templateDraftExercises().length - 1"
+                                (click)="moveDraftExercise(ei, 1)"
+                                class="w-6 h-6 rounded-md bg-iron-900 border border-iron-800 text-iron-400 hover:text-white disabled:opacity-30 text-xs">
+                                ↓
+                              </button>
+                              <button
+                                type="button"
+                                (click)="removeDraftExercise(ex.exerciseId)"
+                                class="w-6 h-6 rounded-md bg-iron-900 border border-iron-800 text-iron-400 hover:border-blood/60 hover:text-blood text-xs">
+                                ✕
+                              </button>
+                            </div>
+                          </div>
+
+                          <!-- Per-Set Rows -->
+                          <div class="space-y-1.5">
+                            <div class="grid grid-cols-[2rem_1fr_1fr_1.75rem] gap-2 px-1 text-[10px] font-display font-bold uppercase tracking-wider text-iron-400">
+                              <span>{{ i18n.t('dash.tplSetCol') }}</span>
+                              <span class="text-center">{{ i18n.t('dash.tplWeightCol') }}</span>
+                              <span class="text-center">{{ ex.isTimed ? i18n.t('dash.tplSecCol') : i18n.t('dash.tplRepsCol') }}</span>
+                              <span></span>
+                            </div>
+
+                            @for (s of ex.sets; track $index; let si = $index) {
+                              <div class="grid grid-cols-[2rem_1fr_1fr_1.75rem] gap-2 items-center">
+                                <span class="num text-base text-iron-400 text-center">{{ si + 1 }}</span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="1000"
+                                  step="2.5"
+                                  [(ngModel)]="s.weightKg"
+                                  class="field !py-1.5 !px-2 text-center num text-base" />
+                                <input
+                                  type="number"
+                                  min="1"
+                                  max="300"
+                                  step="1"
+                                  [(ngModel)]="s.reps"
+                                  class="field !py-1.5 !px-2 text-center num text-base" />
+                                <button
+                                  type="button"
+                                  [disabled]="ex.sets.length <= 1"
+                                  (click)="removeDraftSet(ei, si)"
+                                  class="w-7 h-7 rounded-lg bg-iron-950 border border-iron-800 text-iron-500 hover:text-blood hover:border-blood/50 disabled:opacity-30 text-xs flex items-center justify-center">
+                                  ✕
+                                </button>
+                              </div>
+                            }
+                          </div>
+
+                          <button
+                            type="button"
+                            [disabled]="ex.sets.length >= 10"
+                            (click)="addDraftSet(ei)"
+                            class="w-full py-1.5 rounded-xl border border-dashed border-iron-700 hover:border-volt/60 text-[11px] font-display font-bold uppercase tracking-wider text-iron-300 hover:text-volt disabled:opacity-35 transition">
+                            {{ i18n.t('dash.tplAddSet') }}
+                          </button>
+                        </div>
+                      }
                     </div>
                   }
-                </div>
-              }
-            </div>
 
-            <!-- Add Exercise from Catalog -->
-            <div class="space-y-2 pt-2 border-t border-iron-800/80">
-              <label class="field-label !mb-0">{{ i18n.t('dash.tplAddFromCatalog') }}</label>
-              <input
-                [ngModel]="catalogSearch()"
-                (ngModelChange)="catalogSearch.set($event)"
-                [placeholder]="i18n.t('dash.tplSearchExPh')"
-                class="field !py-2 text-xs" />
-              <div class="max-h-40 overflow-y-auto space-y-1.5 pr-1">
-                @for (ex of filteredCatalogExercises(); track ex.id) {
                   <button
                     type="button"
-                    (click)="toggleDraftExercise(ex)"
-                    class="w-full text-left p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 transition"
-                    [class]="selectedDraftExIds().has(ex.id)
-                      ? 'bg-volt/12 border-volt/60 text-white font-semibold'
-                      : 'bg-iron-950 border-iron-800 text-iron-300 hover:border-iron-600'">
-                    <span class="truncate">{{ ex.name }}</span>
-                    <span class="chip shrink-0" [class]="selectedDraftExIds().has(ex.id) ? 'chip-volt' : 'chip-iron'">
-                      {{ selectedDraftExIds().has(ex.id) ? i18n.t('dash.tplAdded') : i18n.t('dash.tplAddExBtn') }}
-                    </span>
+                    (click)="tplModalTab.set('catalog')"
+                    class="w-full py-2.5 rounded-xl border border-dashed border-iron-700 hover:border-volt/60 text-xs font-display font-bold uppercase tracking-wider text-iron-300 hover:text-volt transition">
+                    {{ i18n.t('dash.tplAddAnotherEx') }}
                   </button>
                 }
               </div>
-            </div>
+            } @else {
+              <!-- Catalog Tab -->
+              <div class="space-y-3">
+                <input
+                  [ngModel]="catalogSearch()"
+                  (ngModelChange)="catalogSearch.set($event)"
+                  [placeholder]="i18n.t('dash.tplSearchExPh')"
+                  class="field !py-2 text-xs" />
+                <div class="space-y-1.5">
+                  @for (ex of filteredCatalogExercises(); track ex.id) {
+                    <button
+                      type="button"
+                      (click)="toggleDraftExercise(ex)"
+                      class="w-full text-left p-3 rounded-xl border text-xs flex items-center justify-between gap-2 transition"
+                      [class]="selectedDraftExIds().has(ex.id)
+                        ? 'bg-volt/12 border-volt/60 text-white font-semibold'
+                        : 'bg-iron-950 border-iron-800 text-iron-300 hover:border-iron-600'">
+                      <div class="min-w-0">
+                        <div class="truncate">{{ ex.name }}</div>
+                        <div class="text-[10px] text-iron-400 mt-0.5">{{ ex.defaultRestSec }}s</div>
+                      </div>
+                      <span class="chip shrink-0" [class]="selectedDraftExIds().has(ex.id) ? 'chip-volt' : 'chip-iron'">
+                        {{ selectedDraftExIds().has(ex.id) ? i18n.t('dash.tplAdded') : i18n.t('dash.tplAddExBtn') }}
+                      </span>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
           </div>
 
-          <button
-            type="button"
-            (click)="saveTemplate()"
-            [disabled]="savingTemplate() || !tplName.trim() || templateDraftExercises().length === 0"
-            class="btn btn-volt w-full py-3 text-sm">
-            {{ editingTemplateId() ? i18n.t('dash.updateTemplate') : i18n.t('dash.saveTemplate') }}
-          </button>
+          <!-- Fixed Bottom Footer -->
+          <div class="px-5 py-3.5 border-t border-iron-800/80 bg-iron-900/95 shrink-0 flex items-center gap-2">
+            @if (tplModalTab() === 'catalog' && templateDraftExercises().length > 0) {
+              <button
+                type="button"
+                (click)="tplModalTab.set('plan')"
+                class="btn btn-ghost px-3.5 py-3 text-xs shrink-0">
+                ← {{ i18n.t('dash.tplTabPlan', { count: templateDraftExercises().length }) }}
+              </button>
+            }
+            <button
+              type="button"
+              (click)="saveTemplate()"
+              [disabled]="savingTemplate() || !tplName.trim() || templateDraftExercises().length === 0"
+              class="btn btn-volt flex-1 py-3 text-sm">
+              {{ editingTemplateId() ? i18n.t('dash.updateTemplate') : i18n.t('dash.saveTemplate') }}
+            </button>
+          </div>
         </div>
       </div>
     }
@@ -601,6 +670,8 @@ export class DashboardComponent implements OnInit {
   questTarget = 2500;
 
   readonly showTemplateModal = signal(false);
+  readonly tplModalTab = signal<'plan' | 'catalog'>('plan');
+  readonly expandedDraftExId = signal<string | null>(null);
   readonly editingTemplateId = signal<string | null>(null);
   readonly deletingTemplateId = signal<string | null>(null);
   readonly savingTemplate = signal(false);
@@ -790,6 +861,8 @@ export class DashboardComponent implements OnInit {
   openTemplateModal(): void {
     this.ensureCatalogLoaded();
     this.editingTemplateId.set(null);
+    this.tplModalTab.set('plan');
+    this.expandedDraftExId.set(null);
     this.tplName = '';
     this.tplDesc = '';
     this.catalogSearch.set('');
@@ -801,6 +874,7 @@ export class DashboardComponent implements OnInit {
   openEditTemplateModal(tpl: WorkoutTemplateDto): void {
     this.ensureCatalogLoaded();
     this.editingTemplateId.set(tpl.id);
+    this.tplModalTab.set('plan');
     this.tplName = tpl.name;
     this.tplDesc = tpl.description;
     this.catalogSearch.set('');
@@ -825,18 +899,59 @@ export class DashboardComponent implements OnInit {
     });
 
     this.templateDraftExercises.set(mapped);
+    this.expandedDraftExId.set(mapped[0]?.exerciseId ?? null);
     this.showTemplateModal.set(true);
   }
 
   closeTemplateModal(): void {
     this.showTemplateModal.set(false);
     this.editingTemplateId.set(null);
+    this.expandedDraftExId.set(null);
+  }
+
+  toggleExpandedDraftExercise(exerciseId: string): void {
+    this.expandedDraftExId.set(this.expandedDraftExId() === exerciseId ? null : exerciseId);
+  }
+
+  formatDraftExerciseSummary(ex: TemplateDraftExercise): string {
+    const unit = ex.isTimed ? 's' : '';
+    if (ex.sets.length === 0) return '0';
+    const repsVals = ex.sets.map((s) => Math.max(1, Math.round(Number(s.reps) || 1)));
+    const minReps = Math.min(...repsVals);
+    const maxReps = Math.max(...repsVals);
+    const repsPart = minReps === maxReps ? `${minReps}${unit}` : `${minReps}-${maxReps}${unit}`;
+
+    const weights = ex.sets.map((s) => Number(s.weightKg) || 0).filter((w) => w > 0);
+    if (weights.length === 0) {
+      return `${ex.sets.length}×${repsPart}`;
+    }
+    const minW = Math.min(...weights);
+    const maxW = Math.max(...weights);
+    const weightPart = minW === maxW ? `${minW}kg` : `${minW}-${maxW}kg`;
+    return `${ex.sets.length}×${repsPart} · ${weightPart}`;
+  }
+
+  applyFirstSetToAll(exerciseIndex: number): void {
+    const list = this.templateDraftExercises();
+    const target = list[exerciseIndex];
+    if (!target || target.sets.length <= 1) return;
+    const first = target.sets[0];
+    const updated = list.map((ex, i) =>
+      i === exerciseIndex
+        ? { ...ex, sets: ex.sets.map(() => ({ weightKg: first.weightKg, reps: first.reps })) }
+        : ex
+    );
+    this.templateDraftExercises.set(updated);
   }
 
   toggleDraftExercise(ex: ExerciseDto): void {
     const list = this.templateDraftExercises();
     if (list.some((item) => item.exerciseId === ex.id)) {
-      this.templateDraftExercises.set(list.filter((item) => item.exerciseId !== ex.id));
+      const remaining = list.filter((item) => item.exerciseId !== ex.id);
+      this.templateDraftExercises.set(remaining);
+      if (this.expandedDraftExId() === ex.id) {
+        this.expandedDraftExId.set(remaining[0]?.exerciseId ?? null);
+      }
       return;
     }
 
@@ -858,10 +973,15 @@ export class DashboardComponent implements OnInit {
         ],
       },
     ]);
+    this.expandedDraftExId.set(ex.id);
   }
 
   removeDraftExercise(exerciseId: string): void {
-    this.templateDraftExercises.set(this.templateDraftExercises().filter((e) => e.exerciseId !== exerciseId));
+    const remaining = this.templateDraftExercises().filter((e) => e.exerciseId !== exerciseId);
+    this.templateDraftExercises.set(remaining);
+    if (this.expandedDraftExId() === exerciseId) {
+      this.expandedDraftExId.set(remaining[0]?.exerciseId ?? null);
+    }
   }
 
   moveDraftExercise(index: number, delta: -1 | 1): void {

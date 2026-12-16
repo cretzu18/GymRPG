@@ -133,6 +133,11 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'dash.tplRepsCol': 'Rep',
     'dash.tplSecCol': 'Sec',
     'dash.tplAddSet': '+ Adaugă serie',
+    'dash.tplTabPlan': 'Configurare ({count})',
+    'dash.tplTabCatalog': '+ Catalog',
+    'dash.tplApplyFirstToAll': 'Aplică S1 la toate',
+    'dash.tplPickFromCatalog': '+ Alege exerciții din catalog',
+    'dash.tplAddAnotherEx': '+ Adaugă alt exercițiu',
     'dash.saveTemplate': '✓ Salvează șablonul',
     'dash.updateTemplate': '✓ Actualizează șablonul',
 
@@ -492,6 +497,11 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'dash.tplRepsCol': 'Reps',
     'dash.tplSecCol': 'Sec',
     'dash.tplAddSet': '+ Add Set',
+    'dash.tplTabPlan': 'Setup ({count})',
+    'dash.tplTabCatalog': '+ Catalog',
+    'dash.tplApplyFirstToAll': 'Apply S1 to all',
+    'dash.tplPickFromCatalog': '+ Pick exercises from catalog',
+    'dash.tplAddAnotherEx': '+ Add another exercise',
     'dash.saveTemplate': '✓ Save Template',
     'dash.updateTemplate': '✓ Update Template',
 
