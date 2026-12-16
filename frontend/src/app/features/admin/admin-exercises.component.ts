@@ -54,11 +54,11 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
         </div>
       } @else {
         <!-- Admin Sub-Tabs -->
-        <div class="segment">
-          <button type="button" (click)="adminTab.set('anomalies')" [class.active]="adminTab() === 'anomalies'">
+        <div class="segment grid-cols-2">
+          <button type="button" (click)="adminTab.set('anomalies')" [class.on]="adminTab() === 'anomalies'">
             ⚠ {{ i18n.t('adm.tabAnomalies', { count: anomalies().length }) }}
           </button>
-          <button type="button" (click)="adminTab.set('catalog')" [class.active]="adminTab() === 'catalog'">
+          <button type="button" (click)="adminTab.set('catalog')" [class.on]="adminTab() === 'catalog'">
             📋 {{ i18n.t('adm.tabCatalog', { count: exercises().length }) }}
           </button>
         </div>
