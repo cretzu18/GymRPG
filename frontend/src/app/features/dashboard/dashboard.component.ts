@@ -7,6 +7,8 @@ import { AuthService } from '../../core/services/auth.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { OfflineWorkoutStore } from '../../core/services/offline-workout.store';
 import { QuestNotificationService } from '../../core/services/quest-notification.service';
+import { UserSettingsService } from '../../core/services/user-settings.service';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import {
   DashboardDto,
   ExerciseDto,
@@ -14,6 +16,7 @@ import {
   PersonalQuestDto,
   QuestType,
   TemplateExerciseDto,
+  WorkoutSessionHistoryDto,
   WorkoutTemplateDto,
 } from '../../core/models/gymrpg.models';
 
@@ -33,7 +36,7 @@ interface TemplateDraftExercise {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, PaginationComponent],
   template: `
     <div class="space-y-6 pb-4 animate-[rise_0.4s_ease_both]">
       @if (questToast()) {
@@ -172,7 +175,7 @@ interface TemplateDraftExercise {
               </span>
             }
           </button>
-          <button type="button" (click)="activeTab.set('history')" [class.on]="activeTab() === 'history'">
+          <button type="button" (click)="openHistoryTab()" [class.on]="activeTab() === 'history'">
             {{ i18n.t('dash.tabHistory') }}
           </button>
         </div>
@@ -190,13 +193,25 @@ interface TemplateDraftExercise {
               </button>
             </div>
 
+            @if (d.templates.length > 3) {
+              <input
+                [ngModel]="templateSearch()"
+                (ngModelChange)="onTemplateSearchChange($event)"
+                [placeholder]="i18n.t('dash.searchTemplatesPh')"
+                class="field !py-2 text-xs" />
+            }
+
             @if (d.templates.length === 0) {
               <div class="card p-8 text-center text-xs text-iron-400">
                 {{ i18n.t('dash.noTemplates') }}
               </div>
+            } @else if (filteredTemplates().length === 0) {
+              <div class="card p-7 text-center text-xs text-iron-400">
+                {{ i18n.t('dash.noFilterMatches') }}
+              </div>
             } @else {
               <div class="space-y-4">
-                @for (tpl of d.templates; track tpl.id) {
+                @for (tpl of pagedTemplates(); track tpl.id) {
                   <div class="card p-5 hover:border-volt/40 transition space-y-4">
                     <div class="flex items-start justify-between gap-3">
                       <div class="min-w-0">
@@ -241,6 +256,13 @@ interface TemplateDraftExercise {
                   </div>
                 }
               </div>
+
+              <app-pagination
+                [totalItems]="filteredTemplates().length"
+                [pageSize]="settings.pageSize()"
+                [currentPage]="clampedTemplatePage()"
+                (pageChange)="templatePage.set($event)">
+              </app-pagination>
             }
           </section>
         }
@@ -326,12 +348,30 @@ interface TemplateDraftExercise {
                 </button>
               </div>
 
+              @if (personalQuests().length > 0) {
+                <div class="segment grid-cols-3">
+                  <button type="button" (click)="setQuestFilter('all')" [class.on]="questFilter() === 'all'">
+                    {{ i18n.t('dash.filterAll') }} ({{ personalQuests().length }})
+                  </button>
+                  <button type="button" (click)="setQuestFilter('active')" [class.on]="questFilter() === 'active'">
+                    {{ i18n.t('dash.filterActive') }}
+                  </button>
+                  <button type="button" (click)="setQuestFilter('done')" [class.on]="questFilter() === 'done'">
+                    {{ i18n.t('dash.filterDone') }}
+                  </button>
+                </div>
+              }
+
               @if (personalQuests().length === 0) {
                 <div class="card p-7 text-center text-xs text-iron-400">
                   {{ i18n.t('dash.noPersonalQuests') }}
                 </div>
+              } @else if (filteredPersonalQuests().length === 0) {
+                <div class="card p-7 text-center text-xs text-iron-400">
+                  {{ i18n.t('dash.noFilterMatches') }}
+                </div>
               } @else {
-                @for (q of personalQuests(); track q.id) {
+                @for (q of pagedPersonalQuests(); track q.id) {
                   <div
                     class="card p-5 space-y-3.5 transition"
                     [class]="q.isCompleted && !q.isRewardClaimed
@@ -390,6 +430,13 @@ interface TemplateDraftExercise {
                     }
                   </div>
                 }
+
+                <app-pagination
+                  [totalItems]="filteredPersonalQuests().length"
+                  [pageSize]="settings.pageSize()"
+                  [currentPage]="clampedQuestPage()"
+                  (pageChange)="questPage.set($event)">
+                </app-pagination>
               }
             </div>
           </section>
@@ -425,13 +472,33 @@ interface TemplateDraftExercise {
             </div>
 
             <div class="space-y-3">
-              <h2 class="eyebrow text-iron-300 px-1">{{ i18n.t('dash.recentHistory') }}</h2>
-              @if (d.recentSessions.length === 0) {
+              <div class="flex items-center justify-between px-1">
+                <h2 class="eyebrow text-iron-300">{{ i18n.t('dash.recentHistory') }} ({{ allHistorySessions().length }})</h2>
+              </div>
+
+              @if (allHistorySessions().length > 3) {
+                <input
+                  [ngModel]="historySearch()"
+                  (ngModelChange)="onHistorySearchChange($event)"
+                  [placeholder]="i18n.t('dash.searchHistoryPh')"
+                  class="field !py-2 text-xs" />
+              }
+
+              @if (loadingHistory() && fullHistory().length === 0) {
+                <div class="space-y-2.5">
+                  <div class="h-18 skeleton"></div>
+                  <div class="h-18 skeleton"></div>
+                </div>
+              } @else if (allHistorySessions().length === 0) {
                 <div class="card p-8 text-center text-xs text-iron-400">
                   {{ i18n.t('dash.noHistory') }}
                 </div>
+              } @else if (filteredHistory().length === 0) {
+                <div class="card p-7 text-center text-xs text-iron-400">
+                  {{ i18n.t('dash.noFilterMatches') }}
+                </div>
               } @else {
-                @for (s of d.recentSessions; track s.id) {
+                @for (s of pagedHistory(); track s.id) {
                   <div class="card p-4 flex items-center justify-between gap-3">
                     <div class="min-w-0">
                       <div class="text-sm font-bold text-white truncate">{{ s.name }}</div>
@@ -447,6 +514,13 @@ interface TemplateDraftExercise {
                     </div>
                   </div>
                 }
+
+                <app-pagination
+                  [totalItems]="filteredHistory().length"
+                  [pageSize]="settings.pageSize()"
+                  [currentPage]="clampedHistoryPage()"
+                  (pageChange)="historyPage.set($event)">
+                </app-pagination>
               }
             </div>
           </section>
@@ -676,7 +750,7 @@ interface TemplateDraftExercise {
                                   type="number"
                                   min="0"
                                   max="1000"
-                                  step="2.5"
+                                  [attr.step]="settings.weightStepKg()"
                                   [(ngModel)]="s.weightKg"
                                   class="field !py-1.5 !px-2 text-center num text-base" />
                                 <input
@@ -830,6 +904,7 @@ export class DashboardComponent implements OnInit {
   private readonly router = inject(Router);
   readonly offlineStore = inject(OfflineWorkoutStore);
   readonly i18n = inject(I18nService);
+  readonly settings = inject(UserSettingsService);
   private readonly questNotifications = inject(QuestNotificationService);
 
   readonly activeTab = signal<'templates' | 'quests' | 'history'>('templates');
@@ -842,6 +917,40 @@ export class DashboardComponent implements OnInit {
   readonly syncing = signal(false);
   readonly syncError = signal('');
 
+  // Search, Filters & Pagination state
+  readonly templateSearch = signal('');
+  readonly templatePage = signal(1);
+  readonly questFilter = signal<'all' | 'active' | 'done'>('all');
+  readonly questPage = signal(1);
+  readonly fullHistory = signal<WorkoutSessionHistoryDto[]>([]);
+  readonly historyLoaded = signal(false);
+  readonly loadingHistory = signal(false);
+  readonly historySearch = signal('');
+  readonly historyPage = signal(1);
+
+  readonly filteredTemplates = computed(() => {
+    const q = this.templateSearch().trim().toLowerCase();
+    const list = this.data()?.templates ?? [];
+    if (!q) return list;
+    return list.filter(
+      (t) =>
+        t.name.toLowerCase().includes(q) ||
+        t.description.toLowerCase().includes(q) ||
+        t.exercises.some((e) => e.exerciseName.toLowerCase().includes(q))
+    );
+  });
+
+  readonly clampedTemplatePage = computed(() => {
+    const totalPages = Math.max(1, Math.ceil(this.filteredTemplates().length / this.settings.pageSize()));
+    return Math.min(this.templatePage(), totalPages);
+  });
+
+  readonly pagedTemplates = computed(() => {
+    const size = this.settings.pageSize();
+    const start = (this.clampedTemplatePage() - 1) * size;
+    return this.filteredTemplates().slice(start, start + size);
+  });
+
   readonly claimingQuestId = signal<string | null>(null);
   readonly questToDelete = signal<PersonalQuestDto | null>(null);
   readonly deletingQuest = signal(false);
@@ -852,6 +961,47 @@ export class DashboardComponent implements OnInit {
 
   readonly weeklyQuests = computed(() => this.sortQuestList((this.data()?.quests ?? []).filter((q) => q.isSystemWeekly)));
   readonly personalQuests = computed(() => this.sortQuestList((this.data()?.quests ?? []).filter((q) => !q.isSystemWeekly)));
+
+  readonly filteredPersonalQuests = computed(() => {
+    const mode = this.questFilter();
+    const list = this.personalQuests();
+    if (mode === 'active') return list.filter((q) => !q.isCompleted || !q.isRewardClaimed);
+    if (mode === 'done') return list.filter((q) => q.isCompleted && q.isRewardClaimed);
+    return list;
+  });
+
+  readonly clampedQuestPage = computed(() => {
+    const totalPages = Math.max(1, Math.ceil(this.filteredPersonalQuests().length / this.settings.pageSize()));
+    return Math.min(this.questPage(), totalPages);
+  });
+
+  readonly pagedPersonalQuests = computed(() => {
+    const size = this.settings.pageSize();
+    const start = (this.clampedQuestPage() - 1) * size;
+    return this.filteredPersonalQuests().slice(start, start + size);
+  });
+
+  readonly allHistorySessions = computed(() =>
+    this.historyLoaded() ? this.fullHistory() : (this.data()?.recentSessions ?? [])
+  );
+
+  readonly filteredHistory = computed(() => {
+    const q = this.historySearch().trim().toLowerCase();
+    const list = this.allHistorySessions();
+    if (!q) return list;
+    return list.filter((s) => s.name.toLowerCase().includes(q));
+  });
+
+  readonly clampedHistoryPage = computed(() => {
+    const totalPages = Math.max(1, Math.ceil(this.filteredHistory().length / this.settings.pageSize()));
+    return Math.min(this.historyPage(), totalPages);
+  });
+
+  readonly pagedHistory = computed(() => {
+    const size = this.settings.pageSize();
+    const start = (this.clampedHistoryPage() - 1) * size;
+    return this.filteredHistory().slice(start, start + size);
+  });
 
   private sortQuestList(list: PersonalQuestDto[]): PersonalQuestDto[] {
     return [...list].sort((a, b) => {
@@ -924,6 +1074,9 @@ export class DashboardComponent implements OnInit {
         this.auth.updateLocalUser(res.user);
         this.questNotifications.syncFromQuests(res.quests);
         this.loading.set(false);
+        if (this.historyLoaded()) {
+          this.loadFullHistory(true);
+        }
       },
       error: (err) => {
         this.loading.set(false);
@@ -934,6 +1087,42 @@ export class DashboardComponent implements OnInit {
 
   startTemplate(templateId: string): void {
     this.router.navigate(['/workout', templateId]);
+  }
+
+  onTemplateSearchChange(val: string): void {
+    this.templateSearch.set(val);
+    this.templatePage.set(1);
+  }
+
+  setQuestFilter(mode: 'all' | 'active' | 'done'): void {
+    this.questFilter.set(mode);
+    this.questPage.set(1);
+  }
+
+  openHistoryTab(): void {
+    this.activeTab.set('history');
+    if (!this.historyLoaded()) {
+      this.loadFullHistory(false);
+    }
+  }
+
+  onHistorySearchChange(val: string): void {
+    this.historySearch.set(val);
+    this.historyPage.set(1);
+  }
+
+  private loadFullHistory(silent = false): void {
+    if (!silent) this.loadingHistory.set(true);
+    this.api.getWorkoutHistory(50).subscribe({
+      next: (sessions) => {
+        this.fullHistory.set(sessions);
+        this.historyLoaded.set(true);
+        this.loadingHistory.set(false);
+      },
+      error: () => {
+        this.loadingHistory.set(false);
+      },
+    });
   }
 
   deleteTemplate(tpl: WorkoutTemplateDto): void {

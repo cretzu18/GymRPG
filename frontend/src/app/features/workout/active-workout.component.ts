@@ -8,6 +8,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { QuestNotificationService } from '../../core/services/quest-notification.service';
 import { TimerService } from '../../core/services/timer.service';
+import { UserSettingsService } from '../../core/services/user-settings.service';
 import {
   ActiveExerciseItem,
   ActiveSetRow,
@@ -328,15 +329,15 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
                           <div class="flex-1">
                             <label class="field-label text-[10px]">{{ i18n.t('wk.weightKg') }}</label>
                             <div class="flex items-center gap-1">
-                              <button type="button" (click)="stepValue(row, 'weightKg', -2.5)" class="btn btn-ghost w-8 h-10 text-sm">-</button>
+                              <button type="button" (click)="stepValue(row, 'weightKg', -settings.weightStepKg())" class="btn btn-ghost w-8 h-10 text-sm">-</button>
                               <input
                                 type="number"
-                                step="2.5"
+                                [attr.step]="settings.weightStepKg()"
                                 min="0"
                                 [(ngModel)]="row.weightKg"
                                 (ngModelChange)="onSetFieldChanged()"
                                 class="field !px-1 !py-2 text-center num text-xl" />
-                              <button type="button" (click)="stepValue(row, 'weightKg', 2.5)" class="btn btn-ghost w-8 h-10 text-sm">+</button>
+                              <button type="button" (click)="stepValue(row, 'weightKg', settings.weightStepKg())" class="btn btn-ghost w-8 h-10 text-sm">+</button>
                             </div>
                           </div>
 
@@ -481,7 +482,7 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
 
                   <button
                     type="button"
-                    (click)="autoCheckOnExecEnd.set(!autoCheckOnExecEnd())"
+                    (click)="toggleAutoCheckOnExecEnd()"
                     class="w-full py-2 px-3 rounded-xl border text-[11px] font-display font-bold uppercase tracking-wider transition"
                     [class]="autoCheckOnExecEnd()
                       ? 'bg-volt/10 border-volt/40 text-volt'
@@ -569,12 +570,13 @@ export class ActiveWorkoutComponent implements OnInit {
   readonly timer = inject(TimerService);
   readonly offlineStore = inject(OfflineWorkoutStore);
   readonly i18n = inject(I18nService);
+  readonly settings = inject(UserSettingsService);
   private readonly questNotifications = inject(QuestNotificationService);
 
   readonly workoutTab = signal<'sets' | 'visuals'>('sets');
   readonly loading = signal(false);
   readonly submitting = signal(false);
-  readonly autoCheckOnExecEnd = signal(true);
+  readonly autoCheckOnExecEnd = signal(this.settings.autoCheckOnExecEnd());
   readonly templates = signal<WorkoutTemplateDto[]>([]);
   readonly draft = signal<ActiveWorkoutDraft | null>(null);
   readonly statusMessage = signal('');
@@ -709,6 +711,12 @@ export class ActiveWorkoutComponent implements OnInit {
 
   startActiveExecution(): void {
     this.timer.startExecution(this.calculatedExecutionSec(), this.currentRestSec());
+  }
+
+  toggleAutoCheckOnExecEnd(): void {
+    const next = !this.autoCheckOnExecEnd();
+    this.autoCheckOnExecEnd.set(next);
+    this.settings.setAutoCheckOnExecEnd(next);
   }
 
   skipTimerPhase(): void {

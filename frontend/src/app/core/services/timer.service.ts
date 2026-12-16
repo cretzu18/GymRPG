@@ -1,5 +1,6 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Subject, Subscription, interval } from 'rxjs';
+import { UserSettingsService } from './user-settings.service';
 
 export type TimerMode = 'idle' | 'execution' | 'rest';
 
@@ -40,6 +41,7 @@ export class TimerService {
   static readonly DEFAULT_REST_SEC = 90;
   static readonly DEFAULT_EXECUTION_SEC = 30;
 
+  private readonly settings = inject(UserSettingsService);
   private tickSub?: Subscription;
   private wakeLockSentinel: WakeLockSentinelLike | null = null;
   private autoCycleEnabled = true;
@@ -334,6 +336,42 @@ export class TimerService {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   }
 
+  playCue(kind: 'execution' | 'rest' | 'test' = 'rest', force = false): void {
+    if (!force && !this.settings.timerSoundEnabled()) return;
+
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(kind === 'rest' ? [120, 60, 120] : [80]);
+      }
+    } catch {
+      // ignore vibration errors
+    }
+
+    try {
+      if (typeof window === 'undefined') return;
+      const AudioCtx =
+        window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = kind === 'execution' ? 660 : 880;
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.24);
+      osc.onended = () => {
+        void ctx.close();
+      };
+    } catch {
+      // ignore audio autoplay restrictions
+    }
+  }
+
   private ensureTicking(): void {
     if (this.tickSub) return;
     this.tickSub = interval(250).subscribe(() => {
@@ -348,10 +386,10 @@ export class TimerService {
       if (currentMode === 'execution' && diffSec >= this.targetExecutionSec()) {
         this.lastExecutionSec.set(this.targetExecutionSec());
         this.mode.set('rest');
-        this.targetRestSec.set(TimerService.DEFAULT_REST_SEC);
         this.startedAtMs.set(Date.now());
         this.elapsedSec.set(0);
         this.persist();
+        this.playCue('execution');
         this._phaseCompleted$.next('execution');
         return;
       }
@@ -366,6 +404,7 @@ export class TimerService {
         } else {
           this.stop();
         }
+        this.playCue('rest');
         this._phaseCompleted$.next('rest');
         return;
       }

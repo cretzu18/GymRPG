@@ -39,6 +39,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/admin/admin-exercises.component').then((m) => m.AdminExercisesComponent),
     canActivate: [roleGuard(['Admin'])],
   },
+  {
+    path: 'settings',
+    loadComponent: () => import('./features/settings/settings.component').then((m) => m.SettingsComponent),
+    canActivate: [authGuard],
+  },
   { path: '', redirectTo: 'login', pathMatch: 'full' },
   { path: '**', redirectTo: 'login' },
 ];

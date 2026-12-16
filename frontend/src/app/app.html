@@ -48,6 +48,15 @@
             </button>
           </div>
 
+          <a
+            routerLink="/settings"
+            routerLinkActive="!border-volt !text-volt"
+            [title]="i18n.t('nav.settings')"
+            [attr.aria-label]="i18n.t('nav.settings')"
+            class="btn btn-ghost w-8 h-8 !p-0 text-sm">
+            ⚙
+          </a>
+
           <button
             type="button"
             (click)="auth.logout()"

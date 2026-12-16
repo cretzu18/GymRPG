@@ -5,6 +5,7 @@ import { AuthService } from './core/services/auth.service';
 import { OfflineWorkoutStore } from './core/services/offline-workout.store';
 import { I18nService } from './core/services/i18n.service';
 import { QuestNotificationService } from './core/services/quest-notification.service';
+import { UserSettingsService } from './core/services/user-settings.service';
 
 @Component({
   selector: 'app-root',
@@ -17,6 +18,7 @@ export class App {
   readonly offlineStore = inject(OfflineWorkoutStore);
   readonly i18n = inject(I18nService);
   readonly questNotifications = inject(QuestNotificationService);
+  readonly settings = inject(UserSettingsService);
 
   constructor() {
     effect(() => {
