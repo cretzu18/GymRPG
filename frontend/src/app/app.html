@@ -5,7 +5,7 @@
     <!-- Top Accent Strip + Sticky Iron Header -->
     <header class="sticky top-0 z-30 bg-iron-950/90 backdrop-blur-md border-b border-iron-800">
       <div class="h-1 w-full hazard opacity-80"></div>
-      <div class="max-w-lg mx-auto px-4 h-14 flex items-center justify-between gap-2">
+      <div class="max-w-xl mx-auto px-5 h-15 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="w-9 h-9 hex bg-volt flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(200,255,61,0.35)]">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#08090b" stroke-width="2.6" stroke-linecap="round">
@@ -59,13 +59,13 @@
     </header>
 
     <!-- Main Content -->
-    <main class="flex-1 w-full max-w-lg mx-auto px-4 pt-4 pb-24">
+    <main class="flex-1 w-full max-w-xl mx-auto px-5 pt-6 pb-28">
       <router-outlet></router-outlet>
     </main>
 
     <!-- Docked Mobile-First Bottom Navigation -->
-    <nav class="fixed bottom-0 inset-x-0 z-30 bg-iron-950/95 backdrop-blur-lg border-t border-iron-800">
-      <div class="max-w-lg mx-auto h-17 px-2 flex items-center justify-around">
+    <nav class="fixed bottom-0 inset-x-0 z-30 bg-iron-950/92 backdrop-blur-xl border-t border-iron-800/80">
+      <div class="max-w-xl mx-auto h-18 px-3 flex items-center justify-around">
         @if (auth.userRole() === 'Athlete') {
           <a
             routerLink="/dashboard"

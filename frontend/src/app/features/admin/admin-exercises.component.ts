@@ -18,16 +18,16 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
   standalone: true,
   imports: [CommonModule, FormsModule, MuscleHeatmapComponent],
   template: `
-    <div class="space-y-4 pb-6 animate-[rise_0.4s_ease_both]">
+    <div class="space-y-5 pb-6 animate-[rise_0.4s_ease_both]">
       <section class="card overflow-hidden">
         <div class="h-1 w-full hazard-ember"></div>
-        <div class="p-4 grid-texture flex items-start justify-between gap-2">
+        <div class="p-5 grid-texture flex items-start justify-between gap-3">
           <div>
             <span class="chip chip-ember">{{ i18n.t('adm.tag') }}</span>
             <h1 class="display text-3xl text-white mt-2">{{ i18n.t('adm.title') }}</h1>
-            <p class="text-xs text-iron-400 mt-0.5">{{ i18n.t('adm.subtitle') }}</p>
+            <p class="text-xs text-iron-400 mt-1">{{ i18n.t('adm.subtitle') }}</p>
           </div>
-          <button type="button" (click)="openCreateModal()" class="btn btn-volt px-3.5 py-2 text-xs shrink-0">
+          <button type="button" (click)="openCreateModal()" class="btn btn-volt px-4 py-2.5 text-xs shrink-0">
             {{ i18n.t('adm.addEx') }}
           </button>
         </div>
@@ -53,127 +53,146 @@ import { MuscleHeatmapComponent } from '../../shared/components/muscle-heatmap.c
           <div class="h-28 skeleton"></div>
         </div>
       } @else {
-        @if (anomalies().length > 0) {
-          <section class="card overflow-hidden !border-blood/60">
-            <div class="h-1 w-full hazard-ember"></div>
-            <div class="p-4 space-y-2.5 bg-blood/5">
-              <div class="flex items-center gap-2">
-                <span class="chip chip-blood">{{ i18n.t('adm.anomaliesTitle', { count: anomalies().length }) }}</span>
-              </div>
+        <!-- Admin Sub-Tabs -->
+        <div class="segment">
+          <button type="button" (click)="adminTab.set('anomalies')" [class.active]="adminTab() === 'anomalies'">
+            ⚠ {{ i18n.t('adm.tabAnomalies', { count: anomalies().length }) }}
+          </button>
+          <button type="button" (click)="adminTab.set('catalog')" [class.active]="adminTab() === 'catalog'">
+            📋 {{ i18n.t('adm.tabCatalog', { count: exercises().length }) }}
+          </button>
+        </div>
 
-              @for (anom of anomalies(); track anom.id) {
-                <div class="card-inset p-3.5 !border-blood/45 space-y-2.5">
-                  <div>
-                    <div class="display text-xl text-white">{{ anom.name }}</div>
-                    <p class="text-xs text-rose-200/90 mt-1 leading-relaxed">{{ anom.anomalyReason }}</p>
-                  </div>
-                  <div class="flex items-center justify-between gap-2 pt-1">
-                    <div class="text-xs text-iron-400">
-                      {{ i18n.t('adm.avgXp') }}: <strong class="text-blood">{{ anom.avgXpPerSession }}</strong> vs.
-                      {{ i18n.t('adm.groupAvg') }}: <strong class="text-white">{{ anom.primaryGroupAvgXp }}</strong>
-                    </div>
-                    <button type="button" (click)="openEditModal(anom)" class="btn btn-ember px-3.5 py-2 text-xs shrink-0">
-                      {{ i18n.t('adm.calibrateNow') }}
-                    </button>
-                  </div>
+        @if (adminTab() === 'anomalies') {
+          @if (anomalies().length > 0) {
+            <section class="card overflow-hidden !border-blood/55">
+              <div class="h-1 w-full hazard-ember"></div>
+              <div class="p-5 space-y-3.5 bg-blood/5">
+                <div class="flex items-center gap-2">
+                  <span class="chip chip-blood">{{ i18n.t('adm.anomaliesTitle', { count: anomalies().length }) }}</span>
                 </div>
-              }
+
+                @for (anom of anomalies(); track anom.id) {
+                  <div class="card-inset p-4 !border-blood/45 space-y-3">
+                    <div>
+                      <div class="display text-xl text-white">{{ anom.name }}</div>
+                      <p class="text-xs text-rose-200/90 mt-1.5 leading-relaxed">{{ anom.anomalyReason }}</p>
+                    </div>
+                    <div class="flex items-center justify-between gap-3 pt-1">
+                      <div class="text-xs text-iron-400">
+                        {{ i18n.t('adm.avgXp') }}: <strong class="text-blood">{{ anom.avgXpPerSession }}</strong> vs.
+                        {{ i18n.t('adm.groupAvg') }}: <strong class="text-white">{{ anom.primaryGroupAvgXp }}</strong>
+                      </div>
+                      <button type="button" (click)="openEditModal(anom)" class="btn btn-ember px-4 py-2 text-xs shrink-0">
+                        {{ i18n.t('adm.calibrateNow') }}
+                      </button>
+                    </div>
+                  </div>
+                }
+              </div>
+            </section>
+          } @else {
+            <div class="card p-8 text-center space-y-2">
+              <div class="text-3xl text-volt">✓</div>
+              <p class="text-sm text-iron-300 font-medium">{{ i18n.t('adm.noAnomalies') }}</p>
             </div>
-          </section>
+          }
         }
 
-        <!-- Muscle Filter -->
-        <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
-          <button
-            type="button"
-            (click)="selectedMuscleFilter.set(null)"
-            class="px-3 py-1.5 rounded-xl border font-display font-bold uppercase text-xs tracking-wider shrink-0 transition"
-            [class]="selectedMuscleFilter() === null
-              ? 'bg-volt text-iron-950 border-volt'
-              : 'bg-iron-900 border-iron-800 text-iron-400 hover:text-white'">
-            {{ i18n.t('adm.all', { count: exercises().length }) }}
-          </button>
-          @for (mg of muscleGroups(); track mg.id) {
+        @if (adminTab() === 'catalog') {
+          <!-- Muscle Filter -->
+          <div class="flex items-center gap-2 overflow-x-auto pb-1">
             <button
               type="button"
-              (click)="selectedMuscleFilter.set(mg.id)"
-              class="px-3 py-1.5 rounded-xl border font-display font-bold uppercase text-xs tracking-wider shrink-0 transition"
-              [class]="selectedMuscleFilter() === mg.id
+              (click)="selectedMuscleFilter.set(null)"
+              class="px-3.5 py-2 rounded-xl border font-display font-bold uppercase text-xs tracking-wider shrink-0 transition"
+              [class]="selectedMuscleFilter() === null
                 ? 'bg-volt text-iron-950 border-volt'
                 : 'bg-iron-900 border-iron-800 text-iron-400 hover:text-white'">
-              {{ i18n.muscleName(mg.name) }}
+              {{ i18n.t('adm.all', { count: exercises().length }) }}
             </button>
-          }
-        </div>
+            @for (mg of muscleGroups(); track mg.id) {
+              <button
+                type="button"
+                (click)="selectedMuscleFilter.set(mg.id)"
+                class="px-3.5 py-2 rounded-xl border font-display font-bold uppercase text-xs tracking-wider shrink-0 transition"
+                [class]="selectedMuscleFilter() === mg.id
+                  ? 'bg-volt text-iron-950 border-volt'
+                  : 'bg-iron-900 border-iron-800 text-iron-400 hover:text-white'">
+                {{ i18n.muscleName(mg.name) }}
+              </button>
+            }
+          </div>
 
-        <!-- Exercise List -->
-        <div class="space-y-2.5">
-          @for (ex of filteredExercises(); track ex.id) {
-            <div
-              class="card p-3.5 space-y-3 transition"
-              [class]="ex.isXpAnomaly ? '!border-blood/60' : !ex.isActive ? 'opacity-55' : ''">
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <h3 class="text-sm font-bold text-white">{{ ex.name }}</h3>
-                    @if (ex.isXpAnomaly) {
-                      <span class="chip chip-blood">{{ i18n.t('adm.anomalyChip') }}</span>
-                    }
-                    @if (ex.isTimed) {
-                      <span class="chip chip-ice">{{ i18n.t('adm.timed') }}</span>
-                    }
-                    @if (!ex.isActive) {
-                      <span class="chip chip-iron">{{ i18n.t('adm.inactive') }}</span>
-                    }
+          <!-- Exercise List -->
+          <div class="space-y-3.5">
+            @for (ex of filteredExercises(); track ex.id) {
+              <div
+                class="card p-4 space-y-3.5 transition"
+                [class]="ex.isXpAnomaly ? '!border-blood/60' : !ex.isActive ? 'opacity-55' : ''">
+                <div class="flex items-start justify-between gap-2.5">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <h3 class="text-sm font-bold text-white">{{ ex.name }}</h3>
+                      @if (ex.isXpAnomaly) {
+                        <span class="chip chip-blood">{{ i18n.t('adm.anomalyChip') }}</span>
+                      }
+                      @if (ex.isTimed) {
+                        <span class="chip chip-ice">{{ i18n.t('adm.timed') }}</span>
+                      }
+                      @if (!ex.isActive) {
+                        <span class="chip chip-iron">{{ i18n.t('adm.inactive') }}</span>
+                      }
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 mt-2">
+                      @for (m of ex.muscleGroups; track m.muscleGroupId) {
+                        <span class="chip" [class]="m.isPrimary ? 'chip-blood' : 'chip-ember'">
+                          {{ i18n.muscleName(m.name) }} {{ m.isPrimary ? '100%' : '40%' }}
+                        </span>
+                      }
+                    </div>
                   </div>
-                  <div class="flex flex-wrap gap-1.5 mt-1.5">
-                    @for (m of ex.muscleGroups; track m.muscleGroupId) {
-                      <span class="chip" [class]="m.isPrimary ? 'chip-blood' : 'chip-ember'">
-                        {{ i18n.muscleName(m.name) }} {{ m.isPrimary ? '100%' : '40%' }}
-                      </span>
-                    }
-                  </div>
-                </div>
 
-                <div class="flex gap-1.5 shrink-0">
-                  <button type="button" (click)="openEditModal(ex)" class="btn btn-ghost !text-volt px-3 py-1.5 text-[11px]">
-                    {{ i18n.t('adm.calibrate') }}
-                  </button>
-                  @if (ex.isActive) {
-                    <button
-                      type="button"
-                      [disabled]="deletingId() === ex.id"
-                      (click)="deleteExercise(ex)"
-                      class="btn btn-danger px-2.5 py-1.5 text-[11px]">
-                      ✕
+                  <div class="flex gap-1.5 shrink-0">
+                    <button type="button" (click)="openEditModal(ex)" class="btn btn-ghost !text-volt px-3 py-1.5 text-[11px]">
+                      {{ i18n.t('adm.calibrate') }}
                     </button>
-                  }
-                </div>
-              </div>
-
-              <div class="grid grid-cols-4 gap-1.5 text-center">
-                <div class="card-inset p-2">
-                  <div class="num text-lg text-volt">{{ ex.effortCoeff | number: '1.2-2' }}</div>
-                  <div class="eyebrow text-[8px]">{{ i18n.t('adm.coeff') }}</div>
-                </div>
-                <div class="card-inset p-2">
-                  <div class="num text-lg text-ice">{{ ex.defaultRestSec }}s</div>
-                  <div class="eyebrow text-[8px]">{{ i18n.t('adm.rest') }}</div>
-                </div>
-                <div class="card-inset p-2">
-                  <div class="num text-lg text-white">{{ ex.sessionsCount }}</div>
-                  <div class="eyebrow text-[8px]">{{ i18n.t('adm.sessions') }}</div>
-                </div>
-                <div class="card-inset p-2">
-                  <div class="num text-lg" [class]="ex.isXpAnomaly ? 'text-blood' : 'text-gold'">
-                    {{ ex.avgXpPerSession }}
+                    @if (ex.isActive) {
+                      <button
+                        type="button"
+                        [disabled]="deletingId() === ex.id"
+                        (click)="deleteExercise(ex)"
+                        class="btn btn-danger px-2.5 py-1.5 text-[11px]">
+                        ✕
+                      </button>
+                    }
                   </div>
-                  <div class="eyebrow text-[8px]">{{ i18n.t('adm.avgXp') }}</div>
+                </div>
+
+                <div class="grid grid-cols-4 gap-2 text-center">
+                  <div class="card-inset p-2.5">
+                    <div class="num text-lg text-volt">{{ ex.effortCoeff | number: '1.2-2' }}</div>
+                    <div class="eyebrow text-[8px]">{{ i18n.t('adm.coeff') }}</div>
+                  </div>
+                  <div class="card-inset p-2.5">
+                    <div class="num text-lg text-ice">{{ ex.defaultRestSec }}s</div>
+                    <div class="eyebrow text-[8px]">{{ i18n.t('adm.rest') }}</div>
+                  </div>
+                  <div class="card-inset p-2.5">
+                    <div class="num text-lg text-white">{{ ex.sessionsCount }}</div>
+                    <div class="eyebrow text-[8px]">{{ i18n.t('adm.sessions') }}</div>
+                  </div>
+                  <div class="card-inset p-2.5">
+                    <div class="num text-lg" [class]="ex.isXpAnomaly ? 'text-blood' : 'text-gold'">
+                      {{ ex.avgXpPerSession }}
+                    </div>
+                    <div class="eyebrow text-[8px]">{{ i18n.t('adm.avgXp') }}</div>
+                  </div>
                 </div>
               </div>
-            </div>
-          }
-        </div>
+            }
+          </div>
+        }
       }
     </div>
 
@@ -348,6 +367,7 @@ export class AdminExercisesComponent implements OnInit {
   private initialSecondaryCount = 0;
 
   readonly loading = signal(true);
+  readonly adminTab = signal<'anomalies' | 'catalog'>('anomalies');
   readonly saving = signal(false);
   readonly deletingId = signal<string | null>(null);
   readonly exercises = signal<AdminExerciseAnalyticsDto[]>([]);
@@ -475,12 +495,17 @@ export class AdminExercisesComponent implements OnInit {
     this.loadExercises();
   }
 
-  loadExercises(): void {
-    this.loading.set(true);
+  loadExercises(silent = false): void {
+    if (!silent) {
+      this.loading.set(true);
+    }
     this.errorMsg.set('');
     this.api.getAdminExercises().subscribe({
       next: (list) => {
         this.exercises.set(list);
+        if (!silent && !list.some((e) => e.isXpAnomaly)) {
+          this.adminTab.set('catalog');
+        }
         this.loading.set(false);
       },
       error: (err) => {
@@ -584,7 +609,7 @@ export class AdminExercisesComponent implements OnInit {
             ? this.i18n.t('adm.toastUpdated', { name: saved.name, ci: saved.effortCoeff, rest: saved.defaultRestSec })
             : this.i18n.t('adm.toastCreated', { name: saved.name })
         );
-        this.loadExercises();
+        this.loadExercises(true);
       },
       error: (err) => {
         this.saving.set(false);
@@ -605,7 +630,7 @@ export class AdminExercisesComponent implements OnInit {
       next: () => {
         this.deletingId.set(null);
         this.toastMsg.set(this.i18n.t('adm.toastDeleted', { name: ex.name }));
-        this.loadExercises();
+        this.loadExercises(true);
       },
       error: (err) => {
         this.deletingId.set(null);

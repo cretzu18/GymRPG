@@ -12,17 +12,17 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
   standalone: true,
   imports: [CommonModule, RouterLink, BadgeIconComponent],
   template: `
-    <div class="space-y-5 pb-6 animate-[rise_0.4s_ease_both]">
+    <div class="space-y-6 pb-6 animate-[rise_0.4s_ease_both]">
       <section class="card overflow-hidden">
         <div class="h-1 w-full bg-gradient-to-r from-gold via-ember to-volt"></div>
-        <div class="p-4 grid-texture">
+        <div class="p-5 grid-texture">
           <div class="flex items-start justify-between gap-3">
             <div>
               <span class="chip chip-gold">{{ i18n.t('lb.tag') }}</span>
               <h1 class="display text-3xl text-white mt-2">{{ i18n.t('lb.title') }}</h1>
-              <p class="text-xs text-iron-400 mt-0.5">{{ i18n.t('lb.subtitle') }}</p>
+              <p class="text-xs text-iron-400 mt-1">{{ i18n.t('lb.subtitle') }}</p>
             </div>
-            <div class="w-11 h-11 hex bg-gold/15 border border-gold/40 flex items-center justify-center text-xl shrink-0">
+            <div class="w-12 h-12 hex bg-gold/15 border border-gold/40 flex items-center justify-center text-xl shrink-0">
               🏆
             </div>
           </div>
@@ -37,6 +37,12 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
           </div>
         </div>
       </section>
+
+      @if (actionError()) {
+        <div class="p-3.5 rounded-2xl bg-blood/15 border border-blood/50 text-rose-200 text-xs">
+          {{ actionError() }}
+        </div>
+      }
 
       @if (loading()) {
         <div class="space-y-3">
@@ -249,6 +255,7 @@ export class LeaderboardComponent implements OnInit {
 
   readonly loading = signal(true);
   readonly loadError = signal('');
+  readonly actionError = signal('');
   readonly switchingVisibility = signal(false);
   readonly sortBy = signal<'xp' | 'symmetry'>('xp');
   readonly data = signal<LeaderboardResponseDto | null>(null);
@@ -262,11 +269,11 @@ export class LeaderboardComponent implements OnInit {
   switchSort(mode: 'xp' | 'symmetry'): void {
     if (this.sortBy() === mode) return;
     this.sortBy.set(mode);
-    this.load();
+    this.load(true);
   }
 
-  load(): void {
-    this.loading.set(true);
+  load(silent = false): void {
+    if (!silent) this.loading.set(true);
     this.loadError.set('');
     this.api.getLeaderboard(this.sortBy()).subscribe({
       next: (res) => {
@@ -282,13 +289,17 @@ export class LeaderboardComponent implements OnInit {
 
   switchToPublic(): void {
     this.switchingVisibility.set(true);
+    this.actionError.set('');
     this.api.updateVisibility('Public').subscribe({
       next: (user) => {
         this.auth.updateLocalUser(user);
         this.switchingVisibility.set(false);
-        this.load();
+        this.load(true);
       },
-      error: () => this.switchingVisibility.set(false),
+      error: (err) => {
+        this.switchingVisibility.set(false);
+        this.actionError.set(err?.error?.detail ?? this.i18n.t('common.saveError'));
+      },
     });
   }
 

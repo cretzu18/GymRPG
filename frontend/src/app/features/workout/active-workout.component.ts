@@ -28,64 +28,65 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
   standalone: true,
   imports: [CommonModule, FormsModule, MuscleHeatmapComponent, WorkoutSummaryModalComponent],
   template: `
-    <div class="space-y-4 pb-6 animate-[rise_0.35s_ease_both]">
+    <div class="space-y-5 pb-6 animate-[rise_0.35s_ease_both]">
       @if (statusMessage()) {
-        <div class="p-3.5 rounded-xl bg-ember/15 border border-ember/50 text-ember-300 text-xs font-medium">
+        <div class="p-4 rounded-2xl bg-ember/15 border border-ember/50 text-ember-300 text-xs font-medium">
           {{ statusMessage() }}
         </div>
       }
 
       @if (loading()) {
-        <div class="space-y-3">
-          <div class="h-44 skeleton"></div>
+        <div class="space-y-4">
+          <div class="h-36 skeleton"></div>
           <div class="h-56 skeleton"></div>
         </div>
       } @else if (!draft()) {
-        <div class="space-y-3">
-          <section class="card p-5 grid-texture">
+        <div class="space-y-4">
+          <section class="card p-6 grid-texture">
             <span class="chip chip-volt">{{ i18n.t('wk.gymMode') }}</span>
-            <h1 class="display text-3xl text-white mt-2">{{ i18n.t('wk.chooseRoutine') }}</h1>
-            <p class="text-xs text-iron-400 mt-1">{{ i18n.t('wk.chooseRoutineDesc') }}</p>
+            <h1 class="display text-3xl text-white mt-2.5">{{ i18n.t('wk.chooseRoutine') }}</h1>
+            <p class="text-xs text-iron-400 mt-1.5 leading-relaxed">{{ i18n.t('wk.chooseRoutineDesc') }}</p>
           </section>
 
           @for (tpl of templates(); track tpl.id) {
             <button
               type="button"
               (click)="startFromTemplate(tpl.id)"
-              class="card w-full text-left p-4 hover:border-volt/60 transition group">
-              <div class="flex items-center justify-between gap-2">
-                <div class="display text-xl text-white group-hover:text-volt transition">{{ tpl.name }}</div>
-                <span class="chip chip-volt">▶ Start</span>
+              class="card w-full text-left p-5 hover:border-volt/60 transition group">
+              <div class="flex items-center justify-between gap-3">
+                <div class="display text-2xl text-white group-hover:text-volt transition">{{ tpl.name }}</div>
+                <span class="chip chip-volt shrink-0">▶ Start</span>
               </div>
-              <div class="text-xs text-iron-400 mt-1">
+              <div class="text-xs text-iron-400 mt-1.5">
                 {{ i18n.t('wk.exercisesCount', { count: tpl.exercises.length }) }} · {{ tpl.description }}
               </div>
             </button>
           }
         </div>
       } @else if (draft(); as d) {
-        <section class="card p-3.5 space-y-2.5">
-          <div class="flex items-start justify-between gap-2">
+        <!-- Compact Airy Session Header -->
+        <section class="card p-4 space-y-3">
+          <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
                 <span class="chip" [class]="offlineStore.isOnline() ? 'chip-volt' : 'chip-ember'">
                   {{ offlineStore.isOnline() ? i18n.t('wk.savedLocal') : i18n.t('wk.offlineBuffer') }}
                 </span>
-                <span class="text-[11px] text-iron-400 font-semibold">
+                <span class="text-xs text-iron-400 font-semibold">
                   {{ i18n.t('wk.volume') }}: <strong class="text-white">{{ sessionCompletedVolume() | number: '1.0-0' }} kg</strong>
                 </span>
               </div>
-              <h1 class="display text-xl text-white truncate mt-1.5">{{ d.name }}</h1>
+              <h1 class="display text-2xl text-white truncate mt-2">{{ d.name }}</h1>
             </div>
-            <button type="button" (click)="discardDraft()" class="btn btn-danger px-2.5 py-1.5 text-[11px] shrink-0">
+            <button type="button" (click)="discardDraft()" class="btn btn-danger px-3 py-1.5 text-[11px] shrink-0">
               {{ i18n.t('wk.cancel') }}
             </button>
           </div>
 
           <div>
-            <div class="flex justify-between text-[11px] text-iron-400 mb-1">
+            <div class="flex justify-between text-xs text-iron-400 mb-1.5">
               <span>{{ i18n.t('wk.sessionProgress') }}</span>
-              <span class="num text-sm text-volt">{{ completedSetsCount() }} / {{ totalSetsCount() }} {{ i18n.t('dash.sets') }}</span>
+              <span class="num text-base text-volt">{{ completedSetsCount() }} / {{ totalSetsCount() }} {{ i18n.t('dash.sets') }}</span>
             </div>
             <div class="bar">
               <span [style.width.%]="totalSetsCount() > 0 ? (completedSetsCount() / totalSetsCount()) * 100 : 0"></span>
@@ -94,147 +95,13 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
         </section>
 
         @if (currentExercise(); as curEx) {
-          <section class="card p-3.5">
-            <div class="grid grid-cols-2 gap-3 items-center">
-              <!-- Timer -->
-              <div class="flex flex-col items-center">
-                <div class="relative w-34 h-34 flex items-center justify-center">
-                  <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
-                    <circle cx="60" cy="60" r="52" fill="none" stroke="#1b1f24" stroke-width="9" />
-                    <circle
-                      cx="60"
-                      cy="60"
-                      r="52"
-                      fill="none"
-                      [attr.stroke]="timerRingColor()"
-                      stroke-width="9"
-                      stroke-linecap="round"
-                      [attr.stroke-dasharray]="326.7"
-                      [attr.stroke-dashoffset]="timerStrokeOffset()"
-                      [style.filter]="'drop-shadow(0 0 6px ' + timerRingColor() + '88)'"
-                      class="transition-all duration-300" />
-                  </svg>
-                  <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
-                    <span class="eyebrow text-[9px]"
-                      [class]="timer.isPaused() ? 'text-gold' : timer.mode() === 'execution' ? 'text-ember-300' : timer.mode() === 'rest' ? 'text-ice' : 'text-iron-400'">
-                      {{ timer.isPaused() ? i18n.t('wk.timerPaused') : timer.mode() === 'execution' ? i18n.t('wk.timerExec') : timer.mode() === 'rest' ? i18n.t('wk.timerRest') : i18n.t('wk.timerIdle') }}
-                    </span>
-                    <span class="num text-3xl text-white mt-0.5">
-                      @if (timer.mode() === 'rest') {
-                        {{ timer.formatClock(timer.remainingRestSec()) }}
-                      } @else if (timer.mode() === 'execution') {
-                        {{ timer.formatClock(timer.remainingExecutionSec()) }}
-                      } @else {
-                        {{ timer.formatClock(calculatedExecutionSec()) }}
-                      }
-                    </span>
-                    <span class="text-[10px] text-iron-400 mt-0.5 leading-tight">
-                      @if (timer.mode() === 'execution') {
-                        {{ i18n.t('wk.execNextRest', { rest: REST_DURATION_SEC }) }}
-                      } @else if (timer.mode() === 'rest') {
-                        {{ i18n.t('wk.restNextExec', { exec: calculatedExecutionSec() }) }}
-                      } @else {
-                        {{ i18n.t('wk.idleMeta', { exec: calculatedExecutionSec(), rest: REST_DURATION_SEC }) }}
-                      }
-                    </span>
-                  </div>
-                </div>
-
-                <div class="flex flex-wrap items-center justify-center gap-1 mt-1">
-                  @if (timer.isPaused()) {
-                    <span class="chip chip-gold">{{ i18n.t('wk.pausedChip') }}</span>
-                  } @else if (timer.mode() === 'rest' && timer.isInOptimalRestZone()) {
-                    <span class="chip chip-volt">{{ i18n.t('wk.optimalZone') }}</span>
-                  } @else if (timer.mode() === 'execution') {
-                    <span class="chip chip-ember">{{ i18n.t('wk.execCalcChip', { sec: timer.targetExecutionSec() }) }}</span>
-                  }
-                  @if (timer.wakeLockActive()) {
-                    <span class="chip chip-iron text-[9px]">{{ i18n.t('wk.wakeLockOn') }}</span>
-                  }
-                </div>
-
-                @if (timer.mode() === 'rest') {
-                  <div class="grid grid-cols-3 gap-1 mt-2 w-full">
-                    <button
-                      type="button"
-                      (click)="timer.adjustRestTime(-15)"
-                      class="py-1 rounded-lg bg-iron-950 border border-iron-700 hover:border-ice text-[11px] font-display font-bold text-iron-300 hover:text-white transition">
-                      -15s
-                    </button>
-                    <button
-                      type="button"
-                      (click)="timer.adjustRestTime(15)"
-                      class="py-1 rounded-lg bg-iron-950 border border-iron-700 hover:border-volt text-[11px] font-display font-bold text-volt transition">
-                      +15s
-                    </button>
-                    <button
-                      type="button"
-                      (click)="timer.adjustRestTime(30)"
-                      class="py-1 rounded-lg bg-iron-950 border border-iron-700 hover:border-volt text-[11px] font-display font-bold text-volt transition">
-                      +30s
-                    </button>
-                  </div>
-                }
-
-                <div class="mt-2 w-full space-y-1.5">
-                  @if (timer.mode() === 'idle') {
-                    <button
-                      type="button"
-                      [disabled]="!hasRemainingSets()"
-                      (click)="startActiveExecution()"
-                      class="btn btn-ghost !text-volt w-full py-2 text-xs disabled:opacity-40">
-                      {{ i18n.t('wk.startSet') }} ({{ calculatedExecutionSec() }}s)
-                    </button>
-                  } @else {
-                    <div class="grid grid-cols-2 gap-1.5">
-                      <button
-                        type="button"
-                        (click)="timer.togglePause()"
-                        class="btn py-2 px-2 text-xs"
-                        [class]="timer.isPaused() ? 'btn-volt' : 'btn-ghost !text-gold'">
-                        {{ timer.isPaused() ? i18n.t('wk.resumeTimer') : i18n.t('wk.pauseTimer') }}
-                      </button>
-                      <button
-                        type="button"
-                        (click)="skipTimerPhase()"
-                        class="btn btn-ember py-2 px-2 text-xs">
-                        {{ i18n.t('wk.skipTimer') }}
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      (click)="timer.reset()"
-                      class="w-full py-1 text-[10px] font-display font-bold uppercase tracking-wider text-iron-400 hover:text-white transition">
-                      {{ i18n.t('wk.resetTimer') }}
-                    </button>
-                  }
-
-                  <button
-                    type="button"
-                    (click)="autoCheckOnExecEnd.set(!autoCheckOnExecEnd())"
-                    class="w-full py-1 px-2 rounded-lg border text-[10px] font-display font-bold uppercase tracking-wider transition"
-                    [class]="autoCheckOnExecEnd()
-                      ? 'bg-volt/10 border-volt/40 text-volt'
-                      : 'bg-iron-950 border-iron-800 text-iron-400 hover:text-iron-200'">
-                    {{ autoCheckOnExecEnd() ? i18n.t('wk.autoCheckOn') : i18n.t('wk.autoCheckOff') }}
-                  </button>
-                </div>
-              </div>
-
-              <!-- Live SVG Heatmap -->
-              <div class="flex flex-col items-center justify-center">
-                <app-muscle-heatmap [muscleGroups]="curEx.muscleGroups" [compact]="true" [showLegend]="true"></app-muscle-heatmap>
-              </div>
-            </div>
-          </section>
-
-          <!-- Exercise Tabs -->
+          <!-- Exercise Pills Selector -->
           <div class="flex items-center gap-2 overflow-x-auto pb-1">
             @for (ex of d.exercises; track ex.exerciseId + '-' + $index; let idx = $index) {
               <button
                 type="button"
                 (click)="selectExercise(idx)"
-                class="px-3 py-2 rounded-xl border text-xs font-display font-bold uppercase tracking-wide whitespace-nowrap transition shrink-0 flex items-center gap-1.5"
+                class="px-3.5 py-2.5 rounded-xl border text-xs font-display font-bold uppercase tracking-wide whitespace-nowrap transition shrink-0 flex items-center gap-1.5"
                 [class]="d.selectedExerciseIndex === idx
                   ? 'bg-volt text-iron-950 border-volt shadow-[0_4px_14px_-4px_rgba(200,255,61,0.55)]'
                   : countCompleted(ex) === ex.sets.length && ex.sets.length > 0
@@ -246,192 +113,396 @@ import { WorkoutSummaryModalComponent } from './workout-summary-modal.component'
             }
           </div>
 
-          <!-- Active Exercise Card -->
-          <section class="card p-4 space-y-3.5">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <h2 class="display text-2xl text-white leading-tight">{{ curEx.exerciseName }}</h2>
-                <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
-                  <span class="chip chip-iron">Ci {{ curEx.effortCoeff }}</span>
-                  <span class="chip chip-ember">{{ i18n.t('wk.execLabel', { sec: calculatedExecutionSec() }) }}</span>
-                  <span class="chip chip-ice">{{ i18n.t('wk.restLabel', { sec: REST_DURATION_SEC }) }}</span>
-                  @if (curEx.swappedFromName) {
-                    <span class="chip chip-ember">
-                      {{ i18n.t('wk.swappedFrom', { name: curEx.swappedFromName.split('(')[0].trim() }) }}
+          <!-- 2 Sub-tabs: Serii & Log vs Cronometru & Mușchi -->
+          <div class="segment grid-cols-2">
+            <button type="button" (click)="workoutTab.set('sets')" [class.on]="workoutTab() === 'sets'">
+              📋 {{ i18n.t('wk.tabSets') }}
+            </button>
+            <button type="button" (click)="workoutTab.set('visuals')" [class.on]="workoutTab() === 'visuals'">
+              ⏱ {{ i18n.t('wk.tabVisuals') }}
+            </button>
+          </div>
+
+          <!-- SUB-TAB 1: SERII & LOG (cu mini-bară cronometru integrată) -->
+          @if (workoutTab() === 'sets') {
+            <div class="space-y-4 animate-[rise_0.25s_ease_both]">
+              <!-- Compact Live Mini-Timer Strip -->
+              <section class="card px-4 py-3 flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  (click)="workoutTab.set('visuals')"
+                  class="flex items-center gap-3 min-w-0 text-left">
+                  <div
+                    class="w-10 h-10 rounded-xl flex items-center justify-center border shrink-0"
+                    [style.borderColor]="timerRingColor() + '88'"
+                    [style.background]="timerRingColor() + '1a'">
+                    <span class="num text-sm" [style.color]="timerRingColor()">
+                      {{ timer.mode() === 'rest' ? '⏱' : timer.mode() === 'execution' ? '🔥' : '⏱' }}
                     </span>
-                  }
-                </div>
-              </div>
-
-              <button
-                type="button"
-                (click)="openSwapModal(curEx)"
-                class="btn btn-ghost !border-ember/50 !text-ember-300 px-3 py-2 text-[11px] shrink-0">
-                {{ i18n.t('wk.occupiedBtn') }}
-              </button>
-            </div>
-
-            @if (!hasRemainingSets()) {
-              @if (nextUnfinishedExercise(); as nextEx) {
-                <div class="p-3 rounded-2xl bg-volt/10 border border-volt/50 flex items-center justify-between gap-2">
+                  </div>
                   <div class="min-w-0">
-                    <div class="font-display font-extrabold uppercase text-xs text-volt tracking-wide">
-                      {{ i18n.t('wk.exerciseDoneTitle') }}
-                    </div>
-                    <div class="text-xs text-iron-300 truncate">
-                      {{ nextEx.exercise.exerciseName }}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    (click)="selectExercise(nextEx.index)"
-                    class="btn btn-volt px-3 py-2 text-xs shrink-0">
-                    {{ i18n.t('wk.nextExerciseBtn') }}
-                  </button>
-                </div>
-              } @else {
-                <div class="p-3 rounded-2xl bg-volt/10 border border-volt/50 text-center text-xs font-bold text-volt">
-                  {{ i18n.t('wk.allExercisesDone') }}
-                </div>
-              }
-            }
-
-            <div class="space-y-2.5">
-              @for (row of curEx.sets; track row.setOrder; let sIdx = $index) {
-                <div
-                  class="p-3 rounded-2xl border transition"
-                  [class]="row.completed
-                    ? 'bg-volt/10 border-volt/50'
-                    : isActiveSet(row)
-                      ? timer.mode() === 'execution'
-                        ? 'bg-ember/10 border-ember/70 ring-1 ring-ember/40'
-                        : 'bg-iron-950 border-volt/60 ring-1 ring-volt/25'
-                      : 'bg-iron-950 border-iron-800'">
-                  <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <button
-                        type="button"
-                        (click)="cycleSetType(curEx, sIdx)"
-                        [title]="i18n.t('wk.cycleTypeHint')"
-                        class="min-w-7 h-7 px-1.5 rounded-lg font-display font-black text-xs flex items-center justify-center border transition"
-                        [class]="setTypeBadgeClass(row)">
-                        {{ setTypeBadgeLabel(curEx, sIdx) }}
-                      </button>
-
-                      @if (isActiveSet(row)) {
-                        <span class="chip" [class]="timer.mode() === 'execution' ? 'chip-ember' : 'chip-volt'">
-                          {{ i18n.t('wk.activeSetBadge') }}
-                        </span>
-                      }
-
-                      @if ((row.setType ?? 'working') === 'warmup') {
-                        <span class="chip chip-ice">{{ i18n.t('wk.typeWarmup') }}</span>
-                      } @else {
-                        @if ((row.setType ?? 'working') === 'failure') {
-                          <span class="chip chip-blood">{{ i18n.t('wk.typeFailure') }}</span>
-                        }
-                        @if (row.previousVolume) {
-                          <span class="text-xs text-iron-400">
-                            {{ i18n.t('wk.previous') }}:
-                            <strong class="text-iron-200">
-                              {{ curEx.isTimed ? (row.previousExecutionSec ?? row.previousReps) + 's' : row.previousWeightKg + ' kg × ' + row.previousReps }}
-                            </strong>
-                          </span>
-                        } @else {
-                          <span class="text-xs text-iron-500">{{ i18n.t('wk.firstLog') }}</span>
-                        }
-                      }
-                    </div>
-
                     <div class="flex items-center gap-1.5">
-                      @if (isOverloadPr(curEx, row)) {
-                        <span class="chip chip-ember animate-pr-badge">{{ i18n.t('wk.prBadge') }}</span>
-                      } @else if (!row.completed && getPrTarget(curEx, row); as prTarget) {
-                        <button
-                          type="button"
-                          (click)="applyPrTarget(curEx, row)"
-                          class="px-2 py-0.5 rounded-lg bg-ember/15 border border-ember/50 hover:bg-ember/25 text-[10px] font-display font-bold uppercase tracking-wider text-ember-300 transition">
-                          {{ prTarget.label }}
-                        </button>
+                      <span class="eyebrow text-[9px]"
+                        [class]="timer.isPaused() ? 'text-gold' : timer.mode() === 'execution' ? 'text-ember-300' : timer.mode() === 'rest' ? 'text-ice' : 'text-iron-400'">
+                        {{ timer.isPaused() ? i18n.t('wk.timerPaused') : timer.mode() === 'execution' ? i18n.t('wk.timerExec') : timer.mode() === 'rest' ? i18n.t('wk.timerRest') : i18n.t('wk.timerIdle') }}
+                      </span>
+                      @if (timer.mode() === 'rest' && timer.isInOptimalRestZone()) {
+                        <span class="chip chip-volt !py-0 text-[9px]">+10% XP</span>
                       }
-
-                      @if (curEx.sets.length > 1) {
-                        <button
-                          type="button"
-                          (click)="removeSetRow(curEx, sIdx)"
-                          [title]="i18n.t('wk.removeSet')"
-                          class="w-6 h-6 rounded-lg bg-iron-900 border border-iron-800 hover:border-blood/60 hover:text-blood text-iron-500 text-xs flex items-center justify-center transition">
-                          ✕
-                        </button>
+                    </div>
+                    <div class="num text-2xl text-white mt-0.5">
+                      @if (timer.mode() === 'rest') {
+                        {{ timer.formatClock(timer.remainingRestSec()) }}
+                      } @else if (timer.mode() === 'execution') {
+                        {{ timer.formatClock(timer.remainingExecutionSec()) }}
+                      } @else {
+                        {{ timer.formatClock(calculatedExecutionSec()) }}
+                        <span class="text-xs font-sans font-normal not-italic text-iron-400 ml-1">/ {{ currentRestSec() }}s</span>
                       }
                     </div>
                   </div>
+                </button>
 
-                  <div class="flex items-end gap-2">
-                    @if (curEx.isTimed) {
-                      <div class="flex-1">
-                        <label class="field-label text-[10px]">{{ i18n.t('wk.durationSec') }}</label>
-                        <div class="flex items-center gap-1">
-                          <button type="button" (click)="stepValue(row, 'executionSec', -5)" class="btn btn-ghost w-9 h-10 text-base">-</button>
-                          <input
-                            type="number"
-                            min="5"
-                            [(ngModel)]="row.executionSec"
-                            (ngModelChange)="onSetFieldChanged()"
-                            class="field !py-2 text-center num text-xl" />
-                          <button type="button" (click)="stepValue(row, 'executionSec', 5)" class="btn btn-ghost w-9 h-10 text-base">+</button>
-                        </div>
-                      </div>
-                    } @else {
-                      <div class="flex-1">
-                        <label class="field-label text-[10px]">{{ i18n.t('wk.weightKg') }}</label>
-                        <div class="flex items-center gap-1">
-                          <button type="button" (click)="stepValue(row, 'weightKg', -2.5)" class="btn btn-ghost w-8 h-10 text-sm">-</button>
-                          <input
-                            type="number"
-                            step="2.5"
-                            min="0"
-                            [(ngModel)]="row.weightKg"
-                            (ngModelChange)="onSetFieldChanged()"
-                            class="field !px-1 !py-2 text-center num text-xl" />
-                          <button type="button" (click)="stepValue(row, 'weightKg', 2.5)" class="btn btn-ghost w-8 h-10 text-sm">+</button>
-                        </div>
-                      </div>
-
-                      <div class="w-24">
-                        <label class="field-label text-[10px]">{{ i18n.t('wk.reps') }}</label>
-                        <div class="flex items-center gap-1">
-                          <button type="button" (click)="stepValue(row, 'reps', -1)" class="btn btn-ghost w-7 h-10 text-sm">-</button>
-                          <input
-                            type="number"
-                            min="1"
-                            [(ngModel)]="row.reps"
-                            (ngModelChange)="onSetFieldChanged()"
-                            class="field !px-1 !py-2 text-center num text-xl" />
-                          <button type="button" (click)="stepValue(row, 'reps', 1)" class="btn btn-ghost w-7 h-10 text-sm">+</button>
-                        </div>
-                      </div>
-                    }
-
+                <div class="flex items-center gap-1.5 shrink-0">
+                  @if (timer.mode() === 'idle') {
                     <button
                       type="button"
-                      (click)="toggleSetCompleted(curEx, sIdx)"
-                      class="btn h-10 px-3.5 text-xs shrink-0"
-                      [class]="row.completed ? 'btn-volt' : 'btn-ghost hover:!border-volt'">
-                      {{ row.completed ? i18n.t('wk.done') : i18n.t('wk.checkSet') }}
+                      [disabled]="!hasRemainingSets()"
+                      (click)="startActiveExecution()"
+                      class="btn btn-volt px-3.5 py-2 text-xs">
+                      {{ i18n.t('wk.startSet') }}
                     </button>
+                  } @else {
+                    <button
+                      type="button"
+                      (click)="timer.togglePause()"
+                      class="btn px-3 py-2 text-xs"
+                      [class]="timer.isPaused() ? 'btn-volt' : 'btn-ghost !text-gold'">
+                      {{ timer.isPaused() ? '▶' : '⏸' }}
+                    </button>
+                    <button type="button" (click)="skipTimerPhase()" class="btn btn-ember px-3 py-2 text-xs">
+                      ⏭
+                    </button>
+                  }
+                </div>
+              </section>
+
+              <!-- Active Exercise Card -->
+              <section class="card p-5 space-y-4">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <h2 class="display text-2xl text-white leading-tight">{{ curEx.exerciseName }}</h2>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                      <span class="chip chip-iron">Ci {{ curEx.effortCoeff }}</span>
+                      <span class="chip chip-ember">{{ i18n.t('wk.execLabel', { sec: calculatedExecutionSec() }) }}</span>
+                      <span class="chip chip-ice">{{ i18n.t('wk.restLabel', { sec: currentRestSec() }) }}</span>
+                      @if (curEx.swappedFromName) {
+                        <span class="chip chip-ember">
+                          {{ i18n.t('wk.swappedFrom', { name: curEx.swappedFromName.split('(')[0].trim() }) }}
+                        </span>
+                      }
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    (click)="openSwapModal(curEx)"
+                    class="btn btn-ghost !border-ember/50 !text-ember-300 px-3 py-2 text-[11px] shrink-0">
+                    {{ i18n.t('wk.occupiedBtn') }}
+                  </button>
+                </div>
+
+                @if (!hasRemainingSets()) {
+                  @if (nextUnfinishedExercise(); as nextEx) {
+                    <div class="p-3.5 rounded-2xl bg-volt/10 border border-volt/50 flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="font-display font-extrabold uppercase text-xs text-volt tracking-wide">
+                          {{ i18n.t('wk.exerciseDoneTitle') }}
+                        </div>
+                        <div class="text-xs text-iron-300 truncate mt-0.5">
+                          {{ nextEx.exercise.exerciseName }}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        (click)="selectExercise(nextEx.index)"
+                        class="btn btn-volt px-3.5 py-2 text-xs shrink-0">
+                        {{ i18n.t('wk.nextExerciseBtn') }}
+                      </button>
+                    </div>
+                  } @else {
+                    <div class="p-3.5 rounded-2xl bg-volt/10 border border-volt/50 text-center text-xs font-bold text-volt">
+                      {{ i18n.t('wk.allExercisesDone') }}
+                    </div>
+                  }
+                }
+
+                <div class="space-y-3">
+                  @for (row of curEx.sets; track row.setOrder; let sIdx = $index) {
+                    <div
+                      class="p-3.5 rounded-2xl border transition"
+                      [class]="row.completed
+                        ? 'bg-volt/10 border-volt/50'
+                        : isActiveSet(row)
+                          ? timer.mode() === 'execution'
+                            ? 'bg-ember/10 border-ember/70 ring-1 ring-ember/40'
+                            : 'bg-iron-950/80 border-volt/60 ring-1 ring-volt/25'
+                          : 'bg-iron-950/60 border-iron-800/80'">
+                      <div class="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <button
+                            type="button"
+                            (click)="cycleSetType(curEx, sIdx)"
+                            [title]="i18n.t('wk.cycleTypeHint')"
+                            class="min-w-7 h-7 px-1.5 rounded-lg font-display font-black text-xs flex items-center justify-center border transition"
+                            [class]="setTypeBadgeClass(row)">
+                            {{ setTypeBadgeLabel(curEx, sIdx) }}
+                          </button>
+
+                          @if (isActiveSet(row)) {
+                            <span class="chip" [class]="timer.mode() === 'execution' ? 'chip-ember' : 'chip-volt'">
+                              {{ i18n.t('wk.activeSetBadge') }}
+                            </span>
+                          }
+
+                          @if ((row.setType ?? 'working') === 'warmup') {
+                            <span class="chip chip-ice">{{ i18n.t('wk.typeWarmup') }}</span>
+                          } @else {
+                            @if ((row.setType ?? 'working') === 'failure') {
+                              <span class="chip chip-blood">{{ i18n.t('wk.typeFailure') }}</span>
+                            }
+                            @if (row.previousVolume) {
+                              <span class="text-xs text-iron-400">
+                                {{ i18n.t('wk.previous') }}:
+                                <strong class="text-iron-200">
+                                  {{ curEx.isTimed ? (row.previousExecutionSec ?? row.previousReps) + 's' : row.previousWeightKg + ' kg × ' + row.previousReps }}
+                                </strong>
+                              </span>
+                            } @else {
+                              <span class="text-xs text-iron-500">{{ i18n.t('wk.firstLog') }}</span>
+                            }
+                          }
+                        </div>
+
+                        <div class="flex items-center gap-1.5">
+                          @if (isOverloadPr(curEx, row)) {
+                            <span class="chip chip-ember animate-pr-badge">{{ i18n.t('wk.prBadge') }}</span>
+                          } @else if (!row.completed && getPrTarget(curEx, row); as prTarget) {
+                            <button
+                              type="button"
+                              (click)="applyPrTarget(curEx, row)"
+                              class="px-2 py-0.5 rounded-lg bg-ember/15 border border-ember/50 hover:bg-ember/25 text-[10px] font-display font-bold uppercase tracking-wider text-ember-300 transition">
+                              {{ prTarget.label }}
+                            </button>
+                          }
+
+                          @if (curEx.sets.length > 1) {
+                            <button
+                              type="button"
+                              (click)="removeSetRow(curEx, sIdx)"
+                              [title]="i18n.t('wk.removeSet')"
+                              class="w-6 h-6 rounded-lg bg-iron-900 border border-iron-800 hover:border-blood/60 hover:text-blood text-iron-500 text-xs flex items-center justify-center transition">
+                              ✕
+                            </button>
+                          }
+                        </div>
+                      </div>
+
+                      <div class="flex items-end gap-2">
+                        @if (curEx.isTimed) {
+                          <div class="flex-1">
+                            <label class="field-label text-[10px]">{{ i18n.t('wk.durationSec') }}</label>
+                            <div class="flex items-center gap-1">
+                              <button type="button" (click)="stepValue(row, 'executionSec', -5)" class="btn btn-ghost w-9 h-10 text-base">-</button>
+                              <input
+                                type="number"
+                                min="5"
+                                [(ngModel)]="row.executionSec"
+                                (ngModelChange)="onSetFieldChanged()"
+                                class="field !py-2 text-center num text-xl" />
+                              <button type="button" (click)="stepValue(row, 'executionSec', 5)" class="btn btn-ghost w-9 h-10 text-base">+</button>
+                            </div>
+                          </div>
+                        } @else {
+                          <div class="flex-1">
+                            <label class="field-label text-[10px]">{{ i18n.t('wk.weightKg') }}</label>
+                            <div class="flex items-center gap-1">
+                              <button type="button" (click)="stepValue(row, 'weightKg', -2.5)" class="btn btn-ghost w-8 h-10 text-sm">-</button>
+                              <input
+                                type="number"
+                                step="2.5"
+                                min="0"
+                                [(ngModel)]="row.weightKg"
+                                (ngModelChange)="onSetFieldChanged()"
+                                class="field !px-1 !py-2 text-center num text-xl" />
+                              <button type="button" (click)="stepValue(row, 'weightKg', 2.5)" class="btn btn-ghost w-8 h-10 text-sm">+</button>
+                            </div>
+                          </div>
+
+                          <div class="w-24">
+                            <label class="field-label text-[10px]">{{ i18n.t('wk.reps') }}</label>
+                            <div class="flex items-center gap-1">
+                              <button type="button" (click)="stepValue(row, 'reps', -1)" class="btn btn-ghost w-7 h-10 text-sm">-</button>
+                              <input
+                                type="number"
+                                min="1"
+                                [(ngModel)]="row.reps"
+                                (ngModelChange)="onSetFieldChanged()"
+                                class="field !px-1 !py-2 text-center num text-xl" />
+                              <button type="button" (click)="stepValue(row, 'reps', 1)" class="btn btn-ghost w-7 h-10 text-sm">+</button>
+                            </div>
+                          </div>
+                        }
+
+                        <button
+                          type="button"
+                          (click)="toggleSetCompleted(curEx, sIdx)"
+                          class="btn h-10 px-3.5 text-xs shrink-0"
+                          [class]="row.completed ? 'btn-volt' : 'btn-ghost hover:!border-volt'">
+                          {{ row.completed ? i18n.t('wk.done') : i18n.t('wk.checkSet') }}
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </div>
+
+                <button
+                  type="button"
+                  (click)="addSetRow(curEx)"
+                  class="w-full py-3 rounded-xl border border-dashed border-iron-700 font-display font-bold uppercase text-xs tracking-wider text-iron-400 hover:text-volt hover:border-volt/50 transition">
+                  {{ i18n.t('wk.addSet') }}
+                </button>
+              </section>
+            </div>
+          }
+
+          <!-- SUB-TAB 2: CRONOMETRU DUAL-MODE & HARTĂ ANATOMICĂ FULL-SIZE -->
+          @if (workoutTab() === 'visuals') {
+            <div class="space-y-4 animate-[rise_0.25s_ease_both]">
+              <!-- Card Cronometru Dual-Mode -->
+              <section class="card p-5 flex flex-col items-center space-y-4">
+                <div class="text-center">
+                  <div class="eyebrow">{{ curEx.exerciseName }}</div>
+                </div>
+
+                <div class="relative w-44 h-44 flex items-center justify-center">
+                  <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
+                    <circle cx="60" cy="60" r="52" fill="none" stroke="#1b1f24" stroke-width="8" />
+                    <circle
+                      cx="60"
+                      cy="60"
+                      r="52"
+                      fill="none"
+                      [attr.stroke]="timerRingColor()"
+                      stroke-width="8"
+                      stroke-linecap="round"
+                      [attr.stroke-dasharray]="326.7"
+                      [attr.stroke-dashoffset]="timerStrokeOffset()"
+                      [style.filter]="'drop-shadow(0 0 8px ' + timerRingColor() + '88)'"
+                      class="transition-all duration-300" />
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
+                    <span class="eyebrow text-[10px]"
+                      [class]="timer.isPaused() ? 'text-gold' : timer.mode() === 'execution' ? 'text-ember-300' : timer.mode() === 'rest' ? 'text-ice' : 'text-iron-400'">
+                      {{ timer.isPaused() ? i18n.t('wk.timerPaused') : timer.mode() === 'execution' ? i18n.t('wk.timerExec') : timer.mode() === 'rest' ? i18n.t('wk.timerRest') : i18n.t('wk.timerIdle') }}
+                    </span>
+                    <span class="num text-4xl text-white mt-1">
+                      @if (timer.mode() === 'rest') {
+                        {{ timer.formatClock(timer.remainingRestSec()) }}
+                      } @else if (timer.mode() === 'execution') {
+                        {{ timer.formatClock(timer.remainingExecutionSec()) }}
+                      } @else {
+                        {{ timer.formatClock(calculatedExecutionSec()) }}
+                      }
+                    </span>
+                    <span class="text-[11px] text-iron-400 mt-1">
+                      @if (timer.mode() === 'execution') {
+                        {{ i18n.t('wk.execNextRest', { rest: currentRestSec() }) }}
+                      } @else if (timer.mode() === 'rest') {
+                        {{ i18n.t('wk.restNextExec', { exec: calculatedExecutionSec() }) }}
+                      } @else {
+                        {{ i18n.t('wk.idleMeta', { exec: calculatedExecutionSec(), rest: currentRestSec() }) }}
+                      }
+                    </span>
                   </div>
                 </div>
-              }
-            </div>
 
-            <button
-              type="button"
-              (click)="addSetRow(curEx)"
-              class="w-full py-2.5 rounded-xl border border-dashed border-iron-700 font-display font-bold uppercase text-xs tracking-wider text-iron-400 hover:text-volt hover:border-volt/50 transition">
-              {{ i18n.t('wk.addSet') }}
-            </button>
-          </section>
+                <div class="flex flex-wrap items-center justify-center gap-1.5">
+                  @if (timer.isPaused()) {
+                    <span class="chip chip-gold">{{ i18n.t('wk.pausedChip') }}</span>
+                  } @else if (timer.mode() === 'rest' && timer.isInOptimalRestZone()) {
+                    <span class="chip chip-volt">{{ i18n.t('wk.optimalZone') }}</span>
+                  } @else if (timer.mode() === 'execution') {
+                    <span class="chip chip-ember">{{ i18n.t('wk.execCalcChip', { sec: timer.targetExecutionSec() }) }}</span>
+                  }
+                  @if (timer.wakeLockActive()) {
+                    <span class="chip chip-iron">{{ i18n.t('wk.wakeLockOn') }}</span>
+                  }
+                </div>
+
+                @if (timer.mode() === 'rest') {
+                  <div class="grid grid-cols-3 gap-2 w-full max-w-xs">
+                    <button type="button" (click)="timer.adjustRestTime(-15)" class="btn btn-ghost py-2 text-xs">-15s</button>
+                    <button type="button" (click)="timer.adjustRestTime(15)" class="btn btn-ghost !text-volt py-2 text-xs">+15s</button>
+                    <button type="button" (click)="timer.adjustRestTime(30)" class="btn btn-ghost !text-volt py-2 text-xs">+30s</button>
+                  </div>
+                }
+
+                <div class="w-full max-w-xs space-y-2">
+                  @if (timer.mode() === 'idle') {
+                    <button
+                      type="button"
+                      [disabled]="!hasRemainingSets()"
+                      (click)="startActiveExecution()"
+                      class="btn btn-volt w-full py-3 text-sm">
+                      {{ i18n.t('wk.startSet') }} ({{ calculatedExecutionSec() }}s)
+                    </button>
+                  } @else {
+                    <div class="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        (click)="timer.togglePause()"
+                        class="btn py-2.5 text-xs"
+                        [class]="timer.isPaused() ? 'btn-volt' : 'btn-ghost !text-gold'">
+                        {{ timer.isPaused() ? i18n.t('wk.resumeTimer') : i18n.t('wk.pauseTimer') }}
+                      </button>
+                      <button type="button" (click)="skipTimerPhase()" class="btn btn-ember py-2.5 text-xs">
+                        {{ i18n.t('wk.skipTimer') }}
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      (click)="timer.reset()"
+                      class="w-full py-1.5 text-[11px] font-display font-bold uppercase tracking-wider text-iron-400 hover:text-white transition">
+                      {{ i18n.t('wk.resetTimer') }}
+                    </button>
+                  }
+
+                  <button
+                    type="button"
+                    (click)="autoCheckOnExecEnd.set(!autoCheckOnExecEnd())"
+                    class="w-full py-2 px-3 rounded-xl border text-[11px] font-display font-bold uppercase tracking-wider transition"
+                    [class]="autoCheckOnExecEnd()
+                      ? 'bg-volt/10 border-volt/40 text-volt'
+                      : 'bg-iron-950 border-iron-800 text-iron-400 hover:text-iron-200'">
+                    {{ autoCheckOnExecEnd() ? i18n.t('wk.autoCheckOn') : i18n.t('wk.autoCheckOff') }}
+                  </button>
+                </div>
+              </section>
+
+              <!-- Card Hartă Anatomică Live Full-Size -->
+              <section class="card p-5 flex flex-col items-center space-y-3">
+                <div class="flex items-center justify-between w-full">
+                  <span class="eyebrow text-iron-300">{{ i18n.t('adm.liveSvg') }}</span>
+                  <div class="flex gap-1.5">
+                    <span class="chip chip-iron">Ci {{ curEx.effortCoeff }}</span>
+                    <span class="chip chip-ice">{{ currentRestSec() }}s</span>
+                  </div>
+                </div>
+                <app-muscle-heatmap [muscleGroups]="curEx.muscleGroups" [compact]="false" [showLegend]="true"></app-muscle-heatmap>
+              </section>
+            </div>
+          }
         }
 
         <button
@@ -498,8 +569,7 @@ export class ActiveWorkoutComponent implements OnInit {
   readonly offlineStore = inject(OfflineWorkoutStore);
   readonly i18n = inject(I18nService);
 
-  readonly REST_DURATION_SEC = TimerService.DEFAULT_REST_SEC;
-
+  readonly workoutTab = signal<'sets' | 'visuals'>('sets');
   readonly loading = signal(false);
   readonly submitting = signal(false);
   readonly autoCheckOnExecEnd = signal(true);
@@ -518,6 +588,10 @@ export class ActiveWorkoutComponent implements OnInit {
     if (!d || d.exercises.length === 0) return null;
     return d.exercises[d.selectedExerciseIndex] ?? d.exercises[0];
   });
+
+  readonly currentRestSec = computed<number>(
+    () => this.currentExercise()?.restSec || TimerService.DEFAULT_REST_SEC
+  );
 
   readonly activeSetForTimer = computed<ActiveSetRow | null>(() => {
     const curEx = this.currentExercise();
@@ -632,7 +706,7 @@ export class ActiveWorkoutComponent implements OnInit {
   });
 
   startActiveExecution(): void {
-    this.timer.startExecution(this.calculatedExecutionSec(), this.REST_DURATION_SEC);
+    this.timer.startExecution(this.calculatedExecutionSec(), this.currentRestSec());
   }
 
   skipTimerPhase(): void {
@@ -644,7 +718,7 @@ export class ActiveWorkoutComponent implements OnInit {
         return;
       }
     }
-    this.timer.skipPhase(this.calculatedExecutionSec(), this.REST_DURATION_SEC);
+    this.timer.skipPhase(this.calculatedExecutionSec(), this.currentRestSec());
   }
 
   private completeActiveSetFromTimer(ex: ActiveExerciseItem, setIdx: number, transitionTimer: boolean): void {
@@ -655,6 +729,7 @@ export class ActiveWorkoutComponent implements OnInit {
     const setKey = `${ex.exerciseId}:${row.setOrder}`;
     const nextRow = ex.sets.find((s) => !s.completed) ?? null;
     const hasMore = nextRow !== null;
+    const targetRest = ex.restSec || TimerService.DEFAULT_REST_SEC;
 
     if (transitionTimer) {
       const nextExecSec = TimerService.calculateExecutionSec({
@@ -663,16 +738,16 @@ export class ActiveWorkoutComponent implements OnInit {
         reps: nextRow?.reps ?? row.reps,
         executionSec: nextRow?.executionSec ?? row.executionSec,
       });
-      const measured = this.timer.finishSetAndStartRest(this.REST_DURATION_SEC, nextExecSec, hasMore);
+      const measured = this.timer.finishSetAndStartRest(targetRest, nextExecSec, hasMore);
       if (!ex.isTimed) {
         row.executionSec = measured.executionSec;
       }
-      row.restTakenSec = setIdx === 0 ? ex.restSec : measured.restTakenSec;
+      row.restTakenSec = setIdx === 0 ? targetRest : measured.restTakenSec;
     } else {
       if (!ex.isTimed) {
         row.executionSec = this.timer.lastExecutionSec();
       }
-      row.restTakenSec = setIdx === 0 ? ex.restSec : (this.timer.lastRestTakenSec() ?? this.REST_DURATION_SEC);
+      row.restTakenSec = setIdx === 0 ? targetRest : (this.timer.lastRestTakenSec() ?? targetRest);
       if (!hasMore) {
         this.timer.stop();
       }
@@ -683,27 +758,37 @@ export class ActiveWorkoutComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    const userId = this.auth.currentUser()?.id ?? '';
-    const templateId = this.route.snapshot.paramMap.get('templateId');
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const userId = this.auth.currentUser()?.id ?? '';
+      const templateId = params.get('templateId');
 
-    if (templateId) {
-      this.startFromTemplate(templateId);
-      return;
-    }
+      if (templateId) {
+        this.startFromTemplate(templateId);
+        return;
+      }
 
-    const existing = this.offlineStore.loadDraft(userId);
-    if (existing) {
-      this.draft.set(existing);
-      return;
-    }
+      const existing = this.offlineStore.loadDraft(userId);
+      if (existing) {
+        this.loggedSetKeys.clear();
+        for (const ex of existing.exercises) {
+          for (const s of ex.sets) {
+            if (s.completed) {
+              this.loggedSetKeys.add(`${ex.exerciseId}:${s.setOrder}`);
+            }
+          }
+        }
+        this.draft.set(existing);
+        return;
+      }
 
-    this.loading.set(true);
-    this.api.getTemplates().subscribe({
-      next: (tpls) => {
-        this.templates.set(tpls);
-        this.loading.set(false);
-      },
-      error: () => this.loading.set(false),
+      this.loading.set(true);
+      this.api.getTemplates().subscribe({
+        next: (tpls) => {
+          this.templates.set(tpls);
+          this.loading.set(false);
+        },
+        error: () => this.loading.set(false),
+      });
     });
   }
 
@@ -899,11 +984,12 @@ export class ActiveWorkoutComponent implements OnInit {
         reps: nextRow?.reps ?? row.reps,
         executionSec: nextRow?.executionSec ?? row.executionSec,
       });
-      const measured = this.timer.finishSetAndStartRest(this.REST_DURATION_SEC, nextExecSec, hasMore);
+      const targetRest = ex.restSec || TimerService.DEFAULT_REST_SEC;
+      const measured = this.timer.finishSetAndStartRest(targetRest, nextExecSec, hasMore);
       if (!ex.isTimed) {
         row.executionSec = measured.executionSec;
       }
-      row.restTakenSec = setIdx === 0 ? ex.restSec : measured.restTakenSec;
+      row.restTakenSec = setIdx === 0 ? targetRest : measured.restTakenSec;
       this.loggedSetKeys.add(setKey);
     } else if (row.completed && !ex.sets.some((s) => !s.completed)) {
       this.timer.stop();
@@ -1100,6 +1186,16 @@ export class ActiveWorkoutComponent implements OnInit {
         this.submitting.set(false);
         this.offlineStore.clearDraft();
         this.timer.reset();
+        const curUser = this.auth.currentUser();
+        if (curUser) {
+          this.auth.updateLocalUser({
+            ...curUser,
+            totalXp: summary.userTotalXp,
+            currentStreak: summary.currentStreak,
+            bestStreak: Math.max(curUser.bestStreak, summary.currentStreak),
+            avatarTier: summary.avatarTier,
+          });
+        }
         this.summaryResult.set(summary);
       },
       error: (err) => {

@@ -12,14 +12,16 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
   standalone: true,
   imports: [CommonModule, RadarChartComponent, BadgeIconComponent],
   template: `
-    <div class="space-y-5 pb-6 animate-[rise_0.4s_ease_both]">
+    <div class="space-y-6 pb-6 animate-[rise_0.4s_ease_both]">
       @if (loading()) {
         <div class="space-y-4">
           <div class="h-28 skeleton"></div>
+          <div class="h-12 skeleton"></div>
           <div class="h-72 skeleton"></div>
         </div>
       } @else if (profile(); as p) {
-        <section class="card p-4 grid-texture flex items-center gap-4">
+        <!-- Compact Airy Avatar Header -->
+        <section class="card p-5 grid-texture flex items-center gap-4">
           <div class="relative w-16 h-16 shrink-0 flex items-center justify-center">
             <div class="absolute inset-0 hex" [class]="avatarOuterClass(p.user.avatarTier)"></div>
             <div class="absolute inset-[2.5px] hex bg-iron-950 flex items-center justify-center">
@@ -39,7 +41,7 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
                 {{ i18n.avatarTierLabel(p.user.avatarTier) }}
               </span>
             </div>
-            <p class="text-xs text-iron-400 mt-0.5">
+            <p class="text-xs text-iron-400 mt-1">
               @{{ p.user.username }} · <strong class="text-volt">{{ p.user.totalXp | number }} XP</strong>
             </p>
             <div class="flex items-center gap-3 mt-1.5 text-xs">
@@ -49,156 +51,177 @@ import { BadgeIconComponent } from '../../shared/components/badge-icon.component
           </div>
         </section>
 
-        <!-- Privacy & Strategy -->
-        <section class="card p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <h2 class="eyebrow text-iron-300">{{ i18n.t('prof.privacyTitle') }}</h2>
-            <span class="chip" [class]="p.activeStrategy === 'CompetitiveGamification' ? 'chip-gold' : 'chip-volt'">
-              {{ p.activeStrategy === 'CompetitiveGamification' ? i18n.t('strategy.competitive') : i18n.t('strategy.self') }}
-            </span>
+        <!-- 3 Sub-tabs: Radar | Insigne | Acces -->
+        <div class="segment grid-cols-3">
+          <button type="button" (click)="activeTab.set('radar')" [class.on]="activeTab() === 'radar'">
+            {{ i18n.t('prof.tabRadar') }}
+          </button>
+          <button type="button" (click)="activeTab.set('badges')" [class.on]="activeTab() === 'badges'">
+            {{ i18n.t('prof.tabBadges') }} ({{ p.unlockedBadges.length }})
+          </button>
+          <button type="button" (click)="activeTab.set('privacy')" [class.on]="activeTab() === 'privacy'">
+            {{ i18n.t('prof.tabPrivacy') }}
+          </button>
+        </div>
+
+        @if (actionError()) {
+          <div class="p-3.5 rounded-2xl bg-blood/15 border border-blood/50 text-rose-200 text-xs">
+            {{ actionError() }}
           </div>
+        }
 
-          @if (actionError()) {
-            <div class="p-2.5 rounded-xl bg-blood/15 border border-blood/50 text-rose-200 text-xs">
-              {{ actionError() }}
-            </div>
-          }
-
-          <div class="segment grid-cols-3">
-            <button type="button" [disabled]="mutating()" (click)="setVisibility('Private')" [class.on]="p.user.visibilityMode === 'Private'">
-              {{ i18n.t('prof.privShort') }}
-            </button>
-            <button type="button" [disabled]="mutating()" (click)="setVisibility('TrainersOnly')" [class.on]="p.user.visibilityMode === 'TrainersOnly'">
-              {{ i18n.t('prof.trainersShort') }}
-            </button>
-            <button type="button" [disabled]="mutating()" (click)="setVisibility('Public')" [class.on]="p.user.visibilityMode === 'Public'">
-              {{ i18n.t('prof.pubShort') }}
-            </button>
-          </div>
-
-          <p class="text-xs text-iron-400 leading-relaxed">
-            @switch (p.user.visibilityMode) {
-              @case ('Private') {
-                {{ i18n.t('prof.descPrivate') }}
-              }
-              @case ('TrainersOnly') {
-                {{ i18n.t('prof.descTrainers') }}
-              }
-              @case ('Public') {
-                {{ i18n.t('prof.descPublic') }}
-              }
-            }
-          </p>
-
-          @if (p.availableTrainers.length > 0 && p.user.visibilityMode !== 'Public') {
-            <div class="pt-3 border-t border-iron-800 space-y-2">
-              <div class="eyebrow text-ice">{{ i18n.t('prof.whitelistTitle') }}</div>
-              @for (tr of p.availableTrainers; track tr.id) {
-                <div class="card-inset p-3 flex items-center justify-between gap-2">
-                  <div class="min-w-0">
-                    <div class="text-sm font-bold text-white truncate">{{ tr.fullName }}</div>
-                    <div class="text-[11px] text-iron-400 truncate">{{ tr.email }}</div>
-                  </div>
-                  @if (tr.isAuthorized) {
-                    <button type="button" [disabled]="mutating()" (click)="revokeTrainer(tr.id)" class="btn btn-danger px-3 py-1.5 text-xs shrink-0">
-                      {{ i18n.t('prof.revoke') }}
-                    </button>
-                  } @else {
-                    <button type="button" [disabled]="mutating()" (click)="grantTrainer(tr.id)" class="btn btn-volt px-3 py-1.5 text-xs shrink-0">
-                      {{ i18n.t('prof.grant') }}
-                    </button>
-                  }
-                </div>
-              }
-            </div>
-          }
-        </section>
-
-        <!-- Radar Chart -->
-        <section class="card p-4 space-y-3.5">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <h2 class="eyebrow text-iron-300">{{ i18n.t('prof.radarTitle') }}</h2>
-              <p class="text-xs text-iron-400 mt-0.5">{{ i18n.t('prof.radarSubtitle') }}</p>
-            </div>
-            <div class="text-right shrink-0">
-              <div class="num text-3xl"
-                [class]="p.symmetryScore >= 90 ? 'text-gold' : p.symmetryScore >= 80 ? 'text-volt' : 'text-ember'">
-                {{ p.symmetryScore }}%
+        <!-- SUB-TAB 1: RADAR & SIMETRIE -->
+        @if (activeTab() === 'radar') {
+          <section class="card p-5 space-y-4 animate-[rise_0.25s_ease_both]">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h2 class="eyebrow text-iron-300">{{ i18n.t('prof.radarTitle') }}</h2>
+                <p class="text-xs text-iron-400 mt-1">{{ i18n.t('prof.radarSubtitle') }}</p>
               </div>
-              <div class="eyebrow text-[9px]">{{ i18n.t('prof.symIndex') }}</div>
-            </div>
-          </div>
-
-          <app-radar-chart [axes]="p.radarAxes" [symmetryScore]="p.symmetryScore"></app-radar-chart>
-
-          <div class="card-inset p-3 flex items-center justify-between text-xs">
-            <span class="text-iron-400">{{ i18n.t('prof.priorityMuscle') }}</span>
-            <span class="chip chip-ember">{{ i18n.muscleName(p.weakestMuscleGroup) }}</span>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2">
-            @for (ax of p.radarAxes; track ax.muscleGroupId) {
-              <div class="card-inset p-2.5 flex items-center justify-between gap-2"
-                [class]="ax.name === p.weakestMuscleGroup ? '!border-ember/50' : ''">
-                <div class="min-w-0">
-                  <div class="text-xs font-bold text-white truncate">{{ i18n.muscleName(ax.name) }}</div>
-                  <div class="text-[10px] text-iron-400">{{ ax.totalXp | number }} XP</div>
+              <div class="text-right shrink-0">
+                <div class="num text-4xl"
+                  [class]="p.symmetryScore >= 90 ? 'text-gold' : p.symmetryScore >= 80 ? 'text-volt' : 'text-ember'">
+                  {{ p.symmetryScore }}%
                 </div>
-                <span class="num text-xl" [class]="ax.name === p.weakestMuscleGroup ? 'text-ember' : 'text-volt'">
-                  L{{ ax.level }}
-                </span>
+                <div class="eyebrow text-[9px] mt-0.5">{{ i18n.t('prof.symIndex') }}</div>
+              </div>
+            </div>
+
+            <div class="py-1">
+              <app-radar-chart [axes]="p.radarAxes" [symmetryScore]="p.symmetryScore"></app-radar-chart>
+            </div>
+
+            <div class="card-inset p-3.5 flex items-center justify-between text-xs">
+              <span class="text-iron-400">{{ i18n.t('prof.priorityMuscle') }}</span>
+              <span class="chip chip-ember">{{ i18n.muscleName(p.weakestMuscleGroup) }}</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              @for (ax of p.radarAxes; track ax.muscleGroupId) {
+                <div class="card-inset p-3 flex items-center justify-between gap-2"
+                  [class]="ax.name === p.weakestMuscleGroup ? '!border-ember/50' : ''">
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold text-white truncate">{{ i18n.muscleName(ax.name) }}</div>
+                    <div class="text-[11px] text-iron-400 mt-0.5">{{ ax.totalXp | number }} XP</div>
+                  </div>
+                  <span class="num text-2xl" [class]="ax.name === p.weakestMuscleGroup ? 'text-ember' : 'text-volt'">
+                    L{{ ax.level }}
+                  </span>
+                </div>
+              }
+            </div>
+          </section>
+        }
+
+        <!-- SUB-TAB 2: INSIGNE SIMBOLICE -->
+        @if (activeTab() === 'badges') {
+          <section class="card p-5 space-y-4 animate-[rise_0.25s_ease_both]">
+            <div class="flex items-center justify-between">
+              <h2 class="eyebrow text-iron-300">{{ i18n.t('prof.badgesTitle') }}</h2>
+              <span class="chip chip-volt">
+                {{ p.unlockedBadges.length }} / {{ p.unlockedBadges.length + p.lockedBadges.length }}
+              </span>
+            </div>
+
+            @if (p.unlockedBadges.length > 0) {
+              <div class="space-y-2.5">
+                @for (b of p.unlockedBadges; track b.badgeId) {
+                  <div class="card-inset p-3.5 flex items-center gap-3.5"
+                    [class]="b.isEquipped ? '!border-gold/60 bg-gold/5' : ''">
+                    <app-badge-icon [badge]="b" size="md"></app-badge-icon>
+                    <div class="min-w-0 flex-1">
+                      <div class="text-sm font-bold text-white">{{ b.name }}</div>
+                      <div class="text-xs text-iron-400 mt-0.5">{{ b.description }}</div>
+                    </div>
+                    @if (b.isEquipped) {
+                      <span class="chip chip-gold shrink-0">{{ i18n.t('prof.equipped') }}</span>
+                    } @else {
+                      <button type="button" [disabled]="mutating()" (click)="equipBadge(b.badgeId)" class="btn btn-ghost px-3 py-1.5 text-xs shrink-0">
+                        {{ i18n.t('prof.equip') }}
+                      </button>
+                    }
+                  </div>
+                }
               </div>
             }
-          </div>
-        </section>
 
-        <!-- Symbolic Badges -->
-        <section class="card p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="eyebrow text-iron-300">{{ i18n.t('prof.badgesTitle') }}</h2>
-            <span class="chip chip-volt">
-              {{ p.unlockedBadges.length }} / {{ p.unlockedBadges.length + p.lockedBadges.length }}
-            </span>
-          </div>
-
-          @if (p.unlockedBadges.length > 0) {
-            <div class="space-y-2">
-              @for (b of p.unlockedBadges; track b.badgeId) {
-                <div class="card-inset p-3 flex items-center gap-3"
-                  [class]="b.isEquipped ? '!border-gold/60 bg-gold/5' : ''">
-                  <app-badge-icon [badge]="b" size="md"></app-badge-icon>
-                  <div class="min-w-0 flex-1">
-                    <div class="text-xs font-bold text-white">{{ b.name }}</div>
-                    <div class="text-[11px] text-iron-400">{{ b.description }}</div>
+            @if (p.lockedBadges.length > 0) {
+              <div class="pt-3 border-t border-iron-800 space-y-2.5">
+                <div class="eyebrow">{{ i18n.t('prof.toUnlock') }}</div>
+                @for (b of p.lockedBadges; track b.badgeId) {
+                  <div class="card-inset p-3 flex items-center gap-3 opacity-75">
+                    <app-badge-icon [badge]="b" [locked]="true" size="sm"></app-badge-icon>
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold text-iron-300">{{ b.name }}</div>
+                      <div class="text-[11px] text-iron-500 mt-0.5">{{ b.description }}</div>
+                    </div>
                   </div>
-                  @if (b.isEquipped) {
-                    <span class="chip chip-gold shrink-0">{{ i18n.t('prof.equipped') }}</span>
-                  } @else {
-                    <button type="button" [disabled]="mutating()" (click)="equipBadge(b.badgeId)" class="btn btn-ghost px-2.5 py-1.5 text-[11px] shrink-0">
-                      {{ i18n.t('prof.equip') }}
-                    </button>
-                  }
-                </div>
-              }
-            </div>
-          }
+                }
+              </div>
+            }
+          </section>
+        }
 
-          @if (p.lockedBadges.length > 0) {
-            <div class="pt-2.5 border-t border-iron-800 space-y-2">
-              <div class="eyebrow">{{ i18n.t('prof.toUnlock') }}</div>
-              @for (b of p.lockedBadges; track b.badgeId) {
-                <div class="card-inset p-2.5 flex items-center gap-3 opacity-75">
-                  <app-badge-icon [badge]="b" [locked]="true" size="sm"></app-badge-icon>
-                  <div class="min-w-0">
-                    <div class="text-xs font-semibold text-iron-300">{{ b.name }}</div>
-                    <div class="text-[10px] text-iron-500">{{ b.description }}</div>
-                  </div>
-                </div>
-              }
+        <!-- SUB-TAB 3: CONFIDENȚIALITATE & WHITELIST ANTRENORI -->
+        @if (activeTab() === 'privacy') {
+          <section class="card p-5 space-y-4 animate-[rise_0.25s_ease_both]">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="eyebrow text-iron-300">{{ i18n.t('prof.privacyTitle') }}</h2>
+              <span class="chip" [class]="p.activeStrategy === 'CompetitiveGamification' ? 'chip-gold' : 'chip-volt'">
+                {{ p.activeStrategy === 'CompetitiveGamification' ? i18n.t('strategy.competitive') : i18n.t('strategy.self') }}
+              </span>
             </div>
-          }
-        </section>
+
+            <div class="segment grid-cols-3">
+              <button type="button" [disabled]="mutating()" (click)="setVisibility('Private')" [class.on]="p.user.visibilityMode === 'Private'">
+                {{ i18n.t('prof.privShort') }}
+              </button>
+              <button type="button" [disabled]="mutating()" (click)="setVisibility('TrainersOnly')" [class.on]="p.user.visibilityMode === 'TrainersOnly'">
+                {{ i18n.t('prof.trainersShort') }}
+              </button>
+              <button type="button" [disabled]="mutating()" (click)="setVisibility('Public')" [class.on]="p.user.visibilityMode === 'Public'">
+                {{ i18n.t('prof.pubShort') }}
+              </button>
+            </div>
+
+            <p class="text-xs text-iron-400 leading-relaxed">
+              @switch (p.user.visibilityMode) {
+                @case ('Private') {
+                  {{ i18n.t('prof.descPrivate') }}
+                }
+                @case ('TrainersOnly') {
+                  {{ i18n.t('prof.descTrainers') }}
+                }
+                @case ('Public') {
+                  {{ i18n.t('prof.descPublic') }}
+                }
+              }
+            </p>
+
+            @if (p.availableTrainers.length > 0 && p.user.visibilityMode !== 'Public') {
+              <div class="pt-4 border-t border-iron-800 space-y-3">
+                <div class="eyebrow text-ice">{{ i18n.t('prof.whitelistTitle') }}</div>
+                @for (tr of p.availableTrainers; track tr.id) {
+                  <div class="card-inset p-3.5 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="text-sm font-bold text-white truncate">{{ tr.fullName }}</div>
+                      <div class="text-xs text-iron-400 truncate mt-0.5">{{ tr.email }}</div>
+                    </div>
+                    @if (tr.isAuthorized) {
+                      <button type="button" [disabled]="mutating()" (click)="revokeTrainer(tr.id)" class="btn btn-danger px-3.5 py-2 text-xs shrink-0">
+                        {{ i18n.t('prof.revoke') }}
+                      </button>
+                    } @else {
+                      <button type="button" [disabled]="mutating()" (click)="grantTrainer(tr.id)" class="btn btn-volt px-3.5 py-2 text-xs shrink-0">
+                        {{ i18n.t('prof.grant') }}
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </section>
+        }
       } @else {
         <section class="card p-6 text-center space-y-3">
           <div class="text-2xl">📡</div>
@@ -216,6 +239,7 @@ export class ProfileComponent implements OnInit {
   private readonly auth = inject(AuthService);
   readonly i18n = inject(I18nService);
 
+  readonly activeTab = signal<'radar' | 'badges' | 'privacy'>('radar');
   readonly loading = signal(true);
   readonly mutating = signal(false);
   readonly loadError = signal('');
@@ -226,8 +250,8 @@ export class ProfileComponent implements OnInit {
     this.loadProfile();
   }
 
-  loadProfile(): void {
-    this.loading.set(true);
+  loadProfile(silent = false): void {
+    if (!silent) this.loading.set(true);
     this.loadError.set('');
     this.api.getProfileDetail().subscribe({
       next: (res) => {
@@ -250,7 +274,7 @@ export class ProfileComponent implements OnInit {
       next: (updatedUser) => {
         this.mutating.set(false);
         this.auth.updateLocalUser(updatedUser);
-        this.loadProfile();
+        this.loadProfile(true);
       },
       error: (err) => {
         this.mutating.set(false);
@@ -266,7 +290,7 @@ export class ProfileComponent implements OnInit {
     this.api.grantTrainerAccess(trainerId).subscribe({
       next: () => {
         this.mutating.set(false);
-        this.loadProfile();
+        this.loadProfile(true);
       },
       error: (err) => {
         this.mutating.set(false);
@@ -282,7 +306,7 @@ export class ProfileComponent implements OnInit {
     this.api.revokeTrainerAccess(trainerId).subscribe({
       next: () => {
         this.mutating.set(false);
-        this.loadProfile();
+        this.loadProfile(true);
       },
       error: (err) => {
         this.mutating.set(false);
@@ -298,7 +322,7 @@ export class ProfileComponent implements OnInit {
     this.api.equipBadge(badgeId).subscribe({
       next: () => {
         this.mutating.set(false);
-        this.loadProfile();
+        this.loadProfile(true);
       },
       error: (err) => {
         this.mutating.set(false);

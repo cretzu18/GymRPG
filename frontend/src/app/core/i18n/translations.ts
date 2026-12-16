@@ -63,6 +63,13 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'login.demo403': 'S2 Test Confidențialitate (HTTP 403): Antrenor neautorizat · coach.elena',
 
     // Dashboard
+    'dash.tabTemplates': 'Șabloane',
+    'dash.tabQuests': 'Misiuni',
+    'dash.tabHistory': 'Istoric',
+    'dash.noTemplates': 'Nu ai încă niciun șablon salvat.',
+    'dash.noQuests': 'Nu ai misiuni active momentan.',
+    'dash.noHistory': 'Nu există sesiuni înregistrate în ultimele 30 de zile.',
+    'dash.deleteTemplateConfirm': 'Ștergi șablonul „{name}”?',
     'dash.avgLevel': 'Nivel mediu',
     'dash.totalXp': 'XP total',
     'dash.streak': 'Streak',
@@ -114,6 +121,8 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'dash.saveTemplate': '✓ Salvează șablonul',
 
     // Active Workout
+    'wk.tabSets': 'Serii & Log',
+    'wk.tabVisuals': 'Cronometru & Mușchi',
     'wk.gymMode': 'Mod Sală',
     'wk.chooseRoutine': 'Alege Rutina de Azi',
     'wk.chooseRoutineDesc': 'Șabloanele se pre-completează automat cu greutățile din ultima sesiune (Progressive Overload).',
@@ -193,6 +202,9 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'sum.home': 'Acasă',
 
     // Profile
+    'prof.tabRadar': 'Radar',
+    'prof.tabBadges': 'Insigne',
+    'prof.tabPrivacy': 'Acces',
     'prof.bestStreak': 'Record',
     'prof.privacyTitle': 'Confidențialitate & Strategie',
     'prof.privShort': '🔒 Privat',
@@ -233,6 +245,9 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'lb.you': 'TU',
 
     // Trainer
+    'tr.tabRadar': 'Radar & Diagnostic',
+    'tr.tabQuests': 'Obiective',
+    'tr.tabHistory': 'Istoric',
     'tr.tag': '🎯 Portal Antrenor · Whitelist',
     'tr.title': 'Monitorizare Sportivi',
     'tr.subtitle': 'Analizează obiectiv frecvența, respectarea cronometrului și echilibrul pe Diagrama Radar.',
@@ -269,6 +284,9 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'tr.loadingDetail': 'Se încarcă diagnosticul...',
 
     // Admin
+    'adm.tabAnomalies': 'Anomalii ({count})',
+    'adm.tabCatalog': 'Catalog ({count})',
+    'adm.noAnomalies': 'Nicio anomalie de balansare XP detectată. Economia XP este echilibrată!',
     'adm.tag': '⚙️ Administrator Biomecanic',
     'adm.title': 'Calibrare Catalog',
     'adm.subtitle': 'Detectează dezechilibrele XP și calibrează coeficienții Ci, pauzele și zonele SVG.',
@@ -388,6 +406,13 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'login.demo403': 'S2 Privacy Test (HTTP 403): Unauthorized Trainer · coach.elena',
 
     // Dashboard
+    'dash.tabTemplates': 'Templates',
+    'dash.tabQuests': 'Quests',
+    'dash.tabHistory': 'History',
+    'dash.noTemplates': 'You do not have any saved templates yet.',
+    'dash.noQuests': 'No active quests right now.',
+    'dash.noHistory': 'No sessions logged in the last 30 days.',
+    'dash.deleteTemplateConfirm': 'Delete template “{name}”?',
     'dash.avgLevel': 'Avg Level',
     'dash.totalXp': 'total XP',
     'dash.streak': 'Streak',
@@ -439,6 +464,8 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'dash.saveTemplate': '✓ Save Template',
 
     // Active Workout
+    'wk.tabSets': 'Sets & Log',
+    'wk.tabVisuals': 'Timer & Heatmap',
     'wk.gymMode': 'Gym Mode',
     'wk.chooseRoutine': 'Pick Today’s Routine',
     'wk.chooseRoutineDesc': 'Templates automatically pre-fill your last session weights for Progressive Overload.',
@@ -518,6 +545,9 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'sum.home': 'Home',
 
     // Profile
+    'prof.tabRadar': 'Radar',
+    'prof.tabBadges': 'Badges',
+    'prof.tabPrivacy': 'Privacy',
     'prof.bestStreak': 'Best',
     'prof.privacyTitle': 'Privacy & Strategy',
     'prof.privShort': '🔒 Private',
@@ -558,6 +588,9 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'lb.you': 'YOU',
 
     // Trainer
+    'tr.tabRadar': 'Radar & Diagnostic',
+    'tr.tabQuests': 'Goals',
+    'tr.tabHistory': 'History',
     'tr.tag': '🎯 Trainer Portal · Whitelist',
     'tr.title': 'Athlete Monitoring',
     'tr.subtitle': 'Objectively review frequency, rest timer compliance, and Radar balance.',
@@ -594,6 +627,9 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'tr.loadingDetail': 'Loading diagnostic...',
 
     // Admin
+    'adm.tabAnomalies': 'Anomalies ({count})',
+    'adm.tabCatalog': 'Catalog ({count})',
+    'adm.noAnomalies': 'No XP balancing anomalies detected. The XP economy is balanced!',
     'adm.tag': '⚙️ Biomechanics Admin',
     'adm.title': 'Catalog Calibration',
     'adm.subtitle': 'Spot XP economy imbalances and tune Ci coefficients, rest timers, and SVG zones.',

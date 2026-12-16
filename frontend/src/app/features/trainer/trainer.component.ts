@@ -17,7 +17,7 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
   standalone: true,
   imports: [CommonModule, FormsModule, RadarChartComponent],
   template: `
-    <div class="space-y-4 pb-6 animate-[rise_0.4s_ease_both]">
+    <div class="space-y-5 pb-6 animate-[rise_0.4s_ease_both]">
       @if (toastMsg()) {
         <div class="p-3 rounded-2xl bg-volt/15 border border-volt/50 text-volt-300 text-xs flex items-center justify-between gap-2 font-medium">
           <span>✓ {{ toastMsg() }}</span>
@@ -32,7 +32,12 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
         </div>
       }
 
-      @if (!selectedDetail()) {
+      @if (!selectedDetail() && loadingDetail()) {
+        <div class="space-y-4">
+          <div class="h-32 skeleton"></div>
+          <div class="h-64 skeleton"></div>
+        </div>
+      } @else if (!selectedDetail()) {
         <section class="card overflow-hidden">
           <div class="h-1 w-full bg-gradient-to-r from-ice via-volt to-ice"></div>
           <div class="p-4 grid-texture space-y-3.5">
@@ -139,138 +144,166 @@ import { RadarChartComponent } from '../../shared/components/radar-chart.compone
           </button>
         </div>
 
-        <section class="card p-4 !border-ice/40 space-y-3.5">
+        <section class="card p-5 !border-ice/40 space-y-4">
           <div>
             <span class="chip chip-ice">{{ i18n.accessSourceLabel(det.accessSource) }}</span>
             <h1 class="display text-3xl text-white mt-2">{{ det.fullName }}</h1>
-            <p class="text-xs text-iron-400 mt-0.5">
+            <p class="text-xs text-iron-400 mt-1">
               @{{ det.username }} · <strong class="text-volt">{{ det.totalXp | number }} XP</strong> · 🔥 {{ i18n.t('dash.streak') }} {{ det.currentStreak }}
             </p>
           </div>
 
-          <div class="p-3.5 rounded-2xl bg-ember/10 border border-ember/45">
-            <div class="eyebrow text-ember-300 mb-1">{{ i18n.t('tr.diagTitle') }}</div>
-            <p class="text-xs text-iron-200 leading-relaxed">{{ det.diagnosticNote }}</p>
-          </div>
-
-          <div class="grid grid-cols-3 gap-2">
-            <div class="card-inset p-2.5 text-center">
+          <div class="grid grid-cols-3 gap-2.5">
+            <div class="card-inset p-3 text-center">
               <div class="num text-2xl text-white">{{ det.sessionsLast30Days }}</div>
-              <div class="eyebrow text-[9px] mt-0.5">{{ i18n.t('dash.sessions30d') }}</div>
+              <div class="eyebrow text-[9px] mt-1">{{ i18n.t('dash.sessions30d') }}</div>
             </div>
-            <div class="card-inset p-2.5 text-center">
+            <div class="card-inset p-3 text-center">
               <div class="num text-2xl" [class]="det.averageTimerCompliance < 80 ? 'text-blood' : 'text-ice'">
                 {{ det.averageTimerCompliance }}%
               </div>
-              <div class="eyebrow text-[9px] mt-0.5">{{ i18n.t('dash.timer') }}</div>
+              <div class="eyebrow text-[9px] mt-1">{{ i18n.t('dash.timer') }}</div>
             </div>
-            <div class="card-inset p-2.5 text-center">
+            <div class="card-inset p-3 text-center">
               <div class="num text-2xl" [class]="det.symmetryScore < 80 ? 'text-gold' : 'text-volt'">
                 {{ det.symmetryScore }}%
               </div>
-              <div class="eyebrow text-[9px] mt-0.5">{{ i18n.t('dash.symmetry') }}</div>
+              <div class="eyebrow text-[9px] mt-1">{{ i18n.t('dash.symmetry') }}</div>
             </div>
           </div>
         </section>
 
-        <section class="card p-4 space-y-3">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <h2 class="eyebrow text-iron-300">{{ i18n.t('tr.radarTitle') }}</h2>
-              <p class="text-xs text-iron-400 mt-0.5">{{ i18n.t('tr.radarSubtitle') }}</p>
+        <!-- 3 Sub-tabs Diagnostic: Radar | Obiective | Istoric -->
+        <div class="segment grid-cols-3">
+          <button type="button" (click)="detailTab.set('radar')" [class.on]="detailTab() === 'radar'">
+            {{ i18n.t('tr.tabRadar') }}
+          </button>
+          <button type="button" (click)="detailTab.set('quests')" [class.on]="detailTab() === 'quests'">
+            {{ i18n.t('tr.tabQuests') }} ({{ det.activeQuests.length }})
+          </button>
+          <button type="button" (click)="detailTab.set('history')" [class.on]="detailTab() === 'history'">
+            {{ i18n.t('tr.tabHistory') }}
+          </button>
+        </div>
+
+        <!-- SUB-TAB 1: RADAR & DIAGNOSTIC -->
+        @if (detailTab() === 'radar') {
+          <div class="space-y-4 animate-[rise_0.25s_ease_both]">
+            <div class="p-4 rounded-2xl bg-ember/10 border border-ember/45">
+              <div class="eyebrow text-ember-300 mb-1.5">{{ i18n.t('tr.diagTitle') }}</div>
+              <p class="text-xs text-iron-200 leading-relaxed">{{ det.diagnosticNote }}</p>
             </div>
-            <span class="chip chip-blood shrink-0">{{ i18n.t('tr.focus', { muscle: i18n.muscleName(det.weakestMuscleGroup) }) }}</span>
-          </div>
 
-          <app-radar-chart [axes]="det.radarAxes" [symmetryScore]="det.symmetryScore"></app-radar-chart>
-
-          <div class="grid grid-cols-2 gap-2">
-            @for (ax of det.radarAxes; track ax.muscleGroupId) {
-              <div class="card-inset p-2.5 flex items-center justify-between"
-                [class]="ax.name === det.weakestMuscleGroup ? '!border-blood/60 bg-blood/5' : ''">
+            <section class="card p-5 space-y-4">
+              <div class="flex items-start justify-between gap-2">
                 <div>
-                  <div class="text-xs font-bold text-white">{{ i18n.muscleName(ax.name) }}</div>
-                  <div class="text-[10px] text-iron-400">{{ ax.totalXp | number }} XP</div>
+                  <h2 class="eyebrow text-iron-300">{{ i18n.t('tr.radarTitle') }}</h2>
+                  <p class="text-xs text-iron-400 mt-1">{{ i18n.t('tr.radarSubtitle') }}</p>
                 </div>
-                <span class="num text-xl" [class]="ax.name === det.weakestMuscleGroup ? 'text-blood' : 'text-volt'">
-                  L{{ ax.level }}
-                </span>
+                <span class="chip chip-blood shrink-0">{{ i18n.t('tr.focus', { muscle: i18n.muscleName(det.weakestMuscleGroup) }) }}</span>
               </div>
-            }
-          </div>
-        </section>
 
-        <section class="card p-4 space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <h2 class="eyebrow text-iron-300">{{ i18n.t('tr.questsTitle') }}</h2>
-            @if (isWhitelistedDetail(det)) {
-              <button
-                type="button"
-                (click)="openQuestModal(det)"
-                class="btn btn-volt px-3 py-1.5 text-[11px] shrink-0">
-                {{ i18n.t('tr.addQuestBtn') }}
-              </button>
-            }
-          </div>
+              <app-radar-chart [axes]="det.radarAxes" [symmetryScore]="det.symmetryScore"></app-radar-chart>
 
-          @if (!isWhitelistedDetail(det)) {
-            <p class="text-[11px] text-iron-400">{{ i18n.t('tr.whitelistQuestHint') }}</p>
-          }
-
-          @if (det.activeQuests.length === 0) {
-            <p class="text-xs text-iron-500">{{ i18n.t('tr.noQuests') }}</p>
-          } @else {
-            @for (q of det.activeQuests; track q.id) {
-              <div class="card-inset p-3">
-                <div class="flex items-center justify-between gap-2 text-xs">
-                  <div class="flex items-center gap-1.5 flex-wrap min-w-0">
-                    <span class="font-bold text-white">{{ q.title }}</span>
-                    @if (q.muscleGroupName) {
-                      <span class="chip chip-ice">{{ i18n.muscleName(q.muscleGroupName) }}</span>
-                    }
+              <div class="grid grid-cols-2 gap-2.5">
+                @for (ax of det.radarAxes; track ax.muscleGroupId) {
+                  <div class="card-inset p-3 flex items-center justify-between"
+                    [class]="ax.name === det.weakestMuscleGroup ? '!border-blood/60 bg-blood/5' : ''">
+                    <div>
+                      <div class="text-xs font-bold text-white">{{ i18n.muscleName(ax.name) }}</div>
+                      <div class="text-[11px] text-iron-400 mt-0.5">{{ ax.totalXp | number }} XP</div>
+                    </div>
+                    <span class="num text-2xl" [class]="ax.name === det.weakestMuscleGroup ? 'text-blood' : 'text-volt'">
+                      L{{ ax.level }}
+                    </span>
                   </div>
-                  <span class="chip shrink-0" [class]="q.isCompleted ? 'chip-volt' : 'chip-ice'">
-                    {{ q.isCompleted ? i18n.t('dash.completed') : q.progressPercent + '%' }}
-                  </span>
-                </div>
-                @if (q.description) {
-                  <p class="text-[11px] text-iron-400 mt-1">{{ q.description }}</p>
                 }
-                <div class="flex justify-between text-[10px] text-iron-400 mt-1.5">
-                  <span>{{ i18n.t('dash.progress') }}: {{ q.currentProgress }} / {{ q.targetValue }}</span>
-                  <span class="text-gold font-bold">+{{ q.xpReward }} XP</span>
-                </div>
-                <div class="bar mt-1.5">
-                  <span [style.width.%]="q.progressPercent"></span>
-                </div>
               </div>
-            }
-          }
-        </section>
+            </section>
+          </div>
+        }
 
-        <section class="card p-4 space-y-2">
-          <h2 class="eyebrow text-iron-300">{{ i18n.t('tr.historyTitle') }}</h2>
-          @if (det.recentSessions.length === 0) {
-            <p class="text-xs text-iron-500">{{ i18n.t('tr.noSessions') }}</p>
-          } @else {
-            @for (s of det.recentSessions; track s.id) {
-              <div class="card-inset p-3 flex items-center justify-between gap-2 text-xs">
-                <div class="min-w-0">
-                  <div class="font-bold text-white truncate">{{ s.name }}</div>
-                  <div class="text-[11px] text-iron-400 mt-0.5">
-                    {{ s.completedAtUtc | date: 'dd MMM yyyy, HH:mm' : undefined : i18n.dateLocale() }} · {{ s.setsCount }} {{ i18n.t('dash.sets') }} · Sym {{ s.symmetrySnapshot }}%
+        <!-- SUB-TAB 2: OBIECTIVE & MISIUNI -->
+        @if (detailTab() === 'quests') {
+          <section class="card p-5 space-y-3.5 animate-[rise_0.25s_ease_both]">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="eyebrow text-iron-300">{{ i18n.t('tr.questsTitle') }}</h2>
+              @if (isWhitelistedDetail(det)) {
+                <button
+                  type="button"
+                  (click)="openQuestModal(det)"
+                  class="btn btn-volt px-3.5 py-2 text-xs shrink-0">
+                  {{ i18n.t('tr.addQuestBtn') }}
+                </button>
+              }
+            </div>
+
+            @if (!isWhitelistedDetail(det)) {
+              <p class="text-xs text-iron-400 leading-relaxed">{{ i18n.t('tr.whitelistQuestHint') }}</p>
+            }
+
+            @if (det.activeQuests.length === 0) {
+              <p class="text-xs text-iron-500 py-4 text-center">{{ i18n.t('tr.noQuests') }}</p>
+            } @else {
+              <div class="space-y-3">
+                @for (q of det.activeQuests; track q.id) {
+                  <div class="card-inset p-3.5">
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                      <div class="flex items-center gap-2 flex-wrap min-w-0">
+                        <span class="text-sm font-bold text-white">{{ q.title }}</span>
+                        @if (q.muscleGroupName) {
+                          <span class="chip chip-ice">{{ i18n.muscleName(q.muscleGroupName) }}</span>
+                        }
+                      </div>
+                      <span class="chip shrink-0" [class]="q.isCompleted ? 'chip-volt' : 'chip-ice'">
+                        {{ q.isCompleted ? i18n.t('dash.completed') : q.progressPercent + '%' }}
+                      </span>
+                    </div>
+                    @if (q.description) {
+                      <p class="text-xs text-iron-400 mt-1">{{ q.description }}</p>
+                    }
+                    <div class="flex justify-between text-[11px] text-iron-400 mt-2">
+                      <span>{{ i18n.t('dash.progress') }}: {{ q.currentProgress }} / {{ q.targetValue }}</span>
+                      <span class="text-gold font-bold">+{{ q.xpReward }} XP</span>
+                    </div>
+                    <div class="bar mt-2">
+                      <span [style.width.%]="q.progressPercent"></span>
+                    </div>
                   </div>
-                </div>
-                <div class="text-right shrink-0">
-                  <div class="font-bold" [class]="s.timerCompliance < 80 ? 'text-blood' : 'text-volt'">
-                    ⏱ {{ s.timerCompliance }}%
-                  </div>
-                  <div class="num text-sm text-ice">+{{ s.xpEarned }} XP</div>
-                </div>
+                }
               </div>
             }
-          }
-        </section>
+          </section>
+        }
+
+        <!-- SUB-TAB 3: ISTORIC SESIUNI -->
+        @if (detailTab() === 'history') {
+          <section class="card p-5 space-y-3 animate-[rise_0.25s_ease_both]">
+            <h2 class="eyebrow text-iron-300">{{ i18n.t('tr.historyTitle') }}</h2>
+            @if (det.recentSessions.length === 0) {
+              <p class="text-xs text-iron-500 py-4 text-center">{{ i18n.t('tr.noSessions') }}</p>
+            } @else {
+              <div class="space-y-2.5">
+                @for (s of det.recentSessions; track s.id) {
+                  <div class="card-inset p-3.5 flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                      <div class="text-sm font-bold text-white truncate">{{ s.name }}</div>
+                      <div class="text-[11px] text-iron-400 mt-1">
+                        {{ s.completedAtUtc | date: 'dd MMM yyyy, HH:mm' : undefined : i18n.dateLocale() }} · {{ s.setsCount }} {{ i18n.t('dash.sets') }} · Sym {{ s.symmetrySnapshot }}%
+                      </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <div class="font-bold" [class]="s.timerCompliance < 80 ? 'text-blood' : 'text-volt'">
+                        ⏱ {{ s.timerCompliance }}%
+                      </div>
+                      <div class="num text-base text-ice mt-0.5">+{{ s.xpEarned }} XP</div>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </section>
+        }
       }
     </div>
 
@@ -351,6 +384,7 @@ export class TrainerComponent implements OnInit {
   readonly auth = inject(AuthService);
   readonly i18n = inject(I18nService);
 
+  readonly detailTab = signal<'radar' | 'quests' | 'history'>('radar');
   readonly loadingList = signal(true);
   readonly loadingDetail = signal(false);
   readonly athletes = signal<TrainerAthleteListItemDto[]>([]);
@@ -408,7 +442,8 @@ export class TrainerComponent implements OnInit {
     });
   }
 
-  openDiagnostic(athleteId: string): void {
+  openDiagnostic(athleteId: string, preserveTab = false): void {
+    if (!preserveTab) this.detailTab.set('radar');
     this.loadingDetail.set(true);
     this.errorMsg.set('');
     this.api.getTrainerAthleteDiagnostic(athleteId).subscribe({
@@ -489,7 +524,7 @@ export class TrainerComponent implements OnInit {
           this.savingQuest.set(false);
           this.showQuestModal.set(false);
           this.toastMsg.set(this.i18n.t('tr.questCreatedToast', { title: created.title, name: det.fullName }));
-          this.openDiagnostic(det.athleteId);
+          this.openDiagnostic(det.athleteId, true);
         },
         error: (err) => {
           this.savingQuest.set(false);

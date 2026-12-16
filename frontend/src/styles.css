@@ -163,18 +163,19 @@
     line-height: 1;
   }
 
-  /* Surfaces */
+  /* Surfaces - Airy, refined contrast with less box-in-box noise */
   .card {
     position: relative;
-    background: linear-gradient(180deg, var(--color-iron-850), var(--color-iron-900));
-    border: 1px solid var(--color-iron-800);
-    border-radius: 1.25rem;
+    background: linear-gradient(180deg, rgba(20, 23, 27, 0.94), rgba(15, 17, 20, 0.98));
+    border: 1px solid rgba(38, 43, 50, 0.72);
+    border-radius: 1.5rem;
+    box-shadow: 0 12px 32px -20px rgba(0, 0, 0, 0.85);
   }
 
   .card-inset {
-    background: var(--color-iron-950);
-    border: 1px solid var(--color-iron-800);
-    border-radius: 0.875rem;
+    background: rgba(8, 9, 11, 0.65);
+    border: 1px solid rgba(38, 43, 50, 0.55);
+    border-radius: 1rem;
   }
 
   .hazard {
@@ -358,25 +359,25 @@
     color: var(--color-iron-400);
   }
 
-  /* Segmented control */
+  /* Segmented control / Sub-tabs */
   .segment {
     display: grid;
-    gap: 0.25rem;
-    padding: 0.25rem;
-    border-radius: 0.95rem;
-    background: var(--color-iron-950);
-    border: 1px solid var(--color-iron-800);
+    gap: 0.3rem;
+    padding: 0.3rem;
+    border-radius: 1.05rem;
+    background: rgba(15, 17, 20, 0.9);
+    border: 1px solid rgba(38, 43, 50, 0.75);
   }
   .segment > button {
-    padding: 0.55rem 0.4rem;
-    border-radius: 0.7rem;
+    padding: 0.6rem 0.5rem;
+    border-radius: 0.75rem;
     font-family: var(--font-display);
     font-weight: 700;
-    font-size: 0.8rem;
+    font-size: 0.82rem;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--color-iron-400);
-    transition: all 0.15s ease;
+    transition: all 0.16s ease;
   }
   .segment > button:hover {
     color: #fff;
@@ -384,7 +385,7 @@
   .segment > button.on {
     background: var(--color-volt);
     color: var(--color-iron-950);
-    box-shadow: 0 4px 14px -4px rgba(200, 255, 61, 0.6);
+    box-shadow: 0 4px 16px -4px rgba(200, 255, 61, 0.55);
   }
 
   /* Progress bars */

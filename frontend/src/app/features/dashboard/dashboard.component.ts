@@ -11,6 +11,7 @@ import {
   ExerciseDto,
   MuscleGroupDto,
   QuestType,
+  WorkoutTemplateDto,
 } from '../../core/models/gymrpg.models';
 
 @Component({
@@ -18,36 +19,36 @@ import {
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink],
   template: `
-    <div class="space-y-5 pb-4 animate-[rise_0.4s_ease_both]">
+    <div class="space-y-6 pb-4 animate-[rise_0.4s_ease_both]">
       @if (offlineNotice()) {
-        <div class="p-3.5 rounded-2xl bg-ember/15 border border-ember/50 text-ember-300 text-xs flex items-center justify-between gap-2 font-medium">
+        <div class="p-4 rounded-2xl bg-ember/15 border border-ember/50 text-ember-300 text-xs flex items-center justify-between gap-3 font-medium">
           <span>{{ offlineNotice() }}</span>
           <button type="button" (click)="offlineNotice.set('')" class="text-ember font-bold text-base">&times;</button>
         </div>
       }
 
       @if (hasActiveDraft()) {
-        <section class="p-3.5 rounded-2xl bg-volt/10 border border-volt/50 flex items-center justify-between gap-3">
+        <section class="p-4 rounded-2xl bg-volt/10 border border-volt/50 flex items-center justify-between gap-3">
           <div>
             <div class="font-display font-extrabold uppercase text-sm text-volt tracking-wide">
               {{ i18n.t('dash.activeDraftTitle') }}
             </div>
-            <div class="text-xs text-iron-300">{{ i18n.t('dash.activeDraftDesc') }}</div>
+            <div class="text-xs text-iron-300 mt-0.5">{{ i18n.t('dash.activeDraftDesc') }}</div>
           </div>
-          <a routerLink="/workout" class="btn btn-volt px-4 py-2 text-xs shrink-0">
+          <a routerLink="/workout" class="btn btn-volt px-4 py-2.5 text-xs shrink-0">
             {{ i18n.t('dash.resume') }}
           </a>
         </section>
       }
 
       @if (offlineStore.pendingCount() > 0) {
-        <section class="p-3.5 rounded-2xl bg-ember/15 border border-ember/50 space-y-2.5">
+        <section class="p-4 rounded-2xl bg-ember/15 border border-ember/50 space-y-2.5">
           <div class="flex items-center justify-between gap-3">
             <div>
               <div class="font-display font-extrabold uppercase text-sm text-ember-300 tracking-wide">
                 {{ i18n.t('dash.pendingTitle', { count: offlineStore.pendingCount() }) }}
               </div>
-              <div class="text-xs text-iron-300">
+              <div class="text-xs text-iron-300 mt-0.5">
                 {{ offlineStore.isOnline() ? i18n.t('dash.pendingOnline') : i18n.t('dash.pendingOffline') }}
               </div>
             </div>
@@ -74,184 +75,227 @@ import {
 
       @if (loading()) {
         <div class="space-y-4">
-          <div class="h-44 skeleton"></div>
-          <div class="h-40 skeleton"></div>
           <div class="h-32 skeleton"></div>
+          <div class="h-12 skeleton"></div>
+          <div class="h-44 skeleton"></div>
         </div>
       } @else if (data(); as d) {
-        <!-- Hero RPG Scoreboard Card -->
-        <section class="card overflow-hidden">
-          <div class="p-4 pb-5 grid-texture relative">
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="chip"
-                    [class]="d.user.visibilityMode === 'Public'
-                      ? 'chip-gold'
-                      : d.user.visibilityMode === 'TrainersOnly'
-                        ? 'chip-ice'
-                        : 'chip-volt'">
-                    {{ d.activeStrategy === 'CompetitiveGamification' ? i18n.t('strategy.competitive') : i18n.t('strategy.self') }}
-                  </span>
-                  <span class="chip chip-iron">{{ i18n.visibilityLabel(d.user.visibilityMode) }}</span>
-                </div>
-
-                <h1 class="display text-3xl text-white mt-2.5 truncate">
-                  {{ d.user.fullName }}
-                </h1>
-                <div class="flex items-center gap-2 mt-1 text-xs text-iron-400">
-                  <span>{{ i18n.t('dash.avgLevel') }} <strong class="text-volt">L{{ d.averageLevel }}</strong></span>
-                  <span>·</span>
-                  <span><strong class="text-white">{{ d.user.totalXp | number }}</strong> {{ i18n.t('dash.totalXp') }}</span>
-                </div>
+        <!-- Compact Airy Hero Strip -->
+        <section class="card p-5 grid-texture">
+          <div class="flex items-center justify-between gap-4">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="chip"
+                  [class]="d.user.visibilityMode === 'Public'
+                    ? 'chip-gold'
+                    : d.user.visibilityMode === 'TrainersOnly'
+                      ? 'chip-ice'
+                      : 'chip-volt'">
+                  {{ d.activeStrategy === 'CompetitiveGamification' ? i18n.t('strategy.competitive') : i18n.t('strategy.self') }}
+                </span>
+                <span class="chip chip-iron">{{ i18n.visibilityLabel(d.user.visibilityMode) }}</span>
               </div>
 
-              <!-- Streak Badge -->
-              <div class="px-3.5 py-2.5 rounded-2xl bg-iron-950 border border-ember/40 text-center shrink-0 shadow-[0_0_20px_rgba(255,107,44,0.16)]">
-                <div class="flex items-center justify-center gap-1">
-                  <span class="inline-block animate-flicker text-lg leading-none">🔥</span>
-                  <span class="num text-2xl text-ember">{{ d.user.currentStreak }}</span>
-                </div>
-                <div class="eyebrow text-[9px] text-ember-300 mt-0.5">{{ i18n.t('dash.streak') }}</div>
-              </div>
-            </div>
-
-            <!-- 3 Telemetry Scoreboard Tiles -->
-            <div class="grid grid-cols-3 gap-2 mt-4">
-              <div class="card-inset p-2.5 text-center">
-                <div class="num text-2xl" [class]="d.symmetryScore >= 85 ? 'text-volt' : 'text-gold'">
-                  {{ d.symmetryScore }}%
-                </div>
-                <div class="eyebrow text-[9px] mt-1">{{ i18n.t('dash.symmetry') }}</div>
-              </div>
-
-              <div class="card-inset p-2.5 text-center">
-                <div class="num text-2xl text-ice">{{ d.averageTimerCompliance }}%</div>
-                <div class="eyebrow text-[9px] mt-1">{{ i18n.t('dash.timer') }}</div>
-              </div>
-
-              <div class="card-inset p-2.5 text-center">
+              <h1 class="display text-3xl text-white mt-3 truncate">
+                {{ d.user.fullName }}
+              </h1>
+              <div class="flex items-center gap-2.5 mt-1.5 text-xs text-iron-400">
+                <span>{{ i18n.t('dash.avgLevel') }} <strong class="text-volt">L{{ d.averageLevel }}</strong></span>
+                <span>·</span>
+                <span><strong class="text-white">{{ d.user.totalXp | number }}</strong> {{ i18n.t('dash.totalXp') }}</span>
                 @if (d.currentWeeklyRank) {
-                  <div class="num text-2xl text-gold">#{{ d.currentWeeklyRank }}</div>
-                  <div class="eyebrow text-[9px] mt-1">
-                    {{ d.pointsToNextRank ? '-' + d.pointsToNextRank + ' XP' : i18n.t('dash.leader1') }}
-                  </div>
-                } @else {
-                  <div class="num text-2xl text-white">{{ d.sessionsLast30Days }}</div>
-                  <div class="eyebrow text-[9px] mt-1">{{ i18n.t('dash.sessions30d') }}</div>
+                  <span>·</span>
+                  <span class="text-gold font-bold">#{{ d.currentWeeklyRank }}</span>
                 }
               </div>
             </div>
-          </div>
-        </section>
 
-        <!-- Workout Templates -->
-        <section>
-          <div class="flex items-center justify-between mb-2.5 px-0.5">
-            <h2 class="eyebrow text-iron-300">{{ i18n.t('dash.templates') }}</h2>
-            <button
-              type="button"
-              (click)="openTemplateModal()"
-              class="font-display font-bold uppercase text-xs tracking-wider text-volt hover:text-volt-300">
-              {{ i18n.t('dash.newTemplate') }}
-            </button>
-          </div>
-
-          <div class="space-y-3">
-            @for (tpl of d.templates; track tpl.id) {
-              <div class="card p-4 hover:border-volt/40 transition group">
-                <div class="flex items-start justify-between gap-2">
-                  <div class="min-w-0">
-                    <h3 class="display text-xl text-white truncate">{{ tpl.name }}</h3>
-                    <p class="text-xs text-iron-400 mt-1 line-clamp-2">{{ tpl.description }}</p>
-                  </div>
-                  <span class="chip chip-iron shrink-0">{{ i18n.t('dash.exCount', { count: tpl.exercises.length }) }}</span>
-                </div>
-
-                <div class="flex flex-wrap gap-1.5 mt-3">
-                  @for (ex of tpl.exercises; track ex.id) {
-                    <span class="px-2 py-0.5 rounded-lg bg-iron-950 border border-iron-800 text-[11px] text-iron-300">
-                      {{ ex.exerciseName.split('(')[0].trim() }}
-                      <span class="text-volt font-semibold ml-0.5">{{ ex.targetSets }}×{{ ex.targetReps }}</span>
-                    </span>
-                  }
-                </div>
-
-                <button
-                  type="button"
-                  (click)="startTemplate(tpl.id)"
-                  class="btn btn-volt btn-shine w-full py-3 mt-3.5 text-sm tracking-wider">
-                  {{ i18n.t('dash.startWorkout') }}
-                </button>
+            <div class="px-4 py-3 rounded-2xl bg-iron-950/90 border border-ember/40 text-center shrink-0 shadow-[0_0_24px_rgba(255,107,44,0.14)]">
+              <div class="flex items-center justify-center gap-1">
+                <span class="inline-block animate-flicker text-lg leading-none">🔥</span>
+                <span class="num text-2xl text-ember">{{ d.user.currentStreak }}</span>
               </div>
-            }
+              <div class="eyebrow text-[9px] text-ember-300 mt-1">{{ i18n.t('dash.streak') }}</div>
+            </div>
           </div>
         </section>
 
-        <!-- Personal Quests -->
-        <section>
-          <div class="flex items-center justify-between mb-2.5 px-0.5">
-            <h2 class="eyebrow text-iron-300">{{ i18n.t('dash.quests') }}</h2>
-            <button
-              type="button"
-              (click)="openQuestModal()"
-              class="font-display font-bold uppercase text-xs tracking-wider text-ice hover:text-white">
-              {{ i18n.t('dash.newQuest') }}
-            </button>
-          </div>
+        <!-- Sub-tabs Navigation -->
+        <div class="segment grid-cols-3">
+          <button type="button" (click)="activeTab.set('templates')" [class.on]="activeTab() === 'templates'">
+            {{ i18n.t('dash.tabTemplates') }} ({{ d.templates.length }})
+          </button>
+          <button type="button" (click)="activeTab.set('quests')" [class.on]="activeTab() === 'quests'">
+            {{ i18n.t('dash.tabQuests') }} ({{ d.quests.length }})
+          </button>
+          <button type="button" (click)="activeTab.set('history')" [class.on]="activeTab() === 'history'">
+            {{ i18n.t('dash.tabHistory') }}
+          </button>
+        </div>
 
-          <div class="space-y-2.5">
-            @for (q of d.quests; track q.id) {
-              <div class="card p-3.5 transition" [class]="q.isCompleted ? '!border-volt/50' : ''">
-                <div class="flex items-start justify-between gap-2">
-                  <div class="min-w-0">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                      <span class="text-sm font-bold text-white">{{ q.title }}</span>
-                      @if (q.muscleGroupName) {
-                        <span class="chip chip-ice">{{ i18n.muscleName(q.muscleGroupName) }}</span>
+        <!-- Sub-tab 1: Șabloane -->
+        @if (activeTab() === 'templates') {
+          <section class="space-y-4 animate-[rise_0.25s_ease_both]">
+            <div class="flex items-center justify-between px-1">
+              <h2 class="eyebrow text-iron-300">{{ i18n.t('dash.templates') }}</h2>
+              <button
+                type="button"
+                (click)="openTemplateModal()"
+                class="font-display font-bold uppercase text-xs tracking-wider text-volt hover:text-volt-300">
+                {{ i18n.t('dash.newTemplate') }}
+              </button>
+            </div>
+
+            @if (d.templates.length === 0) {
+              <div class="card p-8 text-center text-xs text-iron-400">
+                {{ i18n.t('dash.noTemplates') }}
+              </div>
+            } @else {
+              <div class="space-y-4">
+                @for (tpl of d.templates; track tpl.id) {
+                  <div class="card p-5 hover:border-volt/40 transition space-y-4">
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="min-w-0">
+                        <h3 class="display text-2xl text-white truncate">{{ tpl.name }}</h3>
+                        <p class="text-xs text-iron-400 mt-1 leading-relaxed line-clamp-2">{{ tpl.description }}</p>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="chip chip-iron">{{ i18n.t('dash.exCount', { count: tpl.exercises.length }) }}</span>
+                        <button
+                          type="button"
+                          (click)="deleteTemplate(tpl)"
+                          class="w-7 h-7 rounded-lg bg-iron-950 border border-iron-800 hover:border-blood/60 hover:text-blood text-iron-500 text-xs flex items-center justify-center transition">
+                          ✕
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2">
+                      @for (ex of tpl.exercises; track ex.id) {
+                        <span class="px-2.5 py-1 rounded-xl bg-iron-950/80 border border-iron-800/80 text-xs text-iron-300">
+                          {{ ex.exerciseName.split('(')[0].trim() }}
+                          <span class="text-volt font-semibold ml-1">{{ ex.targetSets }}×{{ ex.targetReps }}</span>
+                        </span>
                       }
                     </div>
-                    <p class="text-xs text-iron-400 mt-0.5">{{ q.description }}</p>
-                  </div>
-                  <span class="chip shrink-0" [class]="q.isCompleted ? 'chip-volt' : 'chip-gold'">
-                    {{ q.isCompleted ? i18n.t('dash.completed') : '+' + q.xpReward + ' XP' }}
-                  </span>
-                </div>
 
-                <div class="mt-3">
-                  <div class="flex justify-between text-[11px] text-iron-400 mb-1.5">
-                    <span>{{ i18n.t('dash.progress') }}: <strong class="text-iron-200">{{ q.currentProgress }}</strong> / {{ q.targetValue }}</span>
-                    <span class="num text-sm text-volt">{{ q.progressPercent }}%</span>
+                    <button
+                      type="button"
+                      (click)="startTemplate(tpl.id)"
+                      class="btn btn-volt btn-shine w-full py-3.5 text-sm tracking-wider">
+                      {{ i18n.t('dash.startWorkout') }}
+                    </button>
                   </div>
-                  <div class="bar">
-                    <span [style.width.%]="q.progressPercent"></span>
-                  </div>
-                </div>
+                }
               </div>
             }
-          </div>
-        </section>
+          </section>
+        }
 
-        <!-- Recent History -->
-        @if (d.recentSessions.length > 0) {
-          <section>
-            <h2 class="eyebrow text-iron-300 mb-2.5 px-0.5">{{ i18n.t('dash.recentHistory') }}</h2>
-            <div class="space-y-2">
-              @for (s of d.recentSessions; track s.id) {
-                <div class="card p-3 flex items-center justify-between gap-3">
-                  <div class="min-w-0">
-                    <div class="text-sm font-bold text-white truncate">{{ s.name }}</div>
-                    <div class="text-[11px] text-iron-400 mt-0.5">
-                      {{ s.completedAtUtc | date: 'dd MMM, HH:mm' : undefined : i18n.dateLocale() }} · ⏱ {{ s.timerCompliance }}% · {{ s.setsCount }} {{ i18n.t('dash.sets') }}
+        <!-- Sub-tab 2: Misiuni Personale -->
+        @if (activeTab() === 'quests') {
+          <section class="space-y-4 animate-[rise_0.25s_ease_both]">
+            <div class="flex items-center justify-between px-1">
+              <h2 class="eyebrow text-iron-300">{{ i18n.t('dash.quests') }}</h2>
+              <button
+                type="button"
+                (click)="openQuestModal()"
+                class="font-display font-bold uppercase text-xs tracking-wider text-ice hover:text-white">
+                {{ i18n.t('dash.newQuest') }}
+              </button>
+            </div>
+
+            @if (d.quests.length === 0) {
+              <div class="card p-8 text-center text-xs text-iron-400">
+                {{ i18n.t('dash.noQuests') }}
+              </div>
+            } @else {
+              <div class="space-y-3.5">
+                @for (q of d.quests; track q.id) {
+                  <div class="card p-5 space-y-3.5 transition" [class]="q.isCompleted ? '!border-volt/50' : ''">
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <span class="text-base font-bold text-white">{{ q.title }}</span>
+                          @if (q.muscleGroupName) {
+                            <span class="chip chip-ice">{{ i18n.muscleName(q.muscleGroupName) }}</span>
+                          }
+                        </div>
+                        <p class="text-xs text-iron-400 mt-1 leading-relaxed">{{ q.description }}</p>
+                      </div>
+                      <span class="chip shrink-0" [class]="q.isCompleted ? 'chip-volt' : 'chip-gold'">
+                        {{ q.isCompleted ? i18n.t('dash.completed') : '+' + q.xpReward + ' XP' }}
+                      </span>
+                    </div>
+
+                    <div>
+                      <div class="flex justify-between text-xs text-iron-400 mb-2">
+                        <span>{{ i18n.t('dash.progress') }}: <strong class="text-iron-200">{{ q.currentProgress }}</strong> / {{ q.targetValue }}</span>
+                        <span class="num text-base text-volt">{{ q.progressPercent }}%</span>
+                      </div>
+                      <div class="bar">
+                        <span [style.width.%]="q.progressPercent"></span>
+                      </div>
                     </div>
                   </div>
-                  <div class="text-right shrink-0">
-                    <div class="num text-lg text-volt">+{{ s.xpEarned }} XP</div>
-                    @if (s.prCount > 0) {
-                      <div class="text-[10px] font-bold text-ember-300">⚡ {{ s.prCount }} {{ i18n.t('dash.prOverload') }}</div>
-                    }
-                  </div>
+                }
+              </div>
+            }
+          </section>
+        }
+
+        <!-- Sub-tab 3: Istoric & Statistici 30 zile -->
+        @if (activeTab() === 'history') {
+          <section class="space-y-5 animate-[rise_0.25s_ease_both]">
+            <div class="grid grid-cols-3 gap-3">
+              <div class="card p-4 text-center">
+                <div class="num text-3xl" [class]="d.symmetryScore >= 85 ? 'text-volt' : 'text-gold'">
+                  {{ d.symmetryScore }}%
                 </div>
+                <div class="eyebrow text-[9px] mt-1.5">{{ i18n.t('dash.symmetry') }}</div>
+              </div>
+
+              <div class="card p-4 text-center">
+                <div class="num text-3xl text-ice">{{ d.averageTimerCompliance }}%</div>
+                <div class="eyebrow text-[9px] mt-1.5">{{ i18n.t('dash.timer') }}</div>
+              </div>
+
+              <div class="card p-4 text-center">
+                @if (d.currentWeeklyRank) {
+                  <div class="num text-3xl text-gold">#{{ d.currentWeeklyRank }}</div>
+                  <div class="eyebrow text-[9px] mt-1.5">
+                    {{ d.pointsToNextRank ? '-' + d.pointsToNextRank + ' XP' : i18n.t('dash.leader1') }}
+                  </div>
+                } @else {
+                  <div class="num text-3xl text-white">{{ d.sessionsLast30Days }}</div>
+                  <div class="eyebrow text-[9px] mt-1.5">{{ i18n.t('dash.sessions30d') }}</div>
+                }
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              <h2 class="eyebrow text-iron-300 px-1">{{ i18n.t('dash.recentHistory') }}</h2>
+              @if (d.recentSessions.length === 0) {
+                <div class="card p-8 text-center text-xs text-iron-400">
+                  {{ i18n.t('dash.noHistory') }}
+                </div>
+              } @else {
+                @for (s of d.recentSessions; track s.id) {
+                  <div class="card p-4 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="text-sm font-bold text-white truncate">{{ s.name }}</div>
+                      <div class="text-xs text-iron-400 mt-1">
+                        {{ s.completedAtUtc | date: 'dd MMM, HH:mm' : undefined : i18n.dateLocale() }} · ⏱ {{ s.timerCompliance }}% · {{ s.setsCount }} {{ i18n.t('dash.sets') }}
+                      </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <div class="num text-xl text-volt">+{{ s.xpEarned }} XP</div>
+                      @if (s.prCount > 0) {
+                        <div class="text-[11px] font-bold text-ember-300 mt-0.5">⚡ {{ s.prCount }} {{ i18n.t('dash.prOverload') }}</div>
+                      }
+                    </div>
+                  </div>
+                }
               }
             </div>
           </section>
@@ -398,6 +442,7 @@ export class DashboardComponent implements OnInit {
   readonly offlineStore = inject(OfflineWorkoutStore);
   readonly i18n = inject(I18nService);
 
+  readonly activeTab = signal<'templates' | 'quests' | 'history'>('templates');
   readonly loading = signal(true);
   readonly loadError = signal('');
   readonly offlineNotice = signal('');
@@ -436,8 +481,8 @@ export class DashboardComponent implements OnInit {
     this.loadDashboard();
   }
 
-  loadDashboard(): void {
-    this.loading.set(true);
+  loadDashboard(silent = false): void {
+    if (!silent) this.loading.set(true);
     this.loadError.set('');
     this.api.getDashboard().subscribe({
       next: (res) => {
@@ -456,6 +501,16 @@ export class DashboardComponent implements OnInit {
     this.router.navigate(['/workout', templateId]);
   }
 
+  deleteTemplate(tpl: WorkoutTemplateDto): void {
+    if (typeof window !== 'undefined' && !window.confirm(this.i18n.t('dash.deleteTemplateConfirm', { name: tpl.name }))) {
+      return;
+    }
+    this.api.deleteTemplate(tpl.id).subscribe({
+      next: () => this.loadDashboard(true),
+      error: (err) => this.loadError.set(err?.error?.detail ?? this.i18n.t('common.saveError')),
+    });
+  }
+
   syncPending(): void {
     const uid = this.auth.currentUser()?.id;
     if (!uid) return;
@@ -470,7 +525,7 @@ export class DashboardComponent implements OnInit {
         if (this.offlineStore.pendingCount() > 0) {
           this.syncPending();
         } else {
-          this.loadDashboard();
+          this.loadDashboard(true);
         }
       },
       error: (err) => {
@@ -532,7 +587,8 @@ export class DashboardComponent implements OnInit {
         next: () => {
           this.savingQuest.set(false);
           this.showQuestModal.set(false);
-          this.loadDashboard();
+          this.activeTab.set('quests');
+          this.loadDashboard(true);
         },
         error: (err) => {
           this.savingQuest.set(false);
@@ -585,7 +641,8 @@ export class DashboardComponent implements OnInit {
         next: () => {
           this.savingTemplate.set(false);
           this.showTemplateModal.set(false);
-          this.loadDashboard();
+          this.activeTab.set('templates');
+          this.loadDashboard(true);
         },
         error: (err) => {
           this.savingTemplate.set(false);
